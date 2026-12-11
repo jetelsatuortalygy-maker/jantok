@@ -1,0 +1,77 @@
+{
+  "checkedAtUtc": "2026-11-05T04:28:46.472193+00:00",
+  "endpoints": {
+    "/api/v1/health/ready": {
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "bytes": "109",
+      "cacheControl": null
+    },
+    "/": {
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "bytes": null,
+      "cacheControl": "private, no-cache, no-store, max-age=0, must-revalidate"
+    },
+    "/mobile/": {
+      "status": 200,
+      "contentType": "text/html",
+      "bytes": "1611",
+      "cacheControl": "no-cache"
+    },
+    "/mobile/assets/assets/mascot/cooking-atlas.png": {
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": "1720855",
+      "cacheControl": "no-cache"
+    },
+    "/downloads/JANTOK-Onest-preview-v9.apk": {
+      "status": 200,
+      "contentType": "application/octet-stream",
+      "bytes": "64047289",
+      "cacheControl": null
+    }
+  },
+  "assets": {
+    "welcome": 200,
+    "family": 200,
+    "measure": 200,
+    "goal": 200,
+    "active": 200,
+    "chef": 200,
+    "care": 200,
+    "food": 200,
+    "ready": 200
+  },
+  "textFonts": [
+    {
+      "family": "Onest",
+      "fonts": [
+        {
+          "weight": 400,
+          "asset": "assets/fonts/Onest-400.ttf"
+        },
+        {
+          "weight": 500,
+          "asset": "assets/fonts/Onest-500.ttf"
+        },
+        {
+          "weight": 600,
+          "asset": "assets/fonts/Onest-600.ttf"
+        },
+        {
+          "weight": 700,
+          "asset": "assets/fonts/Onest-700.ttf"
+        },
+        {
+          "weight": 800,
+          "asset": "assets/fonts/Onest-800.ttf"
+        }
+      ]
+    }
+  ],
+  "sourceMatchesBuild": true,
+  "remoteApkSha256": "ec2a8fb862a7a46ca47ce5a10d3dd03b2450acd7aeae237c623affcb5b187987",
+  "remoteApkSha256MatchesLocal": true,
+  "buildNumber": 9
+}

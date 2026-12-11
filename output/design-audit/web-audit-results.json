@@ -1,0 +1,230 @@
+{
+  "startedAt": "2026-11-05T04:28:08.378Z",
+  "checks": [
+    {
+      "name": "empty_login_phone_guidance_in_web",
+      "passed": true
+    },
+    {
+      "name": "existing_account_login",
+      "passed": true
+    },
+    {
+      "name": "hover_and_keyboard_focus_without_layout_shift",
+      "passed": true
+    },
+    {
+      "name": "main_tab_0",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "main_tab_1",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "main_tab_2",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "main_tab_3",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "main_tab_4",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "subscription_nested",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "date_range_keeps_navigation",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "allergy_blocks_extra_in_web_ui",
+      "passed": true
+    },
+    {
+      "name": "extra_payment_keeps_navigation",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "safe_extra_payment_can_be_cancelled",
+      "passed": true
+    },
+    {
+      "name": "meal_details_nested",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "safe_replacements_sheet",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "localized_payment_status_date_and_price",
+      "passed": true
+    },
+    {
+      "name": "refund_reason_validation_without_refund",
+      "passed": true
+    },
+    {
+      "name": "personal_details_opens_member_questionnaire",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "address_book_single_navigation",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "empty_address_validation",
+      "passed": true
+    },
+    {
+      "name": "review_rejects_undelivered_meal",
+      "passed": true
+    },
+    {
+      "name": "support_composer_open_and_cancel_no_message_sent",
+      "passed": true
+    },
+    {
+      "name": "delivery_has_readable_window_and_copy",
+      "passed": true
+    },
+    {
+      "name": "responsive_en_320",
+      "passed": true,
+      "language": "en"
+    },
+    {
+      "name": "responsive_en_390",
+      "passed": true,
+      "language": "en"
+    },
+    {
+      "name": "responsive_en_768",
+      "passed": true,
+      "language": "en"
+    },
+    {
+      "name": "responsive_en_1440",
+      "passed": true,
+      "language": "en"
+    },
+    {
+      "name": "responsive_kk_320",
+      "passed": true,
+      "language": "kk"
+    },
+    {
+      "name": "responsive_kk_390",
+      "passed": true,
+      "language": "kk"
+    },
+    {
+      "name": "responsive_kk_768",
+      "passed": true,
+      "language": "kk"
+    },
+    {
+      "name": "responsive_kk_1440",
+      "passed": true,
+      "language": "kk"
+    },
+    {
+      "name": "responsive_ru_320",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "responsive_ru_390",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "responsive_ru_768",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "responsive_ru_1440",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "offline_error_is_localized_and_navigation_available",
+      "passed": true
+    },
+    {
+      "name": "offline_navigation",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "offline_retry_recovers",
+      "passed": true
+    },
+    {
+      "name": "sessions_nested",
+      "passed": true,
+      "language": "ru"
+    },
+    {
+      "name": "logout_removes_private_navigation",
+      "passed": true
+    },
+    {
+      "name": "admin_uses_onest",
+      "passed": true,
+      "fontFamily": "onest"
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "final-keyboard-focus.png",
+    "final-ru-tab-0.png",
+    "final-ru-tab-1.png",
+    "final-ru-tab-2.png",
+    "final-ru-tab-3.png",
+    "final-ru-tab-4.png",
+    "final-subscription.png",
+    "final-unsafe-extra.png",
+    "final-safe-extra-payment.png",
+    "final-meal-details.png",
+    "final-payment-details.png",
+    "final-personal-details.png",
+    "final-address-validation.png",
+    "final-support-form.png",
+    "final-en-320.png",
+    "final-en-390.png",
+    "final-en-768.png",
+    "final-en-1440.png",
+    "final-kk-320.png",
+    "final-kk-390.png",
+    "final-kk-768.png",
+    "final-kk-1440.png",
+    "final-ru-320.png",
+    "final-ru-390.png",
+    "final-ru-768.png",
+    "final-ru-1440.png",
+    "final-sessions.png",
+    "final-logged-out.png"
+  ],
+  "physicalEmulatorUsed": false,
+  "finishedAt": "2026-11-05T04:29:13.354Z",
+  "passed": true
+}

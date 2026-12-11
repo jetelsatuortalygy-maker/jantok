@@ -1,0 +1,296 @@
+[
+  {
+    "code": "JTK_B03",
+    "name": "Овсяная каша с бананом. Молочная овсянка со свежими ломтиками банана",
+    "ingredients": "Овсяные хлопья, молоко, вода, банан, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Овсяная каша с бананом. Молочная овсянка со свежими ломтиками банана. Exact ingredients: Овсяные хлопья, молоко, вода, банан, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B03.png"
+  },
+  {
+    "code": "JTK_B01",
+    "name": "Гречневая каша с грушей. Рассыпчатая гречка и мягкие кусочки груши с корицей",
+    "ingredients": "Гречка, вода, груша, корица, подсолнечное масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Гречневая каша с грушей. Рассыпчатая гречка и мягкие кусочки груши с корицей. Exact ingredients: Гречка, вода, груша, корица, подсолнечное масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B01.png"
+  },
+  {
+    "code": "JTK_B02",
+    "name": "Рисовая каша с яблоком. Нежная каша на воде с запечённым яблоком",
+    "ingredients": "Рис, вода, яблоко, корица, подсолнечное масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Рисовая каша с яблоком. Нежная каша на воде с запечённым яблоком. Exact ingredients: Рис, вода, яблоко, корица, подсолнечное масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B02.png"
+  },
+  {
+    "code": "JTK_B04",
+    "name": "Пшённая каша с тыквой. Мягкое пшено со сладковатой запечённой тыквой",
+    "ingredients": "Пшено, молоко, вода, тыква, сливочное масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Пшённая каша с тыквой. Мягкое пшено со сладковатой запечённой тыквой. Exact ingredients: Пшено, молоко, вода, тыква, сливочное масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B04.png"
+  },
+  {
+    "code": "JTK_B05",
+    "name": "Сырники с ягодным соусом. Запечённые сырники и соус из малины",
+    "ingredients": "Творог, яйцо, пшеничная мука, сахар, подсолнечное масло; соус: малина, вода, сахар",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Сырники с ягодным соусом. Запечённые сырники и соус из малины. Exact ingredients: Творог, яйцо, пшеничная мука, сахар, подсолнечное масло; соус: малина, вода, сахар. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B05.png"
+  },
+  {
+    "code": "JTK_B06",
+    "name": "Омлет со шпинатом и томатами. Пышный омлет с сочными овощами",
+    "ingredients": "Яйцо, вода, шпинат, томаты, подсолнечное масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Омлет со шпинатом и томатами. Пышный омлет с сочными овощами. Exact ingredients: Яйцо, вода, шпинат, томаты, подсолнечное масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B06.png"
+  },
+  {
+    "code": "JTK_B08",
+    "name": "Творожная запеканка с изюмом. Тёплая запеканка с йогуртовой подачей",
+    "ingredients": "Творог, яйцо, рисовая мука, изюм, сахар; соус: натуральный йогурт",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Творожная запеканка с изюмом. Тёплая запеканка с йогуртовой подачей. Exact ingredients: Творог, яйцо, рисовая мука, изюм, сахар; соус: натуральный йогурт. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B08.png"
+  },
+  {
+    "code": "JTK_B07",
+    "name": "Яйца с запечённым картофелем. Мягкий скрэмбл с картофельными дольками",
+    "ingredients": "Яйцо, картофель, вода, подсолнечное масло, укроп, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Яйца с запечённым картофелем. Мягкий скрэмбл с картофельными дольками. Exact ingredients: Яйцо, картофель, вода, подсолнечное масло, укроп, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B07.png"
+  },
+  {
+    "code": "JTK_B09",
+    "name": "Нут с тыквой и рисом. Сытная миска с запечённой тыквой и зеленью",
+    "ingredients": "Нут, рис, тыква, вода, оливковое масло, петрушка, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Нут с тыквой и рисом. Сытная миска с запечённой тыквой и зеленью. Exact ingredients: Нут, рис, тыква, вода, оливковое масло, петрушка, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B09.png"
+  },
+  {
+    "code": "JTK_B10",
+    "name": "Тост с индейкой. Поджаренный хлеб, ломтики индейки и лёгкий йогуртовый соус",
+    "ingredients": "Хлеб: пшеничная мука, вода, дрожжи, соль; индейка, огурец, подсолнечное масло; соус: йогурт, укроп",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Тост с индейкой. Поджаренный хлеб, ломтики индейки и лёгкий йогуртовый соус. Exact ingredients: Хлеб: пшеничная мука, вода, дрожжи, соль; индейка, огурец, подсолнечное масло; соус: йогурт, укроп. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_B10.png"
+  },
+  {
+    "code": "JTK_L01",
+    "name": "Палау с говядиной. Рассыпчатый рис с мягкой говядиной и морковью",
+    "ingredients": "Говядина, рис, морковь, лук, чеснок, вода, подсолнечное масло, зира, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Палау с говядиной. Рассыпчатый рис с мягкой говядиной и морковью. Exact ingredients: Говядина, рис, морковь, лук, чеснок, вода, подсолнечное масло, зира, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L01.png"
+  },
+  {
+    "code": "JTK_L02",
+    "name": "Бешбармак с говядиной. Тонкое тесто, отварная говядина и лук в бульоне",
+    "ingredients": "Говядина, лук, вода, соль; тесто: пшеничная мука, яйцо, вода; бульон из этой говядины",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Бешбармак с говядиной. Тонкое тесто, отварная говядина и лук в бульоне. Exact ingredients: Говядина, лук, вода, соль; тесто: пшеничная мука, яйцо, вода; бульон из этой говядины. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L02.png"
+  },
+  {
+    "code": "JTK_L03",
+    "name": "Кеспе с курицей. Домашняя лапша в курином бульоне с морковью",
+    "ingredients": "Курица, морковь, лук, вода, укроп, соль; лапша: пшеничная мука, яйцо, вода",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Кеспе с курицей. Домашняя лапша в курином бульоне с морковью. Exact ingredients: Курица, морковь, лук, вода, укроп, соль; лапша: пшеничная мука, яйцо, вода. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L03.png"
+  },
+  {
+    "code": "JTK_L04",
+    "name": "Курица с гречкой. Запечённая курица и гречка под томатным соусом",
+    "ingredients": "Курица, гречка, вода, подсолнечное масло; соус: томаты, морковь, лук, чеснок, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Курица с гречкой. Запечённая курица и гречка под томатным соусом. Exact ingredients: Курица, гречка, вода, подсолнечное масло; соус: томаты, морковь, лук, чеснок, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L04.png"
+  },
+  {
+    "code": "JTK_L05",
+    "name": "Индейка с картофельным пюре. Нежная индейка, сливочное пюре и шпинат",
+    "ingredients": "Индейка, картофель, молоко, сливочное масло, шпинат, вода, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Индейка с картофельным пюре. Нежная индейка, сливочное пюре и шпинат. Exact ingredients: Индейка, картофель, молоко, сливочное масло, шпинат, вода, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L05.png"
+  },
+  {
+    "code": "JTK_L06",
+    "name": "Тефтели с рисом. Говяжьи тефтели в густом овощном соусе",
+    "ingredients": "Говядина, рис, лук, вода, подсолнечное масло; соус: томаты, морковь, чеснок, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Тефтели с рисом. Говяжьи тефтели в густом овощном соусе. Exact ingredients: Говядина, рис, лук, вода, подсолнечное масло; соус: томаты, морковь, чеснок, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L06.png"
+  },
+  {
+    "code": "JTK_L07",
+    "name": "Лосось с рисом. Запечённый лосось с лимоном и брокколи",
+    "ingredients": "Лосось, рис, брокколи, лимон, вода, оливковое масло, укроп, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Лосось с рисом. Запечённый лосось с лимоном и брокколи. Exact ingredients: Лосось, рис, брокколи, лимон, вода, оливковое масло, укроп, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L07.png"
+  },
+  {
+    "code": "JTK_L09",
+    "name": "Лагман с говядиной. Лапша с говядиной и сочными овощами",
+    "ingredients": "Говядина, перец, томаты, лук, чеснок, вода, масло, соль; лапша: пшеничная мука, яйцо, вода",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Лагман с говядиной. Лапша с говядиной и сочными овощами. Exact ingredients: Говядина, перец, томаты, лук, чеснок, вода, масло, соль; лапша: пшеничная мука, яйцо, вода. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L09.png"
+  },
+  {
+    "code": "JTK_L08",
+    "name": "Чечевичный суп. Густой суп с красной чечевицей и овощами",
+    "ingredients": "Красная чечевица, картофель, морковь, томаты, лук, вода, подсолнечное масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Чечевичный суп. Густой суп с красной чечевицей и овощами. Exact ingredients: Красная чечевица, картофель, морковь, томаты, лук, вода, подсолнечное масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L08.png"
+  },
+  {
+    "code": "JTK_L10",
+    "name": "Паста с курицей и песто. Паста с курицей и ароматным зелёным соусом",
+    "ingredients": "Паста: пшеничная мука, вода; курица; песто: базилик, грецкий орех, твёрдый сыр, оливковое масло, чеснок, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Паста с курицей и песто. Паста с курицей и ароматным зелёным соусом. Exact ingredients: Паста: пшеничная мука, вода; курица; песто: базилик, грецкий орех, твёрдый сыр, оливковое масло, чеснок, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_L10.png"
+  },
+  {
+    "code": "JTK_D01",
+    "name": "Индейка с кабачком и рисом. Кусочки индейки с мягкими запечёнными овощами",
+    "ingredients": "Индейка, кабачок, рис, морковь, вода, оливковое масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Индейка с кабачком и рисом. Кусочки индейки с мягкими запечёнными овощами. Exact ingredients: Индейка, кабачок, рис, морковь, вода, оливковое масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D01.png"
+  },
+  {
+    "code": "JTK_D02",
+    "name": "Говядина с овощами и гречкой. Тушёная говядина с морковью и перцем",
+    "ingredients": "Говядина, гречка, морковь, перец, лук, томаты, вода, подсолнечное масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Говядина с овощами и гречкой. Тушёная говядина с морковью и перцем. Exact ingredients: Говядина, гречка, морковь, перец, лук, томаты, вода, подсолнечное масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D02.png"
+  },
+  {
+    "code": "JTK_D03",
+    "name": "Треска с картофелем. Запечённая рыба и картофель с йогуртовым соусом",
+    "ingredients": "Треска, картофель, оливковое масло, соль; соус: йогурт, лимон, укроп",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Треска с картофелем. Запечённая рыба и картофель с йогуртовым соусом. Exact ingredients: Треска, картофель, оливковое масло, соль; соус: йогурт, лимон, укроп. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D03.png"
+  },
+  {
+    "code": "JTK_D04",
+    "name": "Курица с грибами и рисом. Тушёная курица с шампиньонами и зеленью",
+    "ingredients": "Курица, шампиньоны, рис, лук, вода, подсолнечное масло, петрушка, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Курица с грибами и рисом. Тушёная курица с шампиньонами и зеленью. Exact ingredients: Курица, шампиньоны, рис, лук, вода, подсолнечное масло, петрушка, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D04.png"
+  },
+  {
+    "code": "JTK_D05",
+    "name": "Чечевичные котлеты с овощами. Запечённые котлеты с морковью и цветной капустой",
+    "ingredients": "Чечевица, яйцо, рисовая мука, морковь, цветная капуста, вода, масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Чечевичные котлеты с овощами. Запечённые котлеты с морковью и цветной капустой. Exact ingredients: Чечевица, яйцо, рисовая мука, морковь, цветная капуста, вода, масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D05.png"
+  },
+  {
+    "code": "JTK_D06",
+    "name": "Тыква с нутом и рисом. Запечённая тыква с нутом в томатной подаче",
+    "ingredients": "Тыква, нут, рис, вода, масло; соус: томаты, лук, чеснок, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Тыква с нутом и рисом. Запечённая тыква с нутом в томатной подаче. Exact ingredients: Тыква, нут, рис, вода, масло; соус: томаты, лук, чеснок, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D06.png"
+  },
+  {
+    "code": "JTK_D07",
+    "name": "Лосось с киноа. Рыба с рассыпчатой киноа и зелёной фасолью",
+    "ingredients": "Лосось, киноа, зелёная фасоль, лимон, вода, оливковое масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Лосось с киноа. Рыба с рассыпчатой киноа и зелёной фасолью. Exact ingredients: Лосось, киноа, зелёная фасоль, лимон, вода, оливковое масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D07.png"
+  },
+  {
+    "code": "JTK_D08",
+    "name": "Фаршированные перцы. Перцы с говядиной и рисом в томатном соусе",
+    "ingredients": "Перец, говядина, рис, лук, вода, масло; соус: томаты, морковь, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Фаршированные перцы. Перцы с говядиной и рисом в томатном соусе. Exact ingredients: Перец, говядина, рис, лук, вода, масло; соус: томаты, морковь, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D08.png"
+  },
+  {
+    "code": "JTK_D09",
+    "name": "Индейка с пастой и кабачком. Паста с индейкой под йогуртовым соусом",
+    "ingredients": "Индейка, кабачок, паста из пшеничной муки и воды, масло; соус: йогурт, чеснок, укроп, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Индейка с пастой и кабачком. Паста с индейкой под йогуртовым соусом. Exact ingredients: Индейка, кабачок, паста из пшеничной муки и воды, масло; соус: йогурт, чеснок, укроп, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D09.png"
+  },
+  {
+    "code": "JTK_X01",
+    "name": "Молоко обычное: коровье молоко",
+    "ingredients": "Молоко обычное: коровье молоко",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Молоко обычное: коровье молоко. Exact ingredients: Молоко обычное: коровье молоко. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X01.png"
+  },
+  {
+    "code": "JTK_D10",
+    "name": "Нут с овощами и тахини. Тёплый нут с брокколи и кунжутной заправкой",
+    "ingredients": "Нут, брокколи, морковь, вода, масло; соус: кунжутная паста, лимон, вода, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Нут с овощами и тахини. Тёплый нут с брокколи и кунжутной заправкой. Exact ingredients: Нут, брокколи, морковь, вода, масло; соус: кунжутная паста, лимон, вода, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. Use a simple matte ivory ceramic bowl or plate, authentic recognizable home cooking, correct textures. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_D10.png"
+  },
+  {
+    "code": "JTK_X02",
+    "name": "Молоко без лактозы: коровье молоко, лактаза",
+    "ingredients": "Молоко без лактозы: коровье молоко, лактаза",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Молоко без лактозы: коровье молоко, лактаза. Exact ingredients: Молоко без лактозы: коровье молоко, лактаза. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X02.png"
+  },
+  {
+    "code": "JTK_X03",
+    "name": "Овсяный напиток: вода, овёс, подсолнечное масло, соль",
+    "ingredients": "Овсяный напиток: вода, овёс, подсолнечное масло, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Овсяный напиток: вода, овёс, подсолнечное масло, соль. Exact ingredients: Овсяный напиток: вода, овёс, подсолнечное масло, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X03.png"
+  },
+  {
+    "code": "JTK_X06",
+    "name": "Кефир: молоко, закваска",
+    "ingredients": "Кефир: молоко, закваска",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Кефир: молоко, закваска. Exact ingredients: Кефир: молоко, закваска. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X06.png"
+  },
+  {
+    "code": "JTK_X04",
+    "name": "Соевый напиток: вода, соевые бобы, соль",
+    "ingredients": "Соевый напиток: вода, соевые бобы, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Соевый напиток: вода, соевые бобы, соль. Exact ingredients: Соевый напиток: вода, соевые бобы, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X04.png"
+  },
+  {
+    "code": "JTK_X05",
+    "name": "Йогурт натуральный: молоко, закваска",
+    "ingredients": "Йогурт натуральный: молоко, закваска",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Йогурт натуральный: молоко, закваска. Exact ingredients: Йогурт натуральный: молоко, закваска. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X05.png"
+  },
+  {
+    "code": "JTK_X07",
+    "name": "Фруктовый стаканчик: яблоко, груша, банан",
+    "ingredients": "Фруктовый стаканчик: яблоко, груша, банан",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Фруктовый стаканчик: яблоко, груша, банан. Exact ingredients: Фруктовый стаканчик: яблоко, груша, банан. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X07.png"
+  },
+  {
+    "code": "JTK_X08",
+    "name": "Овощной салат: огурец, томаты, салат, оливковое масло, лимон, соль",
+    "ingredients": "Овощной салат: огурец, томаты, салат, оливковое масло, лимон, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Овощной салат: огурец, томаты, салат, оливковое масло, лимон, соль. Exact ingredients: Овощной салат: огурец, томаты, салат, оливковое масло, лимон, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X08.png"
+  },
+  {
+    "code": "JTK_X09",
+    "name": "Хлеб: пшеничная мука, вода, дрожжи, соль",
+    "ingredients": "Хлеб: пшеничная мука, вода, дрожжи, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Хлеб: пшеничная мука, вода, дрожжи, соль. Exact ingredients: Хлеб: пшеничная мука, вода, дрожжи, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X09.png"
+  },
+  {
+    "code": "JTK_X10",
+    "name": "Яйцо отварное: куриное яйцо",
+    "ingredients": "Яйцо отварное: куриное яйцо",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Яйцо отварное: куриное яйцо. Exact ingredients: Яйцо отварное: куриное яйцо. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X10.png"
+  },
+  {
+    "code": "JTK_X11",
+    "name": "Хумус: нут, кунжутная паста, лимон, оливковое масло, чеснок, соль",
+    "ingredients": "Хумус: нут, кунжутная паста, лимон, оливковое масло, чеснок, соль",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Хумус: нут, кунжутная паста, лимон, оливковое масло, чеснок, соль. Exact ingredients: Хумус: нут, кунжутная паста, лимон, оливковое масло, чеснок, соль. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X11.png"
+  },
+  {
+    "code": "JTK_X12",
+    "name": "Грецкий орех с курагой: очищенный орех, сушёный абрикос",
+    "ingredients": "Грецкий орех с курагой: очищенный орех, сушёный абрикос",
+    "prompt": "Use case: photorealistic-natural. Production food catalog image for Jantok family meal delivery. One appetizing realistic prepared serving of: Грецкий орех с курагой: очищенный орех, сушёный абрикос. Exact ingredients: Грецкий орех с курагой: очищенный орех, сушёный абрикос. Show only these food components, no unlisted garnishes, milk, nuts or sauces. For drinks use a small unbranded transparent glass bottle or drinking glass; for other additions use a small cream dish. Square image, 45-degree overhead close view, centered complete dish with generous margin, warm natural morning light from upper left, pale warm beige tabletop, soft subtle shadow, premium editorial food photography, tasteful restraint. No text, labels, logos, watermark, hands, people, extra side dishes, cutlery or scattered ingredients.",
+    "path": "/Users/balgynyerlanqyzy/Desktop/jantok/output/demo-media/food/JTK_X12.png"
+  }
+]

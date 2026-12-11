@@ -1,0 +1,77 @@
+Resolving dependencies...
+Downloading packages...
+  code_assets 1.2.1 (2.1.0 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  cupertino_ui 1.0.2 (1.1.3 available)
+  go_router 18.0.1 (18.1.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  image_picker 1.2.3 (1.2.4 available)
+  image_picker_android 0.8.13+23 (0.8.13+25 available)
+  image_picker_ios 0.8.13+8 (0.8.13+12 available)
+  image_picker_platform_interface 2.11.1 (2.11.2 available)
+  jni 1.0.3 (1.1.0 available)
+  jni_flutter 1.0.3 (1.0.4+1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.2.0 (1.7.0 available)
+  meta 1.18.3 (1.19.0 available)
+  objective_c 9.5.0 (9.6.2 available)
+  record_use 0.6.0 (1.1.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  url_launcher 6.3.2 (6.3.3 available)
+  vector_math 2.4.0 (2.4.3 available)
+  vm_service 15.3.0 (15.4.0 available)
+Got dependencies!
+21 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart
+00:00 +0: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: (setUpAll)
+00:00 +0: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: family questionnaire screenshot
+00:00 +1: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart: shows login when there is no persisted session
+00:00 +2: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart: shows login when there is no persisted session
+00:00 +3: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: home screenshot
+00:00 +4: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: home screenshot
+00:00 +5: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart: switches kk to en without restarting the app
+00:00 +6: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart: switches kk to en without restarting the app
+00:01 +7: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: main shell screenshot
+00:01 +8: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: main shell screenshot
+00:01 +9: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage10_resilience_test.dart: offline OTP failure is visible and keeps the form usable
+00:01 +10: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage10_resilience_test.dart: offline OTP failure is visible and keeps the form usable
+00:01 +11: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage10_resilience_test.dart: offline OTP failure is visible and keeps the form usable
+00:01 +12: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage10_resilience_test.dart: offline OTP failure is visible and keeps the form usable
+00:01 +13: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: delivery tracking screenshot
+00:01 +14: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: club screenshot
+00:01 +15: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: profile screenshot
+00:01 +16: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: checkout screenshot
+00:01 +17: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: address book screenshot
+00:01 +18: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: address editor saves the existing address version
+00:01 +19: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: (tearDownAll)
+00:01 +19: All tests passed!
+Resolving dependencies...
+Downloading packages...
+  code_assets 1.2.1 (2.1.0 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  cupertino_ui 1.0.2 (1.1.3 available)
+  go_router 18.0.1 (18.1.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  image_picker 1.2.3 (1.2.4 available)
+  image_picker_android 0.8.13+23 (0.8.13+25 available)
+  image_picker_ios 0.8.13+8 (0.8.13+12 available)
+  image_picker_platform_interface 2.11.1 (2.11.2 available)
+  jni 1.0.3 (1.1.0 available)
+  jni_flutter 1.0.3 (1.0.4+1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.2.0 (1.7.0 available)
+  meta 1.18.3 (1.19.0 available)
+  objective_c 9.5.0 (9.6.2 available)
+  record_use 0.6.0 (1.1.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  url_launcher 6.3.2 (6.3.3 available)
+  vector_math 2.4.0 (2.4.3 available)
+  vm_service 15.3.0 (15.4.0 available)
+Got dependencies!
+21 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Running Gradle task 'assembleDevDebug'...                          35,3s
+✓ Built build/app/outputs/flutter-apk/app-dev-debug.apk

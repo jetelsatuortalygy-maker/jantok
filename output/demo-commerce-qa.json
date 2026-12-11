@@ -1,0 +1,40 @@
+{
+  "recordedAt": "2026-11-04T23:30:39.582469+00:00",
+  "environment": "Hosted preview, synthetic account, local payment simulator; no bank transaction",
+  "subscriptionId": "df1b94fa-821c-47c1-badd-353ef0f488e8",
+  "verified": {
+    "scopedRegistrationAndInlineOtp": true,
+    "fiveMemberPriceKzt": 350000,
+    "activeDailyOrders": 150,
+    "activeMealSnapshots": 450,
+    "initialCashbackKzt": 35000,
+    "purchaseReplayNoDuplicateSubscriptionOrCashback": true,
+    "milkAllergyBlocksMilkExtra": true,
+    "standaloneExtraPaymentAndReplay": true,
+    "recurringExtraServerQuotePaymentAndReplay": true,
+    "concurrentSkipOneExtension": true,
+    "futurePauseAndReplayPreservesThirtyPaidDays": true,
+    "resumeAndReplayRestoresOriginalDays": true,
+    "standaloneHeldExtraExplicitMoveAndReplay": true,
+    "standaloneRefundRestoresCashAndSpentBonuses": true,
+    "partialThenFullRecurringRefundAndReplay": true,
+    "cashbackReversalAfterAllExtraRefunds": true,
+    "dataSurvivesBackendRecreation": true,
+    "expiredAccessTokenRefresh": true,
+    "finalBonusBalanceKzt": 35000,
+    "lastObservedRemainingMealDays": 30,
+    "lastObservedDeliveredMealDays": 0
+  },
+  "validation": {
+    "backendTypecheck": "passed",
+    "commerceOxlint": "passed",
+    "focusedBackendTests": "25 passed across calendar, replay ownership, quote immutability, cashback, payment and loyalty policies/provider contracts (incremental focused runs)",
+    "flutterAnalyzeCommerceAndAddresses": "passed",
+    "flutterCommerceWidgetTests": "4 passed: RU/KK/EN at320px and payment retry preserving same quote/key"
+  },
+  "notes": [
+    "Future delivery date has not been forced into DELIVERED. Normal admin workflow check is owned by the security QA agent.",
+    "Final consumer catalog and skip replay response deployment is coordinated by root; full lifecycle was verified on hosted preview before that last read-only/response refinement.",
+    "Authentication tokens and passwords are deliberately excluded from this report."
+  ]
+}

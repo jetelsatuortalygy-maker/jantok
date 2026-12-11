@@ -1,0 +1,35 @@
+{
+  "tool": "built-in image_gen",
+  "references": [
+    "user white chef mascot screenshots"
+  ],
+  "assets": [
+    "welcome",
+    "family",
+    "measure",
+    "goal",
+    "active",
+    "chef",
+    "care",
+    "food",
+    "ready"
+  ],
+  "animation": {
+    "atlas": "assets/mascot/cooking-atlas.png",
+    "frames": 16,
+    "columns": 4,
+    "rows": 4,
+    "cycleMs": 1600
+  },
+  "promptSummary": "White pear-shaped 3D mascot, beige apron/belly, muted sage straps, reference silhouettes; cooking ladle loop.",
+  "promptSet": [
+    {
+      "asset": "mascot-atlas",
+      "prompt": "Production app character sprite atlas, transparent, exact 3x3 uniform square cells. Match supplied reference silhouette: short wide white ivory marshmallow pear body, gently tapered round top, one continuous head/body, stubby arms and feet, glossy dark eyes, tiny smile, matte soft3D clay. Pale beige apron with muted sage straps and beige belly, no rainbow. Row-major scenes: greeting wave; holding family figures; measuring tape; target goal; dumbbells; chef hat stirring ivory pot with wooden ladle; carrot and broccoli; healthy rice plate; happy ready pose with gold sparkles. Consistent scale and camera, full body within eachcell, no borders or text."
+    },
+    {
+      "asset": "cooking-atlas",
+      "prompt": "One transparent4x4 sprite atlas,16frames, locked composition of the same white ivory pear chef in beige apron and sage straps, white chef hat, pot fixed in front. Row-major seamless loop stirring a wooden ladle around an elliptical circular path inside the pot; hand and ladle move, tip submerged, subtle steam changes. Keep camera, body, feet, face, pot, scale and margins fixed. No labels, dividers or other objects. Soft high quality tactile3D mobile app character."
+    }
+  ]
+}

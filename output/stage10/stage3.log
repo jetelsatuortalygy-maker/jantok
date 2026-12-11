@@ -1,0 +1,3 @@
+ Container jantok_stage10_37224-backend-1 Restarting 
+ Container jantok_stage10_37224-backend-1 Started 
+Stage 3 E2E passed: authoritative/idempotent payment, duplicate webhook, three refund policies, non-fiscal test receipt and restart-safe checkout.

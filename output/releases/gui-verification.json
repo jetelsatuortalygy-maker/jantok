@@ -1,0 +1,32 @@
+{
+  "checkedAtUtc": "2026-11-04T23:42:38.034986+00:00",
+  "buildNumber": 4,
+  "environment": "Hosted preview / synthetic new account / no real bank payment",
+  "webGui": {
+    "registrationAndOtpAutofill": true,
+    "familyQuestionnaire": true,
+    "milkAllergyPlan": true,
+    "addressSaved": true,
+    "quoteKzt": 70000,
+    "paymentSucceeded": true,
+    "remainingDays": 30,
+    "cashbackKzt": 7000,
+    "milkExtraBlockedInUi": true
+  },
+  "androidReleaseEmulator": {
+    "installed": true,
+    "sameAccountLogin": true,
+    "serverMealPlanAndPhotos": true,
+    "bonusBalanceKzt": 7000,
+    "subscriptionCalendar": true,
+    "paidDays": 30,
+    "remainingDays": 30,
+    "deliveredDays": 0
+  },
+  "physicalAndroidTested": false,
+  "screenshotsDirectory": "output/demo-media",
+  "notes": [
+    "No passwords, OTP or session tokens are included.",
+    "No real payment or SMS provider is used in this preview."
+  ]
+}

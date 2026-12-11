@@ -1,0 +1,56 @@
+{
+  "startedAt": "2026-11-05T04:28:09.354Z",
+  "syntheticOnly": true,
+  "checks": [
+    {
+      "name": "otp_autofill",
+      "passed": true
+    },
+    {
+      "name": "fresh_registration",
+      "passed": true
+    },
+    {
+      "name": "empty_measurements_validation",
+      "passed": true
+    },
+    {
+      "name": "allergy_to_portion_skips_both_preference_steps",
+      "passed": true
+    },
+    {
+      "name": "cooking_asset_loaded",
+      "passed": true,
+      "reducedMotion": false,
+      "resources": [
+        {
+          "path": "/mobile/assets/assets/mascot/cooking-atlas.png",
+          "duration": 829.5999999940395,
+          "bytes": 1721155
+        }
+      ]
+    },
+    {
+      "name": "cooking_animation_changes_frames_while_waiting",
+      "passed": true
+    },
+    {
+      "name": "seven_step_questionnaire_generates_plan",
+      "passed": true
+    },
+    {
+      "name": "new_plan_checkout_paid",
+      "passed": true,
+      "cashKzt": 70000,
+      "remainingDays": 30,
+      "cashbackKzt": 7000
+    },
+    {
+      "name": "paid_account_enters_persistent_shell",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "passed": true,
+  "finishedAt": "2026-11-05T04:28:41.225Z"
+}

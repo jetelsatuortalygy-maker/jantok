@@ -1,0 +1,1 @@
+Stage 6 E2E passed: breakfast and lunch stay separate; production/waste are idempotent; incomplete packing is blocked and complete packing reaches READY; PDF is valid.

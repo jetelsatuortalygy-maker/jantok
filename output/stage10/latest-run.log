@@ -1,0 +1,1960 @@
+ Volume jantok_stage10_37224_storage_data Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Network jantok_stage10_37224_default Created 
+ Network jantok_stage10_37224_default Created 
+ Container jantok_stage10_37224-storage-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Creating 
+ Container jantok_stage10_37224-redis-1 Creating 
+ Container jantok_stage10_37224-redis-1 Created 
+ Container jantok_stage10_37224-postgres-1 Created 
+ Container jantok_stage10_37224-storage-1 Created 
+ Container jantok_stage10_37224-storage-1 Starting 
+ Container jantok_stage10_37224-redis-1 Starting 
+ Container jantok_stage10_37224-postgres-1 Starting 
+ Container jantok_stage10_37224-storage-1 Started 
+ Container jantok_stage10_37224-redis-1 Started 
+ Container jantok_stage10_37224-postgres-1 Started 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-run-75e3419dec6b Creating 
+ Container jantok_stage10_37224-storage-init-run-75e3419dec6b Created 
+{
+    "Location": "/jantok-local"
+}
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-init-1 Creating 
+ Container jantok_stage10_37224-storage-init-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Image jantok_stage10_37224-backend Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 588B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 814B 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:24-bookworm-slim
+#3 ...
+
+#4 [auth] library/node:pull token for registry-1.docker.io
+#4 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/node:24-bookworm-slim
+#3 DONE 1.6s
+
+#5 [internal] load .dockerignore
+#5 transferring context: 87B done
+#5 DONE 0.0s
+
+#6 [base 1/2] FROM docker.io/library/node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5
+#6 resolve docker.io/library/node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 done
+#6 DONE 0.0s
+
+#7 [internal] load build context
+#7 transferring context: 14.00kB 0.0s done
+#7 DONE 0.0s
+
+#8 [build 3/5] COPY . .
+#8 CACHED
+
+#9 [build 4/5] RUN npm run build
+#9 CACHED
+
+#10 [base 2/2] RUN apt-get update     && apt-get install -y --no-install-recommends openssl     && rm -rf /var/lib/apt/lists/*
+#10 CACHED
+
+#11 [runtime 4/5] COPY --from=build --chown=node:node /app/prisma ./prisma
+#11 CACHED
+
+#12 [build 2/5] COPY --from=dependencies /app/node_modules ./node_modules
+#12 CACHED
+
+#13 [dependencies 2/3] COPY package.json package-lock.json ./
+#13 CACHED
+
+#14 [dependencies 1/3] WORKDIR /app
+#14 CACHED
+
+#15 [dependencies 3/3] RUN npm ci
+#15 CACHED
+
+#16 [runtime 2/5] COPY --from=build --chown=node:node /app/node_modules ./node_modules
+#16 CACHED
+
+#17 [build 5/5] RUN npm prune --omit=dev
+#17 CACHED
+
+#18 [runtime 3/5] COPY --from=build --chown=node:node /app/dist ./dist
+#18 CACHED
+
+#19 [runtime 5/5] COPY --from=build --chown=node:node /app/package.json /app/package-lock.json /app/prisma.config.ts ./
+#19 CACHED
+
+#20 exporting to image
+#20 exporting layers done
+#20 exporting manifest sha256:90fd9d28a9ecd1e105b62cea5775e811334009a421878d37ee3874e209f50f95 done
+#20 exporting config sha256:8423ed478c3b70a09ac38cdf267f2d361c2b2ab6f4efef90b7532acdf60d099a 0.0s done
+#20 exporting attestation manifest sha256:ef5b3fdac3e5e13564b746384e62fbeb49406b1c07096851027433523df95b2b done
+#20 exporting manifest list sha256:5cd44ce135f4658f40afa00fc3ac4187e33d3af83da921e42437b40e8f715abe
+#20 exporting manifest list sha256:5cd44ce135f4658f40afa00fc3ac4187e33d3af83da921e42437b40e8f715abe done
+#20 naming to docker.io/library/jantok_stage10_37224-backend:latest done
+#20 unpacking to docker.io/library/jantok_stage10_37224-backend:latest 0.0s done
+#20 DONE 0.1s
+
+#21 resolving provenance for metadata file
+#21 DONE 0.0s
+ Image jantok_stage10_37224-backend Built 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-run-84a54464ace3 Creating 
+ Container jantok_stage10_37224-backend-run-84a54464ace3 Created 
+
+> jantok-backend@0.0.1 db:migrate:deploy
+> prisma migrate deploy
+
+◇ injected env (0) from .env
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "jantok", schema "public" at "postgres:5432"
+
+18 migrations found in prisma/migrations
+
+Applying migration `20260922000100_foundation`
+Applying migration `20260922022000_stage1_auth_household_nutrition`
+Applying migration `20260922030000_stage1_questionnaire_integrity`
+Applying migration `20260922123825_stage2_menu_subscription_pricing`
+Applying migration `20260922131000_stage2_immutability`
+Applying migration `20260922132500_stage2_subscription_changes`
+Applying migration `20260922134500_stage2_meal_reviews`
+Applying migration `20260922141000_stage2_standalone_addons`
+Applying migration `20260924120000_stage3_payments_refunds_renewals`
+Applying migration `20260924160000_stage4_loyalty_addons_referral_club`
+Applying migration `20260924163000_stage4_recurring_addon_checkout`
+Applying migration `20260924170000_stage4_recurring_addon_refunds`
+Applying migration `20260924190000_stage5_delivery_fulfillment`
+Applying migration `20260924210000_stage6_kitchen_inventory`
+Applying migration `20260924230000_stage7_admin_rbac_support_analytics`
+Applying migration `20261007023000_user_password_login`
+Applying migration `20261020014500_session_auth_method`
+Applying migration `20261020023000_member_questionnaire_revisions`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260922000100_foundation/
+    └─ migration.sql
+  └─ 20260922022000_stage1_auth_household_nutrition/
+    └─ migration.sql
+  └─ 20260922030000_stage1_questionnaire_integrity/
+    └─ migration.sql
+  └─ 20260922123825_stage2_menu_subscription_pricing/
+    └─ migration.sql
+  └─ 20260922131000_stage2_immutability/
+    └─ migration.sql
+  └─ 20260922132500_stage2_subscription_changes/
+    └─ migration.sql
+  └─ 20260922134500_stage2_meal_reviews/
+    └─ migration.sql
+  └─ 20260922141000_stage2_standalone_addons/
+    └─ migration.sql
+  └─ 20260924120000_stage3_payments_refunds_renewals/
+    └─ migration.sql
+  └─ 20260924160000_stage4_loyalty_addons_referral_club/
+    └─ migration.sql
+  └─ 20260924163000_stage4_recurring_addon_checkout/
+    └─ migration.sql
+  └─ 20260924170000_stage4_recurring_addon_refunds/
+    └─ migration.sql
+  └─ 20260924190000_stage5_delivery_fulfillment/
+    └─ migration.sql
+  └─ 20260924210000_stage6_kitchen_inventory/
+    └─ migration.sql
+  └─ 20260924230000_stage7_admin_rbac_support_analytics/
+    └─ migration.sql
+  └─ 20261007023000_user_password_login/
+    └─ migration.sql
+  └─ 20261020014500_session_auth_method/
+    └─ migration.sql
+  └─ 20261020023000_member_questionnaire_revisions/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-backend-run-db22cad82016 Creating 
+ Container jantok_stage10_37224-backend-run-db22cad82016 Created 
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDatabaseModule dependencies initialized[39m[38;5;3m +44ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRedisModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCutoffModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLoyaltyModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNutritionModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMenuModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSubscriptionModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHouseholdModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDeliveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKitchenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:14:18 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupportModule dependencies initialized[39m[38;5;3m +0ms[39m
+{"level":"info","event":"demo_seed.complete"}
+ Image jantok_stage10_37224-worker Building 
+ Image jantok_stage10_37224-admin Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.65kB done
+#1 DONE 0.0s
+
+#2 [worker internal] load build definition from Dockerfile
+#2 transferring dockerfile: 814B done
+#2 DONE 0.0s
+
+#3 [admin internal] load build definition from Dockerfile
+#3 transferring dockerfile: 791B done
+#3 DONE 0.0s
+
+#4 [worker internal] load metadata for docker.io/library/node:24-bookworm-slim
+#4 DONE 0.4s
+
+#5 [worker internal] load .dockerignore
+#5 transferring context: 87B done
+#5 DONE 0.0s
+
+#6 [admin internal] load .dockerignore
+#6 transferring context: 79B done
+#6 DONE 0.0s
+
+#7 [admin dependencies 1/4] FROM docker.io/library/node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5
+#7 resolve docker.io/library/node:24-bookworm-slim@sha256:a5f4366e834695d5f363b920c104953a535d3a9864d1bdf74566a0ebe01daee5 0.0s done
+#7 DONE 0.0s
+
+#8 [admin internal] load build context
+#8 transferring context: 1.33kB done
+#8 DONE 0.0s
+
+#9 [admin dependencies 3/4] COPY package.json package-lock.json ./
+#9 CACHED
+
+#10 [admin runtime 3/5] COPY --from=build --chown=node:node /app/.next/standalone ./
+#10 CACHED
+
+#11 [admin dependencies 2/4] WORKDIR /app
+#11 CACHED
+
+#12 [admin build 4/5] COPY . .
+#12 CACHED
+
+#13 [admin dependencies 4/4] RUN npm ci
+#13 CACHED
+
+#14 [admin runtime 4/5] COPY --from=build --chown=node:node /app/.next/static ./.next/static
+#14 CACHED
+
+#15 [admin build 5/5] RUN npm run build
+#15 CACHED
+
+#16 [admin build 3/5] COPY --from=dependencies /app/node_modules ./node_modules
+#16 CACHED
+
+#17 [admin runtime 5/5] COPY --from=build --chown=node:node /app/public ./public
+#17 CACHED
+
+#18 [worker internal] load build context
+#18 transferring context: 14.00kB 0.0s done
+#18 DONE 0.0s
+
+#19 [worker dependencies 2/3] COPY package.json package-lock.json ./
+#19 CACHED
+
+#20 [worker build 3/5] COPY . .
+#20 CACHED
+
+#21 [worker runtime 4/5] COPY --from=build --chown=node:node /app/prisma ./prisma
+#21 CACHED
+
+#22 [worker build 5/5] RUN npm prune --omit=dev
+#22 CACHED
+
+#23 [worker runtime 2/5] COPY --from=build --chown=node:node /app/node_modules ./node_modules
+#23 CACHED
+
+#24 [worker runtime 3/5] COPY --from=build --chown=node:node /app/dist ./dist
+#24 CACHED
+
+#25 [worker base 2/2] RUN apt-get update     && apt-get install -y --no-install-recommends openssl     && rm -rf /var/lib/apt/lists/*
+#25 CACHED
+
+#26 [worker build 4/5] RUN npm run build
+#26 CACHED
+
+#27 [worker dependencies 1/3] WORKDIR /app
+#27 CACHED
+
+#28 [worker build 2/5] COPY --from=dependencies /app/node_modules ./node_modules
+#28 CACHED
+
+#29 [worker dependencies 3/3] RUN npm ci
+#29 CACHED
+
+#30 [worker runtime 5/5] COPY --from=build --chown=node:node /app/package.json /app/package-lock.json /app/prisma.config.ts ./
+#30 CACHED
+
+#31 [worker] exporting to image
+#31 exporting layers done
+#31 exporting manifest sha256:300ecd6489a5f688b08bef703ff8e2aafda5ac1f000159349dad77284097442a done
+#31 exporting config sha256:930c980f6b5066f989f91b24743514d7ba54350994ce3c43d21e9f85ce46e680 0.0s done
+#31 exporting attestation manifest sha256:09031d6a85f1523e61e1d19e1ba009e5ed8d129aa97e155bd4f755a60f411331
+#31 exporting attestation manifest sha256:09031d6a85f1523e61e1d19e1ba009e5ed8d129aa97e155bd4f755a60f411331 done
+#31 exporting manifest list sha256:1035f02e079142a5d3831ad64617d93247ce2f383822c397a10e131aeb94d09d done
+#31 naming to docker.io/library/jantok_stage10_37224-worker:latest done
+#31 unpacking to docker.io/library/jantok_stage10_37224-worker:latest done
+#31 DONE 0.1s
+
+#32 [admin] exporting to image
+#32 exporting layers done
+#32 exporting manifest sha256:bddf00e94b9fda2837b5ca3082df6aa88eeb33dd7ad9a42e7c37b340c0aafcb0 done
+#32 exporting config sha256:9ac4e4f627d97830c959c70d5825f6151dba09abadd0537dd878601b1273046d done
+#32 exporting attestation manifest sha256:b513661b4b457bd4df70b96974f1deff57014f0ceb2d6b3974e88e84e7f78b46 done
+#32 exporting manifest list sha256:0cf1b16a1775d8e7a452439c7b448e6ea40d25d4137155dc7f7ea19983143c10 done
+#32 naming to docker.io/library/jantok_stage10_37224-admin:latest done
+#32 unpacking to docker.io/library/jantok_stage10_37224-admin:latest done
+#32 DONE 0.1s
+
+#33 [admin] resolving provenance for metadata file
+#33 DONE 0.0s
+
+#34 [worker] resolving provenance for metadata file
+#34 DONE 0.0s
+ Image jantok_stage10_37224-worker Built 
+ Image jantok_stage10_37224-admin Built 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-backend-1 Creating 
+ Container jantok_stage10_37224-backend-1 Created 
+ Container jantok_stage10_37224-admin-1 Creating 
+ Container jantok_stage10_37224-worker-1 Creating 
+ Container jantok_stage10_37224-admin-1 Created 
+ Container jantok_stage10_37224-worker-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-1 Starting 
+ Container jantok_stage10_37224-backend-1 Started 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-admin-1 Starting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-worker-1 Starting 
+ Container jantok_stage10_37224-admin-1 Started 
+ Container jantok_stage10_37224-worker-1 Started 
+ Container jantok_stage10_37224-backend-1 Restarting 
+ Container jantok_stage10_37224-backend-1 Started 
+Stage 1 E2E passed: OTP expiry/one-time/attempt/rate-limit, ownership, persistence, two devices, refresh reuse revocation, explicit allergy declaration and member-specific allergen block.
+PASS T01 — OTP expiry, one-time use, attempt and rate limits passed.
+PASS T02 — Two sessions, refresh rotation and reuse revocation passed.
+PASS T04 — Adult/child profiles stayed separate and quote totals reconciled.
+PASS T05 — Child allergen blocked only the affected member; adult remained safe.
+PASS T06 — NOT_ANSWERED allergy declaration was rejected by backend.
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Network jantok_stage10_37224_default Created 
+ Network jantok_stage10_37224_default Created 
+ Container jantok_stage10_37224-storage-1 Creating 
+ Container jantok_stage10_37224-redis-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Creating 
+ Container jantok_stage10_37224-redis-1 Created 
+ Container jantok_stage10_37224-postgres-1 Created 
+ Container jantok_stage10_37224-storage-1 Created 
+ Container jantok_stage10_37224-postgres-1 Starting 
+ Container jantok_stage10_37224-redis-1 Starting 
+ Container jantok_stage10_37224-storage-1 Starting 
+ Container jantok_stage10_37224-postgres-1 Started 
+ Container jantok_stage10_37224-redis-1 Started 
+ Container jantok_stage10_37224-storage-1 Started 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-run-ab6dee826463 Creating 
+ Container jantok_stage10_37224-storage-init-run-ab6dee826463 Created 
+{
+    "Location": "/jantok-local"
+}
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-init-1 Creating 
+ Container jantok_stage10_37224-storage-init-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-run-322b4f35d10e Creating 
+ Container jantok_stage10_37224-backend-run-322b4f35d10e Created 
+
+> jantok-backend@0.0.1 db:migrate:deploy
+> prisma migrate deploy
+
+◇ injected env (0) from .env
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "jantok", schema "public" at "postgres:5432"
+
+18 migrations found in prisma/migrations
+
+Applying migration `20260922000100_foundation`
+Applying migration `20260922022000_stage1_auth_household_nutrition`
+Applying migration `20260922030000_stage1_questionnaire_integrity`
+Applying migration `20260922123825_stage2_menu_subscription_pricing`
+Applying migration `20260922131000_stage2_immutability`
+Applying migration `20260922132500_stage2_subscription_changes`
+Applying migration `20260922134500_stage2_meal_reviews`
+Applying migration `20260922141000_stage2_standalone_addons`
+Applying migration `20260924120000_stage3_payments_refunds_renewals`
+Applying migration `20260924160000_stage4_loyalty_addons_referral_club`
+Applying migration `20260924163000_stage4_recurring_addon_checkout`
+Applying migration `20260924170000_stage4_recurring_addon_refunds`
+Applying migration `20260924190000_stage5_delivery_fulfillment`
+Applying migration `20260924210000_stage6_kitchen_inventory`
+Applying migration `20260924230000_stage7_admin_rbac_support_analytics`
+Applying migration `20261007023000_user_password_login`
+Applying migration `20261020014500_session_auth_method`
+Applying migration `20261020023000_member_questionnaire_revisions`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260922000100_foundation/
+    └─ migration.sql
+  └─ 20260922022000_stage1_auth_household_nutrition/
+    └─ migration.sql
+  └─ 20260922030000_stage1_questionnaire_integrity/
+    └─ migration.sql
+  └─ 20260922123825_stage2_menu_subscription_pricing/
+    └─ migration.sql
+  └─ 20260922131000_stage2_immutability/
+    └─ migration.sql
+  └─ 20260922132500_stage2_subscription_changes/
+    └─ migration.sql
+  └─ 20260922134500_stage2_meal_reviews/
+    └─ migration.sql
+  └─ 20260922141000_stage2_standalone_addons/
+    └─ migration.sql
+  └─ 20260924120000_stage3_payments_refunds_renewals/
+    └─ migration.sql
+  └─ 20260924160000_stage4_loyalty_addons_referral_club/
+    └─ migration.sql
+  └─ 20260924163000_stage4_recurring_addon_checkout/
+    └─ migration.sql
+  └─ 20260924170000_stage4_recurring_addon_refunds/
+    └─ migration.sql
+  └─ 20260924190000_stage5_delivery_fulfillment/
+    └─ migration.sql
+  └─ 20260924210000_stage6_kitchen_inventory/
+    └─ migration.sql
+  └─ 20260924230000_stage7_admin_rbac_support_analytics/
+    └─ migration.sql
+  └─ 20261007023000_user_password_login/
+    └─ migration.sql
+  └─ 20261020014500_session_auth_method/
+    └─ migration.sql
+  └─ 20261020023000_member_questionnaire_revisions/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-backend-run-1ddeba686586 Creating 
+ Container jantok_stage10_37224-backend-run-1ddeba686586 Created 
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDatabaseModule dependencies initialized[39m[38;5;3m +36ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRedisModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCutoffModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLoyaltyModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNutritionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMenuModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSubscriptionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHouseholdModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDeliveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKitchenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:15 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupportModule dependencies initialized[39m[38;5;3m +0ms[39m
+{"level":"info","event":"demo_seed.complete"}
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-backend-1 Creating 
+ Container jantok_stage10_37224-backend-1 Created 
+ Container jantok_stage10_37224-worker-1 Creating 
+ Container jantok_stage10_37224-admin-1 Creating 
+ Container jantok_stage10_37224-admin-1 Created 
+ Container jantok_stage10_37224-worker-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Starting 
+ Container jantok_stage10_37224-backend-1 Started 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-worker-1 Starting 
+ Container jantok_stage10_37224-admin-1 Starting 
+ Container jantok_stage10_37224-worker-1 Started 
+ Container jantok_stage10_37224-admin-1 Started 
+Stage 2 E2E passed: quote freeze, 30 days, menu, skip/pause, member, guest, standalone add-on and auto-renew.
+Stage 6 E2E passed: breakfast and lunch stay separate; production/waste are idempotent; incomplete packing is blocked and complete packing reaches READY; PDF is valid.
+PASS T07 — Seven-day published menu and slot-scoped alternatives passed.
+PASS T09 — Server-side start eligibility and no-today subscription creation passed.
+PASS T11 — Skip/pause preserved 30 planned paid days and replay was idempotent.
+PASS T12 — Pause span and immutable executed-date rules passed.
+PASS T13 — Added-member proration used eligible remaining days and explicit rounding.
+PASS T14 — Guest was allocated only to paid selected dates in the same daily orders.
+PASS T15 — Meal selection kept recipe/price snapshots and rejected unsafe changes.
+PASS T25 — Daily generation and kitchen revision/lock remained idempotent.
+PASS T26 — Breakfast and lunch production lines and ingredient aggregation reconciled.
+PASS T27 — Incomplete packing was blocked; label revision/person matched.
+PASS T28 — Receipt/production/waste/correction movements and replay passed.
+PASS T29 — Frozen costs, unit conversion and non-duplicated waste totals passed.
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Network jantok_stage10_37224_default Created 
+ Network jantok_stage10_37224_default Created 
+ Container jantok_stage10_37224-storage-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Creating 
+ Container jantok_stage10_37224-redis-1 Creating 
+ Container jantok_stage10_37224-redis-1 Created 
+ Container jantok_stage10_37224-storage-1 Created 
+ Container jantok_stage10_37224-postgres-1 Created 
+ Container jantok_stage10_37224-storage-1 Starting 
+ Container jantok_stage10_37224-redis-1 Starting 
+ Container jantok_stage10_37224-postgres-1 Starting 
+ Container jantok_stage10_37224-storage-1 Started 
+ Container jantok_stage10_37224-redis-1 Started 
+ Container jantok_stage10_37224-postgres-1 Started 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-run-fb2f779f3c5b Creating 
+ Container jantok_stage10_37224-storage-init-run-fb2f779f3c5b Created 
+{
+    "Location": "/jantok-local"
+}
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-init-1 Creating 
+ Container jantok_stage10_37224-storage-init-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-run-bed96ad43cb2 Creating 
+ Container jantok_stage10_37224-backend-run-bed96ad43cb2 Created 
+
+> jantok-backend@0.0.1 db:migrate:deploy
+> prisma migrate deploy
+
+◇ injected env (0) from .env
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "jantok", schema "public" at "postgres:5432"
+
+18 migrations found in prisma/migrations
+
+Applying migration `20260922000100_foundation`
+Applying migration `20260922022000_stage1_auth_household_nutrition`
+Applying migration `20260922030000_stage1_questionnaire_integrity`
+Applying migration `20260922123825_stage2_menu_subscription_pricing`
+Applying migration `20260922131000_stage2_immutability`
+Applying migration `20260922132500_stage2_subscription_changes`
+Applying migration `20260922134500_stage2_meal_reviews`
+Applying migration `20260922141000_stage2_standalone_addons`
+Applying migration `20260924120000_stage3_payments_refunds_renewals`
+Applying migration `20260924160000_stage4_loyalty_addons_referral_club`
+Applying migration `20260924163000_stage4_recurring_addon_checkout`
+Applying migration `20260924170000_stage4_recurring_addon_refunds`
+Applying migration `20260924190000_stage5_delivery_fulfillment`
+Applying migration `20260924210000_stage6_kitchen_inventory`
+Applying migration `20260924230000_stage7_admin_rbac_support_analytics`
+Applying migration `20261007023000_user_password_login`
+Applying migration `20261020014500_session_auth_method`
+Applying migration `20261020023000_member_questionnaire_revisions`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260922000100_foundation/
+    └─ migration.sql
+  └─ 20260922022000_stage1_auth_household_nutrition/
+    └─ migration.sql
+  └─ 20260922030000_stage1_questionnaire_integrity/
+    └─ migration.sql
+  └─ 20260922123825_stage2_menu_subscription_pricing/
+    └─ migration.sql
+  └─ 20260922131000_stage2_immutability/
+    └─ migration.sql
+  └─ 20260922132500_stage2_subscription_changes/
+    └─ migration.sql
+  └─ 20260922134500_stage2_meal_reviews/
+    └─ migration.sql
+  └─ 20260922141000_stage2_standalone_addons/
+    └─ migration.sql
+  └─ 20260924120000_stage3_payments_refunds_renewals/
+    └─ migration.sql
+  └─ 20260924160000_stage4_loyalty_addons_referral_club/
+    └─ migration.sql
+  └─ 20260924163000_stage4_recurring_addon_checkout/
+    └─ migration.sql
+  └─ 20260924170000_stage4_recurring_addon_refunds/
+    └─ migration.sql
+  └─ 20260924190000_stage5_delivery_fulfillment/
+    └─ migration.sql
+  └─ 20260924210000_stage6_kitchen_inventory/
+    └─ migration.sql
+  └─ 20260924230000_stage7_admin_rbac_support_analytics/
+    └─ migration.sql
+  └─ 20261007023000_user_password_login/
+    └─ migration.sql
+  └─ 20261020014500_session_auth_method/
+    └─ migration.sql
+  └─ 20261020023000_member_questionnaire_revisions/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-run-adc45716c3b8 Creating 
+ Container jantok_stage10_37224-backend-run-adc45716c3b8 Created 
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDatabaseModule dependencies initialized[39m[38;5;3m +37ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRedisModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCutoffModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLoyaltyModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNutritionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMenuModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSubscriptionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHouseholdModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDeliveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKitchenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:15:47 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupportModule dependencies initialized[39m[38;5;3m +0ms[39m
+{"level":"info","event":"demo_seed.complete"}
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-backend-1 Creating 
+ Container jantok_stage10_37224-backend-1 Created 
+ Container jantok_stage10_37224-worker-1 Creating 
+ Container jantok_stage10_37224-admin-1 Creating 
+ Container jantok_stage10_37224-admin-1 Created 
+ Container jantok_stage10_37224-worker-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-1 Starting 
+ Container jantok_stage10_37224-backend-1 Started 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-admin-1 Starting 
+ Container jantok_stage10_37224-worker-1 Starting 
+ Container jantok_stage10_37224-admin-1 Started 
+ Container jantok_stage10_37224-worker-1 Started 
+ Container jantok_stage10_37224-backend-1 Restarting 
+ Container jantok_stage10_37224-backend-1 Started 
+Stage 3 E2E passed: authoritative/idempotent payment, duplicate webhook, three refund policies, non-fiscal test receipt and restart-safe checkout.
+PASS T10 — Authoritative payment, duplicate webhook and restart replay passed.
+PASS T21 — Before-delivery, seven-day and admin compensation paths differed correctly.
+PASS T22 — Refund caps, partial state and bonus restoration passed.
+PASS T23 — Renewal schedule and restart-safe charge idempotency passed.
+ Network jantok_stage10_37224_default Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Network jantok_stage10_37224_default Created 
+ Network jantok_stage10_37224_default Created 
+ Container jantok_stage10_37224-storage-1 Creating 
+ Container jantok_stage10_37224-redis-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Creating 
+ Container jantok_stage10_37224-redis-1 Created 
+ Container jantok_stage10_37224-storage-1 Created 
+ Container jantok_stage10_37224-postgres-1 Created 
+ Container jantok_stage10_37224-storage-1 Starting 
+ Container jantok_stage10_37224-redis-1 Starting 
+ Container jantok_stage10_37224-postgres-1 Starting 
+ Container jantok_stage10_37224-storage-1 Started 
+ Container jantok_stage10_37224-redis-1 Started 
+ Container jantok_stage10_37224-postgres-1 Started 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-run-2ba15ff0acb3 Creating 
+ Container jantok_stage10_37224-storage-init-run-2ba15ff0acb3 Created 
+{
+    "Location": "/jantok-local"
+}
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-init-1 Creating 
+ Container jantok_stage10_37224-storage-init-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-backend-run-3c71ca97a693 Creating 
+ Container jantok_stage10_37224-backend-run-3c71ca97a693 Created 
+
+> jantok-backend@0.0.1 db:migrate:deploy
+> prisma migrate deploy
+
+◇ injected env (0) from .env
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "jantok", schema "public" at "postgres:5432"
+
+18 migrations found in prisma/migrations
+
+Applying migration `20260922000100_foundation`
+Applying migration `20260922022000_stage1_auth_household_nutrition`
+Applying migration `20260922030000_stage1_questionnaire_integrity`
+Applying migration `20260922123825_stage2_menu_subscription_pricing`
+Applying migration `20260922131000_stage2_immutability`
+Applying migration `20260922132500_stage2_subscription_changes`
+Applying migration `20260922134500_stage2_meal_reviews`
+Applying migration `20260922141000_stage2_standalone_addons`
+Applying migration `20260924120000_stage3_payments_refunds_renewals`
+Applying migration `20260924160000_stage4_loyalty_addons_referral_club`
+Applying migration `20260924163000_stage4_recurring_addon_checkout`
+Applying migration `20260924170000_stage4_recurring_addon_refunds`
+Applying migration `20260924190000_stage5_delivery_fulfillment`
+Applying migration `20260924210000_stage6_kitchen_inventory`
+Applying migration `20260924230000_stage7_admin_rbac_support_analytics`
+Applying migration `20261007023000_user_password_login`
+Applying migration `20261020014500_session_auth_method`
+Applying migration `20261020023000_member_questionnaire_revisions`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260922000100_foundation/
+    └─ migration.sql
+  └─ 20260922022000_stage1_auth_household_nutrition/
+    └─ migration.sql
+  └─ 20260922030000_stage1_questionnaire_integrity/
+    └─ migration.sql
+  └─ 20260922123825_stage2_menu_subscription_pricing/
+    └─ migration.sql
+  └─ 20260922131000_stage2_immutability/
+    └─ migration.sql
+  └─ 20260922132500_stage2_subscription_changes/
+    └─ migration.sql
+  └─ 20260922134500_stage2_meal_reviews/
+    └─ migration.sql
+  └─ 20260922141000_stage2_standalone_addons/
+    └─ migration.sql
+  └─ 20260924120000_stage3_payments_refunds_renewals/
+    └─ migration.sql
+  └─ 20260924160000_stage4_loyalty_addons_referral_club/
+    └─ migration.sql
+  └─ 20260924163000_stage4_recurring_addon_checkout/
+    └─ migration.sql
+  └─ 20260924170000_stage4_recurring_addon_refunds/
+    └─ migration.sql
+  └─ 20260924190000_stage5_delivery_fulfillment/
+    └─ migration.sql
+  └─ 20260924210000_stage6_kitchen_inventory/
+    └─ migration.sql
+  └─ 20260924230000_stage7_admin_rbac_support_analytics/
+    └─ migration.sql
+  └─ 20261007023000_user_password_login/
+    └─ migration.sql
+  └─ 20261020014500_session_auth_method/
+    └─ migration.sql
+  └─ 20261020023000_member_questionnaire_revisions/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-run-af97f15d0689 Creating 
+ Container jantok_stage10_37224-backend-run-af97f15d0689 Created 
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDatabaseModule dependencies initialized[39m[38;5;3m +41ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRedisModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCutoffModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLoyaltyModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNutritionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMenuModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSubscriptionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHouseholdModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDeliveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKitchenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:23 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupportModule dependencies initialized[39m[38;5;3m +0ms[39m
+{"level":"info","event":"demo_seed.complete"}
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-backend-1 Creating 
+ Container jantok_stage10_37224-backend-1 Created 
+ Container jantok_stage10_37224-worker-1 Creating 
+ Container jantok_stage10_37224-admin-1 Creating 
+ Container jantok_stage10_37224-admin-1 Created 
+ Container jantok_stage10_37224-worker-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Starting 
+ Container jantok_stage10_37224-backend-1 Started 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-admin-1 Starting 
+ Container jantok_stage10_37224-worker-1 Starting 
+ Container jantok_stage10_37224-admin-1 Started 
+ Container jantok_stage10_37224-worker-1 Started 
+Stage 4 E2E passed: referral qualification and webhook dedupe, promo→bonus→cash, 100% bonus checkout without bank attempt, CLUB wallet, recurring add-on transfer and partial refund.
+PASS T16 — Recurring add-on allocation moved on skip and partial refund replayed once.
+PASS T17 — Promo, bonus and cash order reconciled; zero-cash checkout skipped bank.
+PASS T18 — Two concurrent checkout keys for one bonus hold produced one purchase and one conflict; ledger balance remained immutable.
+PASS T19 — Welcome/referral qualification and duplicate webhook dedupe passed.
+PASS T20 — Two households racing for the final promo slot produced one reservation; cancellation released it for retry.
+PASS T24 — CLUB used qualifying paid cycles; no automatic month-12 grant existed.
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Network jantok_stage10_37224_default Created 
+ Network jantok_stage10_37224_default Created 
+ Container jantok_stage10_37224-storage-1 Creating 
+ Container jantok_stage10_37224-redis-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Creating 
+ Container jantok_stage10_37224-redis-1 Created 
+ Container jantok_stage10_37224-postgres-1 Created 
+ Container jantok_stage10_37224-storage-1 Created 
+ Container jantok_stage10_37224-postgres-1 Starting 
+ Container jantok_stage10_37224-storage-1 Starting 
+ Container jantok_stage10_37224-redis-1 Starting 
+ Container jantok_stage10_37224-postgres-1 Started 
+ Container jantok_stage10_37224-storage-1 Started 
+ Container jantok_stage10_37224-redis-1 Started 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-run-577bf0abf7d7 Creating 
+ Container jantok_stage10_37224-storage-init-run-577bf0abf7d7 Created 
+{
+    "Location": "/jantok-local"
+}
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-init-1 Creating 
+ Container jantok_stage10_37224-storage-init-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-backend-run-52b108281ddf Creating 
+ Container jantok_stage10_37224-backend-run-52b108281ddf Created 
+
+> jantok-backend@0.0.1 db:migrate:deploy
+> prisma migrate deploy
+
+◇ injected env (0) from .env
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "jantok", schema "public" at "postgres:5432"
+
+18 migrations found in prisma/migrations
+
+Applying migration `20260922000100_foundation`
+Applying migration `20260922022000_stage1_auth_household_nutrition`
+Applying migration `20260922030000_stage1_questionnaire_integrity`
+Applying migration `20260922123825_stage2_menu_subscription_pricing`
+Applying migration `20260922131000_stage2_immutability`
+Applying migration `20260922132500_stage2_subscription_changes`
+Applying migration `20260922134500_stage2_meal_reviews`
+Applying migration `20260922141000_stage2_standalone_addons`
+Applying migration `20260924120000_stage3_payments_refunds_renewals`
+Applying migration `20260924160000_stage4_loyalty_addons_referral_club`
+Applying migration `20260924163000_stage4_recurring_addon_checkout`
+Applying migration `20260924170000_stage4_recurring_addon_refunds`
+Applying migration `20260924190000_stage5_delivery_fulfillment`
+Applying migration `20260924210000_stage6_kitchen_inventory`
+Applying migration `20260924230000_stage7_admin_rbac_support_analytics`
+Applying migration `20261007023000_user_password_login`
+Applying migration `20261020014500_session_auth_method`
+Applying migration `20261020023000_member_questionnaire_revisions`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260922000100_foundation/
+    └─ migration.sql
+  └─ 20260922022000_stage1_auth_household_nutrition/
+    └─ migration.sql
+  └─ 20260922030000_stage1_questionnaire_integrity/
+    └─ migration.sql
+  └─ 20260922123825_stage2_menu_subscription_pricing/
+    └─ migration.sql
+  └─ 20260922131000_stage2_immutability/
+    └─ migration.sql
+  └─ 20260922132500_stage2_subscription_changes/
+    └─ migration.sql
+  └─ 20260922134500_stage2_meal_reviews/
+    └─ migration.sql
+  └─ 20260922141000_stage2_standalone_addons/
+    └─ migration.sql
+  └─ 20260924120000_stage3_payments_refunds_renewals/
+    └─ migration.sql
+  └─ 20260924160000_stage4_loyalty_addons_referral_club/
+    └─ migration.sql
+  └─ 20260924163000_stage4_recurring_addon_checkout/
+    └─ migration.sql
+  └─ 20260924170000_stage4_recurring_addon_refunds/
+    └─ migration.sql
+  └─ 20260924190000_stage5_delivery_fulfillment/
+    └─ migration.sql
+  └─ 20260924210000_stage6_kitchen_inventory/
+    └─ migration.sql
+  └─ 20260924230000_stage7_admin_rbac_support_analytics/
+    └─ migration.sql
+  └─ 20261007023000_user_password_login/
+    └─ migration.sql
+  └─ 20261020014500_session_auth_method/
+    └─ migration.sql
+  └─ 20261020023000_member_questionnaire_revisions/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-backend-run-b01cbe222133 Creating 
+ Container jantok_stage10_37224-backend-run-b01cbe222133 Created 
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDatabaseModule dependencies initialized[39m[38;5;3m +40ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRedisModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCutoffModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLoyaltyModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNutritionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMenuModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSubscriptionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHouseholdModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDeliveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKitchenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:16:54 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupportModule dependencies initialized[39m[38;5;3m +0ms[39m
+{"level":"info","event":"demo_seed.complete"}
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-backend-1 Creating 
+ Container jantok_stage10_37224-backend-1 Created 
+ Container jantok_stage10_37224-worker-1 Creating 
+ Container jantok_stage10_37224-admin-1 Creating 
+ Container jantok_stage10_37224-admin-1 Created 
+ Container jantok_stage10_37224-worker-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Starting 
+ Container jantok_stage10_37224-backend-1 Started 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-admin-1 Starting 
+ Container jantok_stage10_37224-worker-1 Starting 
+ Container jantok_stage10_37224-admin-1 Started 
+ Container jantok_stage10_37224-worker-1 Started 
+Stage 5 E2E passed: polygon/max-5 enforcement, scheduled READY dispatch, restart-safe provider idempotency, failure semantics, and callback deduplication.
+PASS T30 — Scheduled dispatch and provider idempotency prevented duplicate delivery.
+PASS T31 — Unknown/late/failure provider states did not produce false delivery.
+PASS T32 — Missing ETA/contact stayed null and reassignment refreshed contact.
+PASS T33 — Polygon, five-address limit and immutable address snapshot passed.
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Network jantok_stage10_37224_default Created 
+ Network jantok_stage10_37224_default Created 
+ Container jantok_stage10_37224-storage-1 Creating 
+ Container jantok_stage10_37224-redis-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Created 
+ Container jantok_stage10_37224-storage-1 Created 
+ Container jantok_stage10_37224-redis-1 Created 
+ Container jantok_stage10_37224-postgres-1 Starting 
+ Container jantok_stage10_37224-redis-1 Starting 
+ Container jantok_stage10_37224-storage-1 Starting 
+ Container jantok_stage10_37224-postgres-1 Started 
+ Container jantok_stage10_37224-redis-1 Started 
+ Container jantok_stage10_37224-storage-1 Started 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-run-8ed531e22416 Creating 
+ Container jantok_stage10_37224-storage-init-run-8ed531e22416 Created 
+{
+    "Location": "/jantok-local"
+}
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-storage-init-1 Creating 
+ Container jantok_stage10_37224-storage-init-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-backend-run-9de5a66e9a7c Creating 
+ Container jantok_stage10_37224-backend-run-9de5a66e9a7c Created 
+
+> jantok-backend@0.0.1 db:migrate:deploy
+> prisma migrate deploy
+
+◇ injected env (0) from .env
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "jantok", schema "public" at "postgres:5432"
+
+18 migrations found in prisma/migrations
+
+Applying migration `20260922000100_foundation`
+Applying migration `20260922022000_stage1_auth_household_nutrition`
+Applying migration `20260922030000_stage1_questionnaire_integrity`
+Applying migration `20260922123825_stage2_menu_subscription_pricing`
+Applying migration `20260922131000_stage2_immutability`
+Applying migration `20260922132500_stage2_subscription_changes`
+Applying migration `20260922134500_stage2_meal_reviews`
+Applying migration `20260922141000_stage2_standalone_addons`
+Applying migration `20260924120000_stage3_payments_refunds_renewals`
+Applying migration `20260924160000_stage4_loyalty_addons_referral_club`
+Applying migration `20260924163000_stage4_recurring_addon_checkout`
+Applying migration `20260924170000_stage4_recurring_addon_refunds`
+Applying migration `20260924190000_stage5_delivery_fulfillment`
+Applying migration `20260924210000_stage6_kitchen_inventory`
+Applying migration `20260924230000_stage7_admin_rbac_support_analytics`
+Applying migration `20261007023000_user_password_login`
+Applying migration `20261020014500_session_auth_method`
+Applying migration `20261020023000_member_questionnaire_revisions`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260922000100_foundation/
+    └─ migration.sql
+  └─ 20260922022000_stage1_auth_household_nutrition/
+    └─ migration.sql
+  └─ 20260922030000_stage1_questionnaire_integrity/
+    └─ migration.sql
+  └─ 20260922123825_stage2_menu_subscription_pricing/
+    └─ migration.sql
+  └─ 20260922131000_stage2_immutability/
+    └─ migration.sql
+  └─ 20260922132500_stage2_subscription_changes/
+    └─ migration.sql
+  └─ 20260922134500_stage2_meal_reviews/
+    └─ migration.sql
+  └─ 20260922141000_stage2_standalone_addons/
+    └─ migration.sql
+  └─ 20260924120000_stage3_payments_refunds_renewals/
+    └─ migration.sql
+  └─ 20260924160000_stage4_loyalty_addons_referral_club/
+    └─ migration.sql
+  └─ 20260924163000_stage4_recurring_addon_checkout/
+    └─ migration.sql
+  └─ 20260924170000_stage4_recurring_addon_refunds/
+    └─ migration.sql
+  └─ 20260924190000_stage5_delivery_fulfillment/
+    └─ migration.sql
+  └─ 20260924210000_stage6_kitchen_inventory/
+    └─ migration.sql
+  └─ 20260924230000_stage7_admin_rbac_support_analytics/
+    └─ migration.sql
+  └─ 20261007023000_user_password_login/
+    └─ migration.sql
+  └─ 20261020014500_session_auth_method/
+    └─ migration.sql
+  └─ 20261020023000_member_questionnaire_revisions/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-run-f10c8111092e Creating 
+ Container jantok_stage10_37224-backend-run-f10c8111092e Created 
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDatabaseModule dependencies initialized[39m[38;5;3m +51ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRedisModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCutoffModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLoyaltyModule dependencies initialized[39m[38;5;3m +10ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNutritionModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMenuModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSubscriptionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHouseholdModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDeliveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKitchenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:25 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupportModule dependencies initialized[39m[38;5;3m +0ms[39m
+{"level":"info","event":"demo_seed.complete"}
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-backend-1 Creating 
+ Container jantok_stage10_37224-backend-1 Created 
+ Container jantok_stage10_37224-worker-1 Creating 
+ Container jantok_stage10_37224-admin-1 Creating 
+ Container jantok_stage10_37224-admin-1 Created 
+ Container jantok_stage10_37224-worker-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-1 Starting 
+ Container jantok_stage10_37224-backend-1 Started 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-admin-1 Starting 
+ Container jantok_stage10_37224-worker-1 Starting 
+ Container jantok_stage10_37224-admin-1 Started 
+ Container jantok_stage10_37224-worker-1 Started 
+Stage 7 E2E passed: object ownership and restricted-role allow/deny, support dedupe/push outbox, last Super Admin guard, runtime cutoff/pricing/CLUB settings, matching CSV control data, formula safety and valid XLSX.
+PASS T03 — Cross-user member, purchase return/refund, delivery tracking, attachment and export access was denied without disclosing the resource.
+PASS T34 — Support messages/attachment ownership and persisted history passed.
+PASS T35 — Review publish/moderate/delete rating and audit paths passed.
+PASS T36 — Scoped staff roles allowed assigned resources and denied finance.
+PASS T37 — Privileged exception required permission/reason and emitted audit.
+PASS T38 — Settings changed future behavior without rewriting paid snapshots.
+PASS T39 — Analytics CSV/XLSX totals, escaping, timezone and filters reconciled.
+ Network jantok_stage10_37224_default Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Network jantok_stage10_37224_default Created 
+ Network jantok_stage10_37224_default Created 
+ Container jantok_stage10_37224-storage-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Creating 
+ Container jantok_stage10_37224-redis-1 Creating 
+ Container jantok_stage10_37224-redis-1 Created 
+ Container jantok_stage10_37224-storage-1 Created 
+ Container jantok_stage10_37224-postgres-1 Created 
+ Container jantok_stage10_37224-redis-1 Starting 
+ Container jantok_stage10_37224-postgres-1 Starting 
+ Container jantok_stage10_37224-storage-1 Starting 
+ Container jantok_stage10_37224-redis-1 Started 
+ Container jantok_stage10_37224-postgres-1 Started 
+ Container jantok_stage10_37224-storage-1 Started 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-run-191bc6b75629 Creating 
+ Container jantok_stage10_37224-storage-init-run-191bc6b75629 Created 
+{
+    "Location": "/jantok-local"
+}
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-init-1 Creating 
+ Container jantok_stage10_37224-storage-init-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-run-bd923bf03c4d Creating 
+ Container jantok_stage10_37224-backend-run-bd923bf03c4d Created 
+
+> jantok-backend@0.0.1 db:migrate:deploy
+> prisma migrate deploy
+
+◇ injected env (0) from .env
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "jantok", schema "public" at "postgres:5432"
+
+18 migrations found in prisma/migrations
+
+Applying migration `20260922000100_foundation`
+Applying migration `20260922022000_stage1_auth_household_nutrition`
+Applying migration `20260922030000_stage1_questionnaire_integrity`
+Applying migration `20260922123825_stage2_menu_subscription_pricing`
+Applying migration `20260922131000_stage2_immutability`
+Applying migration `20260922132500_stage2_subscription_changes`
+Applying migration `20260922134500_stage2_meal_reviews`
+Applying migration `20260922141000_stage2_standalone_addons`
+Applying migration `20260924120000_stage3_payments_refunds_renewals`
+Applying migration `20260924160000_stage4_loyalty_addons_referral_club`
+Applying migration `20260924163000_stage4_recurring_addon_checkout`
+Applying migration `20260924170000_stage4_recurring_addon_refunds`
+Applying migration `20260924190000_stage5_delivery_fulfillment`
+Applying migration `20260924210000_stage6_kitchen_inventory`
+Applying migration `20260924230000_stage7_admin_rbac_support_analytics`
+Applying migration `20261007023000_user_password_login`
+Applying migration `20261020014500_session_auth_method`
+Applying migration `20261020023000_member_questionnaire_revisions`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260922000100_foundation/
+    └─ migration.sql
+  └─ 20260922022000_stage1_auth_household_nutrition/
+    └─ migration.sql
+  └─ 20260922030000_stage1_questionnaire_integrity/
+    └─ migration.sql
+  └─ 20260922123825_stage2_menu_subscription_pricing/
+    └─ migration.sql
+  └─ 20260922131000_stage2_immutability/
+    └─ migration.sql
+  └─ 20260922132500_stage2_subscription_changes/
+    └─ migration.sql
+  └─ 20260922134500_stage2_meal_reviews/
+    └─ migration.sql
+  └─ 20260922141000_stage2_standalone_addons/
+    └─ migration.sql
+  └─ 20260924120000_stage3_payments_refunds_renewals/
+    └─ migration.sql
+  └─ 20260924160000_stage4_loyalty_addons_referral_club/
+    └─ migration.sql
+  └─ 20260924163000_stage4_recurring_addon_checkout/
+    └─ migration.sql
+  └─ 20260924170000_stage4_recurring_addon_refunds/
+    └─ migration.sql
+  └─ 20260924190000_stage5_delivery_fulfillment/
+    └─ migration.sql
+  └─ 20260924210000_stage6_kitchen_inventory/
+    └─ migration.sql
+  └─ 20260924230000_stage7_admin_rbac_support_analytics/
+    └─ migration.sql
+  └─ 20261007023000_user_password_login/
+    └─ migration.sql
+  └─ 20261020014500_session_auth_method/
+    └─ migration.sql
+  └─ 20261020023000_member_questionnaire_revisions/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-backend-run-80656ca6998b Creating 
+ Container jantok_stage10_37224-backend-run-80656ca6998b Created 
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDatabaseModule dependencies initialized[39m[38;5;3m +37ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRedisModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCutoffModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLoyaltyModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNutritionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMenuModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSubscriptionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHouseholdModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDeliveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKitchenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:17:58 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupportModule dependencies initialized[39m[38;5;3m +0ms[39m
+{"level":"info","event":"demo_seed.complete"}
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-backend-1 Creating 
+ Container jantok_stage10_37224-backend-1 Created 
+ Container jantok_stage10_37224-worker-1 Creating 
+ Container jantok_stage10_37224-admin-1 Creating 
+ Container jantok_stage10_37224-admin-1 Created 
+ Container jantok_stage10_37224-worker-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-1 Starting 
+ Container jantok_stage10_37224-backend-1 Started 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-admin-1 Starting 
+ Container jantok_stage10_37224-worker-1 Starting 
+ Container jantok_stage10_37224-admin-1 Started 
+ Container jantok_stage10_37224-worker-1 Started 
+PASS: health/readiness — PostgreSQL, Redis and object storage are ready
+PASS: OTP and sessions — OTP expiration/attempt state and persisted client/admin sessions used real API
+PASS: family questionnaire — Member, validated questionnaire and in-zone address persisted
+PASS: nutrition recommendation — 30-service-day recommendation calculated from approved demo rules
+PASS: quote and payment — Local provider captured once, test receipt created and checkout replay returned the same subscription
+PASS: free meal replacement — Safe published breakfast selected with zero replacement charge
+PASS: paid add-on — Recurring add-on paid through the payment application service and allocated to 30 service days
+PASS: 100 percent bonus payment — Standalone add-on paid entirely from immutable welcome-bonus ledger with no cash remainder
+PASS: cut-off finalization — Persisted finalization job locked the daily order using the local controlled clock
+PASS: inventory receipt — Supplier purchase was received into MAIN storage with weighted cost
+PASS: production and stock consumption — Production confirmation consumed stock once; idempotent replay returned the same run
+PASS: packing and label — All packing items confirmed, READY reached and a valid PDF label generated
+PASS: delivery dispatch and delivered — One scheduled simulator delivery advanced authoritatively to DELIVERED; duplicate callback was ignored
+PASS: review — Review accepted only against the delivered owned order line
+ Container jantok_stage10_37224-storage-init-run-0d2ccfc9b7d9 Creating 
+ Container jantok_stage10_37224-storage-init-run-0d2ccfc9b7d9 Created 
+PASS: support photo and private S3 object — Validated PNG stored privately in the local S3 emulator; recovery is tested by the separate backup/restore drill
+PASS: refund — Within-window unused-service refund succeeded and replay returned the same refund
+{"status":"passed","runId":"stage9-20261020T091808Z","businessDate":"2026-10-22","resultFile":"/Users/balgynyerlanqyzy/Desktop/jantok/output/stage10/stage9-e2e.jsonl"}
+ Container jantok_stage10_37224-worker-1 Restarting 
+ Container jantok_stage10_37224-backend-1 Restarting 
+ Container jantok_stage10_37224-worker-1 Started 
+ Container jantok_stage10_37224-backend-1 Started 
+PASS T41 — API and worker recovered; immutable effect counts stayed 1:1:30:1:4:1:1:2:2:0.
+
+> jantok-backend@0.0.1 test
+> vitest run --run
+
+
+ RUN  v4.1.11 /Users/balgynyerlanqyzy/Desktop/jantok/jantok-backend
+
+
+ Test Files  20 passed (20)
+      Tests  77 passed (77)
+   Start at  14:18:22
+   Duration  1.62s (transform 739ms, setup 0ms, import 6.10s, tests 293ms, environment 4ms)
+
+PASS T08 — 13:00/14:00/15:00 cutoffs passed before/exact/after with server timezone fixtures.
+PASS T42 — Production rejected simulator modes/demo seed; OTP inbox and payment/delivery simulator routes returned not-found guards.
+Resolving dependencies...
+Downloading packages...
+  code_assets 1.2.1 (2.1.0 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  cupertino_ui 1.0.2 (1.1.3 available)
+  go_router 18.0.1 (18.1.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  image_picker 1.2.3 (1.2.4 available)
+  image_picker_android 0.8.13+23 (0.8.13+25 available)
+  image_picker_ios 0.8.13+8 (0.8.13+12 available)
+  image_picker_platform_interface 2.11.1 (2.11.2 available)
+  jni 1.0.3 (1.1.0 available)
+  jni_flutter 1.0.3 (1.0.4+1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.2.0 (1.7.0 available)
+  meta 1.18.3 (1.19.0 available)
+  objective_c 9.5.0 (9.6.2 available)
+  record_use 0.6.0 (1.1.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  url_launcher 6.3.2 (6.3.3 available)
+  vector_math 2.4.0 (2.4.3 available)
+  vm_service 15.3.0 (15.4.0 available)
+Got dependencies!
+21 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+00:00 +0: loading /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart
+00:00 +0: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: (setUpAll)
+00:00 +0: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: family questionnaire screenshot
+00:00 +1: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart: shows login when there is no persisted session
+00:00 +2: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart: shows login when there is no persisted session
+00:00 +3: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: home screenshot
+00:00 +4: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: home screenshot
+00:00 +5: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart: switches kk to en without restarting the app
+00:00 +6: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/widget_test.dart: switches kk to en without restarting the app
+00:01 +7: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: main shell screenshot
+00:01 +8: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: main shell screenshot
+00:01 +9: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage10_resilience_test.dart: offline OTP failure is visible and keeps the form usable
+00:01 +10: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage10_resilience_test.dart: offline OTP failure is visible and keeps the form usable
+00:01 +11: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage10_resilience_test.dart: offline OTP failure is visible and keeps the form usable
+00:01 +12: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage10_resilience_test.dart: offline OTP failure is visible and keeps the form usable
+00:01 +13: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: delivery tracking screenshot
+00:01 +14: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: club screenshot
+00:01 +15: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: profile screenshot
+00:01 +16: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: checkout screenshot
+00:01 +17: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: address book screenshot
+00:01 +18: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: address editor saves the existing address version
+00:01 +19: /Users/balgynyerlanqyzy/Desktop/jantok/jantok-mobile/test/stage8_screenshots_test.dart: (tearDownAll)
+00:01 +19: All tests passed!
+Resolving dependencies...
+Downloading packages...
+  code_assets 1.2.1 (2.1.0 available)
+  cross_file 0.3.5+5 (0.4.0 available)
+  cupertino_icons 1.0.9 (2.0.0 available)
+  cupertino_ui 1.0.2 (1.1.3 available)
+  go_router 18.0.1 (18.1.0 available)
+  hooks 2.0.2 (2.2.0 available)
+  image_picker 1.2.3 (1.2.4 available)
+  image_picker_android 0.8.13+23 (0.8.13+25 available)
+  image_picker_ios 0.8.13+8 (0.8.13+12 available)
+  image_picker_platform_interface 2.11.1 (2.11.2 available)
+  jni 1.0.3 (1.1.0 available)
+  jni_flutter 1.0.3 (1.0.4+1 available)
+  material_color_utilities 0.13.0 (0.13.1 available)
+  material_ui 1.2.0 (1.7.0 available)
+  meta 1.18.3 (1.19.0 available)
+  objective_c 9.5.0 (9.6.2 available)
+  record_use 0.6.0 (1.1.1 available)
+  test_api 0.7.12 (0.7.15 available)
+  url_launcher 6.3.2 (6.3.3 available)
+  vector_math 2.4.0 (2.4.3 available)
+  vm_service 15.3.0 (15.4.0 available)
+Got dependencies!
+21 packages have newer versions incompatible with dependency constraints.
+Try `flutter pub outdated` for more information.
+Running Gradle task 'assembleDevDebug'...                          35,3s
+✓ Built build/app/outputs/flutter-apk/app-dev-debug.apk
+PASS T40 — kk/ru/en widget/golden suite and small-screen/offline states passed; APK built.
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_redis_data Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Volume jantok_stage10_37224_storage_data Creating 
+ Network jantok_stage10_37224_default Creating 
+ Network jantok_stage10_37224_default Creating 
+ Volume jantok_stage10_37224_postgres_data Creating 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_postgres_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_redis_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Volume jantok_stage10_37224_storage_data Created 
+ Network jantok_stage10_37224_default Created 
+ Network jantok_stage10_37224_default Created 
+ Container jantok_stage10_37224-redis-1 Creating 
+ Container jantok_stage10_37224-postgres-1 Creating 
+ Container jantok_stage10_37224-storage-1 Creating 
+ Container jantok_stage10_37224-redis-1 Created 
+ Container jantok_stage10_37224-postgres-1 Created 
+ Container jantok_stage10_37224-storage-1 Created 
+ Container jantok_stage10_37224-postgres-1 Starting 
+ Container jantok_stage10_37224-storage-1 Starting 
+ Container jantok_stage10_37224-redis-1 Starting 
+ Container jantok_stage10_37224-postgres-1 Started 
+ Container jantok_stage10_37224-storage-1 Started 
+ Container jantok_stage10_37224-redis-1 Started 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-run-da0e005b70cd Creating 
+ Container jantok_stage10_37224-storage-init-run-da0e005b70cd Created 
+{
+    "Location": "/jantok-local"
+}
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-storage-init-1 Creating 
+ Container jantok_stage10_37224-storage-init-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-run-b171e2715cf0 Creating 
+ Container jantok_stage10_37224-backend-run-b171e2715cf0 Created 
+
+> jantok-backend@0.0.1 db:migrate:deploy
+> prisma migrate deploy
+
+◇ injected env (0) from .env
+Loaded Prisma config from prisma.config.ts.
+
+Prisma schema loaded from prisma/schema.prisma.
+Datasource "db": PostgreSQL database "jantok", schema "public" at "postgres:5432"
+
+18 migrations found in prisma/migrations
+
+Applying migration `20260922000100_foundation`
+Applying migration `20260922022000_stage1_auth_household_nutrition`
+Applying migration `20260922030000_stage1_questionnaire_integrity`
+Applying migration `20260922123825_stage2_menu_subscription_pricing`
+Applying migration `20260922131000_stage2_immutability`
+Applying migration `20260922132500_stage2_subscription_changes`
+Applying migration `20260922134500_stage2_meal_reviews`
+Applying migration `20260922141000_stage2_standalone_addons`
+Applying migration `20260924120000_stage3_payments_refunds_renewals`
+Applying migration `20260924160000_stage4_loyalty_addons_referral_club`
+Applying migration `20260924163000_stage4_recurring_addon_checkout`
+Applying migration `20260924170000_stage4_recurring_addon_refunds`
+Applying migration `20260924190000_stage5_delivery_fulfillment`
+Applying migration `20260924210000_stage6_kitchen_inventory`
+Applying migration `20260924230000_stage7_admin_rbac_support_analytics`
+Applying migration `20261007023000_user_password_login`
+Applying migration `20261020014500_session_auth_method`
+Applying migration `20261020023000_member_questionnaire_revisions`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20260922000100_foundation/
+    └─ migration.sql
+  └─ 20260922022000_stage1_auth_household_nutrition/
+    └─ migration.sql
+  └─ 20260922030000_stage1_questionnaire_integrity/
+    └─ migration.sql
+  └─ 20260922123825_stage2_menu_subscription_pricing/
+    └─ migration.sql
+  └─ 20260922131000_stage2_immutability/
+    └─ migration.sql
+  └─ 20260922132500_stage2_subscription_changes/
+    └─ migration.sql
+  └─ 20260922134500_stage2_meal_reviews/
+    └─ migration.sql
+  └─ 20260922141000_stage2_standalone_addons/
+    └─ migration.sql
+  └─ 20260924120000_stage3_payments_refunds_renewals/
+    └─ migration.sql
+  └─ 20260924160000_stage4_loyalty_addons_referral_club/
+    └─ migration.sql
+  └─ 20260924163000_stage4_recurring_addon_checkout/
+    └─ migration.sql
+  └─ 20260924170000_stage4_recurring_addon_refunds/
+    └─ migration.sql
+  └─ 20260924190000_stage5_delivery_fulfillment/
+    └─ migration.sql
+  └─ 20260924210000_stage6_kitchen_inventory/
+    └─ migration.sql
+  └─ 20260924230000_stage7_admin_rbac_support_analytics/
+    └─ migration.sql
+  └─ 20261007023000_user_password_login/
+    └─ migration.sql
+  └─ 20261020014500_session_auth_method/
+    └─ migration.sql
+  └─ 20261020023000_member_questionnaire_revisions/
+    └─ migration.sql
+
+All migrations have been successfully applied.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.0
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.0
+npm notice To update run: npm install -g npm@12.2.0
+npm notice
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-backend-run-729c7f435743 Creating 
+ Container jantok_stage10_37224-backend-run-729c7f435743 Created 
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDatabaseModule dependencies initialized[39m[38;5;3m +44ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRedisModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCutoffModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLoyaltyModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNutritionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMenuModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAnalyticsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationsModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAdminModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSubscriptionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHouseholdModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDeliveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKitchenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 1  - [39m10/20/2026, 9:19:49 AM [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupportModule dependencies initialized[39m[38;5;3m +0ms[39m
+{"level":"info","event":"demo_seed.complete"}
+ Container jantok_stage10_37224-storage-1 Running 
+ Container jantok_stage10_37224-postgres-1 Running 
+ Container jantok_stage10_37224-redis-1 Running 
+ Container jantok_stage10_37224-backend-1 Creating 
+ Container jantok_stage10_37224-backend-1 Created 
+ Container jantok_stage10_37224-worker-1 Creating 
+ Container jantok_stage10_37224-admin-1 Creating 
+ Container jantok_stage10_37224-admin-1 Created 
+ Container jantok_stage10_37224-worker-1 Created 
+ Container jantok_stage10_37224-storage-1 Waiting 
+ Container jantok_stage10_37224-storage-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Starting 
+ Container jantok_stage10_37224-storage-init-1 Started 
+ Container jantok_stage10_37224-postgres-1 Waiting 
+ Container jantok_stage10_37224-redis-1 Waiting 
+ Container jantok_stage10_37224-storage-init-1 Waiting 
+ Container jantok_stage10_37224-postgres-1 Healthy 
+ Container jantok_stage10_37224-redis-1 Healthy 
+ Container jantok_stage10_37224-storage-init-1 Exited 
+ Container jantok_stage10_37224-backend-1 Starting 
+ Container jantok_stage10_37224-backend-1 Started 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Waiting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-admin-1 Starting 
+ Container jantok_stage10_37224-backend-1 Healthy 
+ Container jantok_stage10_37224-worker-1 Starting 
+ Container jantok_stage10_37224-admin-1 Started 
+ Container jantok_stage10_37224-worker-1 Started 
+{"clients":25,"iterationsPerClient":8,"requests":200,"failures":0,"wallMs":1653,"p50Ms":105,"p95Ms":630,"maxMs":968}
+Stage 10 passed: 42/42 invariant checks. Evidence: /Users/balgynyerlanqyzy/Desktop/jantok/output/stage10/invariants.jsonl

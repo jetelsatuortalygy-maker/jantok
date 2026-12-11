@@ -1,0 +1,114 @@
+{
+  "origin": "https://37.27.144.248/api/v1",
+  "syntheticDataOnly": true,
+  "checks": [
+    {
+      "name": "multilingual_aliases_and_typos_require_confirmation",
+      "passed": true,
+      "cases": [
+        {
+          "query": "молоко",
+          "expectedCode": "MILK",
+          "confirmationRequired": true,
+          "matchTypes": [
+            "EXACT"
+          ]
+        },
+        {
+          "query": "сүт",
+          "expectedCode": "MILK",
+          "confirmationRequired": true,
+          "matchTypes": [
+            "EXACT"
+          ]
+        },
+        {
+          "query": "milk",
+          "expectedCode": "MILK",
+          "confirmationRequired": true,
+          "matchTypes": [
+            "EXACT"
+          ]
+        },
+        {
+          "query": "молко",
+          "expectedCode": "MILK",
+          "confirmationRequired": true,
+          "matchTypes": [
+            "SUGGESTION"
+          ]
+        },
+        {
+          "query": "milkk",
+          "expectedCode": "MILK",
+          "confirmationRequired": true,
+          "matchTypes": [
+            "SUGGESTION"
+          ]
+        },
+        {
+          "query": "жұмыртка",
+          "expectedCode": "EGG",
+          "confirmationRequired": true,
+          "matchTypes": [
+            "SUGGESTION"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "mixed_known_unknown_text_preserved",
+      "passed": true,
+      "unresolvedTextPreserved": true
+    },
+    {
+      "name": "unknown_allergy_blocks_plan",
+      "passed": true,
+      "httpStatus": 422,
+      "errorCode": "NO_SAFE_MEAL",
+      "requiresReview": true
+    },
+    {
+      "name": "milk_restriction_excludes_hidden_and_direct_milk_ingredients",
+      "passed": true,
+      "days": 30,
+      "mealSlots": 90,
+      "forbiddenIngredientCount": 8,
+      "dailyTotalsMatch": true
+    },
+    {
+      "name": "disliked_ingredients_block_quote_until_explicit_confirmation",
+      "passed": true,
+      "httpStatus": 422,
+      "errorCode": "PREFERENCES_CONFIRMATION_REQUIRED",
+      "preferencesCount": 60
+    },
+    {
+      "name": "dislike_confirmation_survives_reload_and_repeat_confirmation",
+      "passed": true,
+      "quoteAccepted": true,
+      "priceKzt": 70000,
+      "planReferenceUnchanged": true,
+      "paymentAttempted": false
+    },
+    {
+      "name": "customer_catalog_legacy_hidden",
+      "passed": true,
+      "counts": {
+        "/meals": 30,
+        "/addons": 12,
+        "/loyalty/addons": 12,
+        "/catalogs/questionnaire/ingredients": 58
+      },
+      "canonicalMilkAllergenPreserved": true
+    },
+    {
+      "name": "persisted_legacy_preferences_read_as_canonical",
+      "passed": true,
+      "canonicalPreferenceCount": 58,
+      "databasePreferencesUnchanged": true
+    }
+  ],
+  "checkedAtUtc": "2026-11-04T23:29:15.372059+00:00",
+  "nutritionSuitePassed": true
+}

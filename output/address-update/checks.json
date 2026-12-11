@@ -1,0 +1,48 @@
+{
+  "startedAt": "2026-11-05T07:29:01.265Z",
+  "checks": [
+    {
+      "name": "empty_login_phone_guidance_in_web",
+      "passed": true
+    },
+    {
+      "name": "existing_account_login",
+      "passed": true
+    },
+    {
+      "name": "coordinate_inputs_removed",
+      "passed": true
+    },
+    {
+      "name": "empty_street_validation",
+      "passed": true
+    },
+    {
+      "name": "typed_astana_address_saved_without_coordinates",
+      "passed": true
+    },
+    {
+      "name": "address_edit_saved_with_version",
+      "passed": true
+    },
+    {
+      "name": "no_coordinates_en",
+      "passed": true
+    },
+    {
+      "name": "no_coordinates_kk",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "screenshots": [
+    "new-address-ru.png",
+    "saved-address.png",
+    "edited-address.png",
+    "new-address-en.png",
+    "new-address-kk.png"
+  ],
+  "physicalEmulatorUsed": false,
+  "passed": true,
+  "finishedAt": "2026-11-05T07:29:44.061Z"
+}

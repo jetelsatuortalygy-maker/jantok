@@ -1,0 +1,36 @@
+{
+  "family": "Onest",
+  "source": "https://github.com/google/fonts/tree/main/ofl/onest",
+  "fonts": [
+    {
+      "file": "jantok-mobile/assets/fonts/Onest-400.ttf",
+      "weight": 400,
+      "missingGlyphs": [],
+      "sha256": "6c39d689fda75a0f630b73e7d632fe253e1d87156693eaf58715f4e423d5651d"
+    },
+    {
+      "file": "jantok-mobile/assets/fonts/Onest-500.ttf",
+      "weight": 500,
+      "missingGlyphs": [],
+      "sha256": "2b72cdc9ddd5cfc8fde8ccb57a5f61d2c89d98e7cb47c49ffea43910af9e17df"
+    },
+    {
+      "file": "jantok-mobile/assets/fonts/Onest-600.ttf",
+      "weight": 600,
+      "missingGlyphs": [],
+      "sha256": "974346f1bc590c268d8f8c3b21aa1480cc10b343e72417acddc582b0b403adcd"
+    },
+    {
+      "file": "jantok-mobile/assets/fonts/Onest-700.ttf",
+      "weight": 700,
+      "missingGlyphs": [],
+      "sha256": "efa8e7ec521d15f3fc31cff1afad31edfef01d8f3ee255f27d8e20f7147955bb"
+    },
+    {
+      "file": "jantok-mobile/assets/fonts/Onest-800.ttf",
+      "weight": 800,
+      "missingGlyphs": [],
+      "sha256": "8a87864da2aa5707a3ca23d804bf4a4b242d02bd43f4cdb359e5697c8c7dbf15"
+    }
+  ]
+}

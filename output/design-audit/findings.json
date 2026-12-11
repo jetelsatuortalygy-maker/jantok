@@ -1,0 +1,41 @@
+{
+  "recordedBeforeChanges": true,
+  "categories": {
+    "fonts": [
+      "Manrope and Noto Sans; admin Golos and monospace",
+      "Navigation text9px",
+      "Inconsistent20+ sizes"
+    ],
+    "spacing": [
+      "Off-grid padding5/10/17/18/22",
+      "Inconsistentcardradii"
+    ],
+    "contrast": [
+      "muted on ivory4.12:1",
+      "muted on white4.37:1",
+      "gold on white3.4:1"
+    ],
+    "interaction": [
+      "Inconsistenthover/focus states",
+      "Small icon targets"
+    ],
+    "navigation": [
+      "Pushed routes cover bottom bar"
+    ],
+    "onboarding": [
+      "Allergen shields",
+      "Remove preferred/disliked steps",
+      "Recreate white beige apron mascot and cooking animation"
+    ]
+  },
+  "additionalRuntimeFindings": [
+    "Localized payment statuses, dates, grouped prices; made paid refund action reachable and validated reason",
+    "Personal details pointed at family list instead of member questionnaire",
+    "Delivery window printed raw map; technical courier copy",
+    "Logout needed to replace root route after payment success",
+    "Network/phone errors lacked consistent localization",
+    "320px Kazakh hero/button/navigation word wrapping",
+    "Empty optional address details printed unnecessary labels",
+    "Low contrast avatar initials and choice checkmark"
+  ]
+}

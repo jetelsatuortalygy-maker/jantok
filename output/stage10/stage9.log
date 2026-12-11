@@ -1,0 +1,19 @@
+PASS: health/readiness — PostgreSQL, Redis and object storage are ready
+PASS: OTP and sessions — OTP expiration/attempt state and persisted client/admin sessions used real API
+PASS: family questionnaire — Member, validated questionnaire and in-zone address persisted
+PASS: nutrition recommendation — 30-service-day recommendation calculated from approved demo rules
+PASS: quote and payment — Local provider captured once, test receipt created and checkout replay returned the same subscription
+PASS: free meal replacement — Safe published breakfast selected with zero replacement charge
+PASS: paid add-on — Recurring add-on paid through the payment application service and allocated to 30 service days
+PASS: 100 percent bonus payment — Standalone add-on paid entirely from immutable welcome-bonus ledger with no cash remainder
+PASS: cut-off finalization — Persisted finalization job locked the daily order using the local controlled clock
+PASS: inventory receipt — Supplier purchase was received into MAIN storage with weighted cost
+PASS: production and stock consumption — Production confirmation consumed stock once; idempotent replay returned the same run
+PASS: packing and label — All packing items confirmed, READY reached and a valid PDF label generated
+PASS: delivery dispatch and delivered — One scheduled simulator delivery advanced authoritatively to DELIVERED; duplicate callback was ignored
+PASS: review — Review accepted only against the delivered owned order line
+ Container jantok_stage10_37224-storage-init-run-0d2ccfc9b7d9 Creating 
+ Container jantok_stage10_37224-storage-init-run-0d2ccfc9b7d9 Created 
+PASS: support photo and private S3 object — Validated PNG stored privately in the local S3 emulator; recovery is tested by the separate backup/restore drill
+PASS: refund — Within-window unused-service refund succeeded and replay returned the same refund
+{"status":"passed","runId":"stage9-20261020T091808Z","businessDate":"2026-10-22","resultFile":"/Users/balgynyerlanqyzy/Desktop/jantok/output/stage10/stage9-e2e.jsonl"}

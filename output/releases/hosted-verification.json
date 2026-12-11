@@ -1,0 +1,29 @@
+{
+  "checkedAtUtc": "2026-11-04T23:41:07.808682+00:00",
+  "transport": "System curl with certificate validation enabled",
+  "remoteSha256MatchesLocal": true,
+  "/api/v1/health/ready": {
+    "exitCode": 0,
+    "response": "200 application/json; charset=utf-8"
+  },
+  "/": {
+    "exitCode": 0,
+    "response": "200 text/html; charset=utf-8"
+  },
+  "/mobile/": {
+    "exitCode": 0,
+    "response": "200 text/html"
+  },
+  "/media/food/JTK_B01.webp": {
+    "exitCode": 0,
+    "response": "200 image/webp"
+  },
+  "/downloads/JANTOK-preview-2026-11-05.apk": {
+    "exitCode": 0,
+    "response": "200 application/octet-stream"
+  },
+  "localArtifact": {
+    "bytes": 62558715,
+    "sha256": "d2f04a4398aed29705ef563d5bcdf2458f71f1906152add74d2f7361942aa647"
+  }
+}

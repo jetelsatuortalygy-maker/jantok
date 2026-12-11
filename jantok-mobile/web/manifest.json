@@ -1,0 +1,18 @@
+{
+    "name": "JANTOK Preview",
+    "short_name": "JANTOK",
+    "start_url": ".",
+    "display": "standalone",
+    "background_color": "#FFFFFF",
+    "theme_color": "#1E7B55",
+    "description": "Тестовая версия мобильного приложения JANTOK.",
+    "orientation": "portrait-primary",
+    "prefer_related_applications": false,
+    "icons": [
+        {
+            "src": "jantok-mark.png",
+            "sizes": "1254x1254",
+            "type": "image/png"
+        }
+    ]
+}

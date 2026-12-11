@@ -1,0 +1,6 @@
+# Historical placeholders and upstream NestJS CircleCI badge token in the
+# repository's initial import. These exact fingerprints are not JANTOK secrets.
+b9dbeed08921d314d37c008c87254bb1530575a1:.env.production.example:generic-api-key:16
+b9dbeed08921d314d37c008c87254bb1530575a1:.env.staging.example:generic-api-key:18
+b9dbeed08921d314d37c008c87254bb1530575a1:jantok-backend/README.md:generic-api-key:5
+b9dbeed08921d314d37c008c87254bb1530575a1:jantok/README.md:generic-api-key:5

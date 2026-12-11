@@ -1,0 +1,55 @@
+services:
+  # Managed infrastructure is supplied through the production environment file.
+  postgres:
+    profiles: [local-infrastructure]
+    ports: !override []
+
+  redis:
+    profiles: [local-infrastructure]
+    ports: !override []
+
+  storage:
+    profiles: [local-infrastructure]
+    ports: !override []
+
+  storage-init:
+    profiles: [local-infrastructure]
+
+  backend:
+    command: ["node", "dist/main.js"]
+    depends_on: !override []
+    environment:
+      APP_ENV: production
+      DEMO_SEED_ENABLED: "false"
+      DATABASE_URL: ${DATABASE_URL:?Production DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:?Production REDIS_URL is required}
+      S3_ENDPOINT: ${S3_ENDPOINT:?Production S3_ENDPOINT is required}
+    ports: !override []
+
+  worker:
+    environment:
+      APP_ENV: production
+      DEMO_SEED_ENABLED: "false"
+      DATABASE_URL: ${DATABASE_URL:?Production DATABASE_URL is required}
+      REDIS_URL: ${REDIS_URL:?Production REDIS_URL is required}
+      S3_ENDPOINT: ${S3_ENDPOINT:?Production S3_ENDPOINT is required}
+
+  admin:
+    ports: !override []
+
+  nginx:
+    image: nginx:1.27-alpine
+    depends_on:
+      backend:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+    environment:
+      JANTOK_DOMAIN: ${JANTOK_DOMAIN:?Production domain is required}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./infra/nginx/jantok.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./infra/nginx/tls:/etc/nginx/tls:ro
+    restart: unless-stopped

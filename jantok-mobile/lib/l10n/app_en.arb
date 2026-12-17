@@ -160,5 +160,13 @@
   "createReview": "Write a review",
   "rating": "Rating",
   "comment": "Comment",
-  "noDeliveredMeals": "There is no delivered meal available to review"
+  "noDeliveredMeals": "There is no delivered meal available to review",
+  "whatsappSupport": "Message us on WhatsApp",
+  "openCourierMap": "Open courier map",
+  "deliveryDayBefore": "the evening before",
+  "deleteAccount": "Delete account",
+  "deleteAccountTitle": "Delete account?",
+  "deleteAccountBody": "We will delete your family's names, phone, addresses, questionnaires and allergies. Receipts and payment history are kept as the law requires, without your personal data. This cannot be undone.",
+  "deleteAccountConfirm": "Delete",
+  "deleteAccountActiveSubscription": "You have an active subscription. Cancel it or contact support first."
 }

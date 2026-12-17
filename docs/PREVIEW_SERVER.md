@@ -1,10 +1,10 @@
 # Тестовый сервер JANTOK
 
-Сервер `37.27.144.248` развёрнут для проверки интерфейса и сценариев на телефоне. Это отдельный preview с синтетическими пользователями и данными; он не является production-релизом.
+Сервер `preview.example.kz` развёрнут для проверки интерфейса и сценариев на телефоне. Это отдельный preview с синтетическими пользователями и данными; он не является production-релизом.
 
-- Админка: `https://37.27.144.248/`
-- Просмотр мобильного интерфейса в Safari на iPhone: `https://37.27.144.248/mobile/`
-- API readiness: `https://37.27.144.248/api/v1/health/ready`
+- Админка: `https://preview.example.kz/`
+- Просмотр мобильного интерфейса в Safari на iPhone: `https://preview.example.kz/mobile/`
+- API readiness: `https://preview.example.kz/api/v1/health/ready`
 - Backend, worker, admin, PostgreSQL, Redis и S3-хранилище запускаются из `/opt/jantok`.
 - Compose: `docker compose -f compose.yaml -f compose.preview.yaml`.
 - Nginx на хосте принимает только HTTP/HTTPS, перенаправляет HTTP на HTTPS и проксирует API/админку. Порты контейнеров опубликованы только на `127.0.0.1`.
@@ -14,7 +14,7 @@
 ```bash
 cd /opt/jantok
 docker compose -f compose.yaml -f compose.preview.yaml ps
-curl -fsS https://37.27.144.248/api/v1/health/ready
+curl -fsS https://preview.example.kz/api/v1/health/ready
 ```
 
 ## HTTPS

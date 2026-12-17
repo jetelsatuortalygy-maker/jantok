@@ -128,6 +128,16 @@ export class AdminGovernanceService {
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Customer not found');
+    const employee = await this.prisma.employee.findFirst({
+      where: { OR: [{ userId }, { phone: user.phone }] },
+      select: { id: true },
+    });
+    if (employee)
+      throw new ForbiddenException({
+        code: 'STAFF_ACCOUNT_PROTECTED',
+        message:
+          'Staff accounts cannot be blocked here; change the employee status instead',
+      });
     const status = dto.blocked ? 'BLOCKED' : 'ACTIVE';
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({
@@ -138,6 +148,11 @@ export class AdminGovernanceService {
         await tx.userSession.updateMany({
           where: { userId, revokedAt: null },
           data: { revokedAt: new Date(), revocationReason: 'CUSTOMER_BLOCKED' },
+        });
+      if (dto.blocked)
+        await tx.deviceToken.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
         });
       await this.audit.record(
         {

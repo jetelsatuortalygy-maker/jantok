@@ -517,4 +517,30 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get noDeliveredMeals =>
       'There is no delivered meal available to review';
+
+  @override
+  String get whatsappSupport => 'Message us on WhatsApp';
+
+  @override
+  String get openCourierMap => 'Open courier map';
+
+  @override
+  String get deliveryDayBefore => 'the evening before';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountTitle => 'Delete account?';
+
+  @override
+  String get deleteAccountBody =>
+      'We will delete your family\'s names, phone, addresses, questionnaires and allergies. Receipts and payment history are kept as the law requires, without your personal data. This cannot be undone.';
+
+  @override
+  String get deleteAccountConfirm => 'Delete';
+
+  @override
+  String get deleteAccountActiveSubscription =>
+      'You have an active subscription. Cancel it or contact support first.';
 }

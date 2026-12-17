@@ -93,6 +93,9 @@ export class SettingsService {
               businessTimezone: delivery.businessTimezone,
             }
           : null,
+        support: {
+          whatsappPhone: supportWhatsappPhone(),
+        },
       },
     };
   }
@@ -287,4 +290,10 @@ export class SettingsService {
       }
     }
   }
+}
+
+/** Digits only, as wa.me expects; null when not configured or malformed. */
+export function supportWhatsappPhone() {
+  const digits = (process.env.SUPPORT_WHATSAPP_PHONE ?? '').replace(/\D/g, '');
+  return /^7\d{10}$/.test(digits) ? digits : null;
 }

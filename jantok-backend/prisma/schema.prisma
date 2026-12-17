@@ -519,6 +519,7 @@ enum ReferralStatus {
   PENDING
   QUALIFIED
   REVERSED
+  REJECTED
 
   @@map("referral_status")
 }
@@ -578,6 +579,8 @@ model User {
   deletedAt              DateTime?               @map("deleted_at") @db.Timestamptz(3)
   version                Int                     @default(0)
   household              Household?
+  coAdultAccess          HouseholdCoAdult[]      @relation("CoAdultUser")
+  coAdultInvites         HouseholdCoAdult[]      @relation("CoAdultInviter")
   sessions               UserSession[]
   deviceTokens           DeviceToken[]
   employee               Employee?
@@ -685,6 +688,7 @@ model Household {
   version               Int                         @default(0)
   owner                 User                        @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   members               HouseholdMember[]
+  coAdults              HouseholdCoAdult[]
   addresses             HouseholdAddress[]
   quotes                PriceQuote[]
   purchases             Purchase[]
@@ -2253,6 +2257,8 @@ model Referral {
   rewardKzt            Int?           @map("reward_kzt")
   qualifiedAt          DateTime?      @map("qualified_at") @db.Timestamptz(3)
   reversedAt           DateTime?      @map("reversed_at") @db.Timestamptz(3)
+  rejectionReason      String?        @map("rejection_reason") @db.VarChar(64)
+  rejectedAt           DateTime?      @map("rejected_at") @db.Timestamptz(3)
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   referrer             User           @relation("ReferralReferrer", fields: [referrerUserId], references: [id], onDelete: Restrict)
   invitee              User           @relation("ReferralInvitee", fields: [inviteeUserId], references: [id], onDelete: Restrict)
@@ -2737,4 +2743,34 @@ model PrintDocument {
 
   @@index([type, generatedAt])
   @@map("print_documents")
+}
+
+enum CoAdultStatus {
+  INVITED
+  ACTIVE
+  REVOKED
+
+  @@map("co_adult_status")
+}
+
+/// A second adult who may view the family menu, swap meals and follow deliveries.
+/// Payment, addresses, health data edits and account actions stay with the owner.
+model HouseholdCoAdult {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId     String        @map("household_id") @db.Uuid
+  phone           String        @db.VarChar(20)
+  userId          String?       @map("user_id") @db.Uuid
+  invitedByUserId String        @map("invited_by_user_id") @db.Uuid
+  status          CoAdultStatus @default(INVITED)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  acceptedAt      DateTime?     @map("accepted_at") @db.Timestamptz(3)
+  revokedAt       DateTime?     @map("revoked_at") @db.Timestamptz(3)
+  household       Household     @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  user            User?         @relation("CoAdultUser", fields: [userId], references: [id], onDelete: Restrict)
+  invitedBy       User          @relation("CoAdultInviter", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, status])
+  @@index([phone, status])
+  @@index([userId, status])
+  @@map("household_co_adults")
 }

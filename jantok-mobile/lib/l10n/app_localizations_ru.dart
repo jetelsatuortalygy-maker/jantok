@@ -518,4 +518,30 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get noDeliveredMeals =>
       'Нет доставленного блюда, которое можно оценить';
+
+  @override
+  String get whatsappSupport => 'Написать в WhatsApp';
+
+  @override
+  String get openCourierMap => 'Открыть карту курьера';
+
+  @override
+  String get deliveryDayBefore => 'накануне';
+
+  @override
+  String get deleteAccount => 'Удалить аккаунт';
+
+  @override
+  String get deleteAccountTitle => 'Удалить аккаунт?';
+
+  @override
+  String get deleteAccountBody =>
+      'Мы удалим имя, телефон, адреса, анкеты и аллергии семьи. Чеки и история оплат хранятся по закону, но без ваших данных. Отменить удаление нельзя.';
+
+  @override
+  String get deleteAccountConfirm => 'Удалить';
+
+  @override
+  String get deleteAccountActiveSubscription =>
+      'Сначала отмените подписку или напишите в поддержку: у вас есть активная подписка.';
 }

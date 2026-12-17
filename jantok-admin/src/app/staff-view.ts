@@ -75,8 +75,7 @@ export function staffValue(row: Record<string, unknown>, key: string, locale = "
   if (key === "slotSnapshot.label") {
     const slot = row.slotSnapshot as Record<string, unknown> | undefined;
     if (slot?.startMinutes !== undefined && slot?.endMinutes !== undefined) {
-      const clock = (minutes: unknown) => `${String(Math.floor(Number(minutes) / 60)).padStart(2, "0")}:${String(Number(minutes) % 60).padStart(2, "0")}`;
-      return `${clock(slot.startMinutes)}–${clock(slot.endMinutes)}`;
+      return slotWindowLabel(Number(slot.startMinutes), Number(slot.endMinutes));
     }
     return slot?.label ?? slot?.code;
   }
@@ -160,4 +159,14 @@ export function staffRowStatus(row: Record<string, unknown>): unknown {
     if (available < minimum) return "WARNING_STOCK";
   }
   return undefined;
+}
+
+/** Slot minutes are relative to the service date; negative = the evening before. */
+export function slotWindowLabel(startMinutes: number, endMinutes: number) {
+  const clock = (minutes: number) => {
+    const local = ((minutes % 1440) + 1440) % 1440;
+    return `${String(Math.floor(local / 60)).padStart(2, "0")}:${String(local % 60).padStart(2, "0")}`;
+  };
+  const range = `${clock(startMinutes)}–${clock(endMinutes)}`;
+  return startMinutes < 0 ? `накануне ${range}` : range;
 }

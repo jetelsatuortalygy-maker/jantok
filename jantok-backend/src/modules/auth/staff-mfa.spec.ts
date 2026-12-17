@@ -21,6 +21,7 @@ describe('staff OTP verification', () => {
       otpChallenge: {
         findFirst: vi.fn().mockResolvedValue(challenge),
         update: vi.fn().mockResolvedValue(challenge),
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       user: {
         findUnique: vi.fn().mockResolvedValue({
@@ -49,6 +50,7 @@ describe('staff OTP verification', () => {
     await expect(
       service.verify({ phone, code, deviceId: 'browser' }, '127.0.0.1'),
     ).rejects.toMatchObject({ response: { code: 'STAFF_PASSWORD_REQUIRED' } });
+    expect(prisma.otpChallenge.updateMany).toHaveBeenCalledOnce();
     expect(prisma.otpChallenge.update).toHaveBeenCalledOnce();
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
@@ -64,5 +66,52 @@ describe('staff OTP verification', () => {
       response: { code: 'STAFF_PASSWORD_RESET_REQUIRES_REVIEW' },
     });
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('reserves the attempt atomically before comparing the code', async () => {
+    const { service, prisma, phone } = await fixture();
+    prisma.otpChallenge.updateMany.mockResolvedValue({ count: 0 });
+    await expect(
+      service.verify(
+        { phone, code: '000000', deviceId: 'browser' },
+        '127.0.0.1',
+      ),
+    ).rejects.toMatchObject({ response: { code: 'OTP_INVALID_OR_EXPIRED' } });
+    const reservation = prisma.otpChallenge.updateMany.mock.calls[0][0];
+    expect(reservation.where.attempts).toEqual({ lt: 5 });
+    expect(reservation.data).toEqual({ attempts: { increment: 1 } });
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('counts a wrong code once and does not increment twice', async () => {
+    const { service, prisma, phone } = await fixture();
+    await expect(
+      service.verify(
+        { phone, code: '000000', deviceId: 'browser' },
+        '127.0.0.1',
+      ),
+    ).rejects.toMatchObject({ response: { code: 'OTP_INVALID_OR_EXPIRED' } });
+    expect(prisma.otpChallenge.updateMany).toHaveBeenCalledOnce();
+    expect(prisma.otpChallenge.update).not.toHaveBeenCalled();
+  });
+
+  it('accepts only Kazakhstan phone numbers', async () => {
+    const { service } = await fixture();
+    await expect(
+      service.verify(
+        { phone: '+447911123456', code: '123456', deviceId: 'browser' },
+        '127.0.0.1',
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'PHONE_COUNTRY_NOT_SUPPORTED' },
+    });
+    await expect(
+      service.verify(
+        { phone: '+79161234567', code: '123456', deviceId: 'browser' },
+        '127.0.0.1',
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'PHONE_COUNTRY_NOT_SUPPORTED' },
+    });
   });
 });

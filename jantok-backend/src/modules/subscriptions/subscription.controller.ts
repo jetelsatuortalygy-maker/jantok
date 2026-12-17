@@ -15,12 +15,14 @@ import {
 } from './subscription.dto.js';
 import { SubscriptionService } from './subscription.service.js';
 import { PaymentService } from '../payments/payment.service.js';
+import { FamilyAccessService } from '../family/family-access.service.js';
 
 @Controller('subscriptions')
 export class SubscriptionController {
   constructor(
     private readonly service: SubscriptionService,
     private readonly payments: PaymentService,
+    private readonly family: FamilyAccessService,
   ) {}
 
   @Get('options')
@@ -59,7 +61,13 @@ export class SubscriptionController {
 
   @Get('current')
   async current(@CurrentAuth() auth: AuthContext) {
-    return (await this.service.current(auth.userId)) ?? {};
+    const ownerId = await this.family.familyOwnerId(auth.userId);
+    const current = await this.service.current(ownerId);
+    if (!current) return {};
+    if (ownerId === auth.userId) return current;
+    // A co-adult follows the plan but never sees the owner's billing.
+    const { renewalJobs: _renewalJobs, ...shared } = current;
+    return shared;
   }
 
   @Post(':id/skip')

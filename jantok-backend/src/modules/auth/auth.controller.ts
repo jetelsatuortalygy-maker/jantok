@@ -13,9 +13,11 @@ import type { Request } from 'express';
 import {
   CurrentAuth,
   Public,
+  RequestId,
   type AuthContext,
 } from '../../common/auth-context.js';
 import { AuthService } from './auth.service.js';
+import { AccountService } from './account.service.js';
 import { DemoRegistrationService } from './demo-registration.service.js';
 import {
   DeviceTokenDto,
@@ -31,6 +33,7 @@ export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly demo: DemoRegistrationService,
+    private readonly account: AccountService,
   ) {}
   @Public() @Post('demo/session') demoSession(
     @Body() dto: DemoSessionDto,
@@ -90,5 +93,11 @@ export class AuthController {
     @Body() dto: DeviceTokenDto,
   ) {
     return this.auth.registerDevice(auth, dto);
+  }
+  @Delete('account') deleteAccount(
+    @CurrentAuth() auth: AuthContext,
+    @RequestId() requestId: string,
+  ) {
+    return this.account.deleteAccount(auth, requestId);
   }
 }

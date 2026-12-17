@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import styles from "./page.module.css";
-import { staffColumns, staffFormat, staffRowStatus, staffTitle, staffValue, type StaffColumn } from "./staff-view";
+import { slotWindowLabel, staffColumns, staffFormat, staffRowStatus, staffTitle, staffValue, type StaffColumn } from "./staff-view";
 
 const api =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
@@ -25,7 +25,11 @@ type Section = {
   endpoint?: string;
 };
 
-const sections: Section[] = [
+/** Warehouse and purchasing are frozen until the kitchen keeps stock in the system. */
+const warehouseEnabled = process.env.NEXT_PUBLIC_WAREHOUSE_ENABLED === "true";
+const warehouseSectionIds = new Set(["inventory", "suppliers", "purchases", "waste"]);
+
+const allSections: Section[] = [
   {
     id: "dashboard",
     label: "Dashboard",
@@ -214,6 +218,7 @@ const sections: Section[] = [
     endpoint: "/staff/settings",
   },
 ];
+const sections = allSections.filter((section) => warehouseEnabled || !warehouseSectionIds.has(section.id));
 
 function short(value: unknown) {
   if (value === null || value === undefined) return "—";
@@ -409,7 +414,7 @@ const sectionCopy: Record<string, Record<UiLocale, string>> = {
 const sectionLabel = (section: Section, locale: UiLocale) =>
   sectionCopy[section.id]?.[locale] ?? section.label;
 
-const staffNavigation: Array<{
+const allStaffNavigation: Array<{
   id: string;
   sections: string[];
   label: Record<UiLocale, string>;
@@ -430,6 +435,7 @@ const staffNavigation: Array<{
   { id: "analytics", sections: ["analytics", "exports"], label: { ru: "Аналитика", kk: "Аналитика", en: "Analytics" }, icon: "M4 20V9 M10 20V4 M16 20v-8 M22 20V7" },
   { id: "access", sections: ["employees", "roles", "permissions", "audit", "settings"], label: { ru: "Сотрудники и права", kk: "Қызметкерлер және құқықтар", en: "Staff and access" }, icon: "M12 3l8 3v6c0 5-3 8-8 10-5-2-8-5-8-10V6z M9 12l2 2 4-4" },
 ];
+const staffNavigation = allStaffNavigation.filter((item) => warehouseEnabled || item.id !== "warehouse");
 
 function StaffNavIcon({ path }: { path: string }) {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
@@ -633,7 +639,6 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
   const deliverySlots = (Array.isArray(summary.deliveryBySlot) ? summary.deliveryBySlot : []) as Array<{ startMinutes: number | null; endMinutes: number | null; count: number }>;
   const revenueMax = Math.max(1, ...revenueSeries.map((entry) => Number(entry.revenueKzt)));
   const chartPoints = revenueSeries.map((entry, index) => `${22 + index / Math.max(1, revenueSeries.length - 1) * 376},${160 - Number(entry.revenueKzt) / revenueMax * 130}`).join(" ");
-  const slotClock = (minutes: number | null) => minutes === null ? "—" : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const subscriptionEntries = Object.entries(subscriptions).filter(([, value]) => typeof value === "number") as Array<[string, number]>;
   const reasons = new Map<string, number>();
   if (Array.isArray(support.breakdown)) support.breakdown.forEach((entry) => {
@@ -648,7 +653,7 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
     ["ПОДПИСКИ", subscriptions.ACTIVE, "активных"],
     ["КУХНЯ", kitchen.producedPortions, "порций за период"],
     ["ДОСТАВКА", deliveryTotal ? `${Math.round(Number(delivery.DELIVERED ?? 0) / deliveryTotal * 100)}%` : "—", "доставлено"],
-    ["СКЛАД", inventory.balanceRows, "позиций на складе"],
+    ...(warehouseEnabled ? [["СКЛАД", inventory.balanceRows, "позиций на складе"] as [string, unknown, string]] : []),
     ["ДЕНЬГИ", finance.revenueKzt === undefined ? "—" : `${Number(finance.revenueKzt).toLocaleString("ru-RU")} ₸`, "оплачено за период"],
     ["ОБРАЩЕНИЯ", support.tickets, "за период"],
   ];
@@ -657,7 +662,7 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
     <div className={styles.analyticsCards}>{cards.map(([label, value, hint]) => <article key={String(label)}><small>{label}</small><strong>{value === undefined || value === null ? "—" : String(value)}</strong><span>{hint}</span></article>)}</div>
     <div className={styles.analyticsPanels}>
       <article><h2>Выручка по дням</h2>{revenueSeries.length ? <div className={styles.revenueChart}><svg viewBox="0 0 420 185"><title>Выручка по дням</title><path d="M22 160 H398 M22 95 H398 M22 30 H398" stroke="#e1eae4" strokeWidth="1"/><polygon points={`22,160 ${chartPoints} 398,160`} fill="#ddf0e4"/><polyline points={chartPoints} fill="none" stroke="#1f7a4f" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/></svg><div><span>{revenueSeries[0]?.day}</span><span>{revenueSeries.at(-1)?.day}</span></div></div> : <p>За период нет оплат.</p>}</article>
-      <article><h2>Доставки по интервалам</h2>{deliverySlots.length ? <div className={styles.analyticsBars}>{deliverySlots.map((slot, index) => <div key={index}><span>{slotClock(slot.startMinutes)}–{slotClock(slot.endMinutes)}</span><div><i style={{ width: `${Math.max(3, slot.count / Math.max(1, ...deliverySlots.map((item) => item.count)) * 100)}%` }} /></div><b>{slot.count}</b></div>)}</div> : deliveryEntries.length ? <div className={styles.analyticsBars}>{deliveryEntries.map(([name, value]) => <div key={name}><span>{name.replaceAll("_", " ")}</span><div><i style={{ width: `${deliveryTotal ? Math.max(3, value / deliveryTotal * 100) : 0}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет доставок.</p>}</article>
+      <article><h2>Доставки по интервалам</h2>{deliverySlots.length ? <div className={styles.analyticsBars}>{deliverySlots.map((slot, index) => <div key={index}><span>{slot.startMinutes === null || slot.endMinutes === null ? "—" : slotWindowLabel(slot.startMinutes, slot.endMinutes)}</span><div><i style={{ width: `${Math.max(3, slot.count / Math.max(1, ...deliverySlots.map((item) => item.count)) * 100)}%` }} /></div><b>{slot.count}</b></div>)}</div> : deliveryEntries.length ? <div className={styles.analyticsBars}>{deliveryEntries.map(([name, value]) => <div key={name}><span>{name.replaceAll("_", " ")}</span><div><i style={{ width: `${deliveryTotal ? Math.max(3, value / deliveryTotal * 100) : 0}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет доставок.</p>}</article>
       <article><h2>Обращения по причинам</h2>{reasons.size ? <table><thead><tr><th>Причина</th><th>Всего</th></tr></thead><tbody>{[...reasons].map(([reason, value]) => <tr key={reason}><td>{staffFormat(reason, { key: "reason", label: "Причина" })}</td><td>{value}</td></tr>)}</tbody></table> : <p>За период нет обращений.</p>}</article>
       <article><h2>Подписки по статусам</h2>{subscriptionEntries.length ? <div className={styles.analyticsBars}>{subscriptionEntries.map(([name, value]) => <div key={name}><span>{staffFormat(name, { key: "status", label: "Статус", kind: "status" })}</span><div><i style={{ width: `${Math.max(3, value / Math.max(1, ...subscriptionEntries.map(([, count]) => count)) * 100)}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет подписок.</p>}</article>
     </div>

@@ -1065,6 +1065,54 @@ abstract class AppLocalizations {
   /// In kk, this message translates to:
   /// **'Пікір қалдыруға болатын жеткізілген тағам жоқ'**
   String get noDeliveredMeals;
+
+  /// No description provided for @whatsappSupport.
+  ///
+  /// In kk, this message translates to:
+  /// **'WhatsApp-қа жазу'**
+  String get whatsappSupport;
+
+  /// No description provided for @openCourierMap.
+  ///
+  /// In kk, this message translates to:
+  /// **'Курьер картасын ашу'**
+  String get openCourierMap;
+
+  /// No description provided for @deliveryDayBefore.
+  ///
+  /// In kk, this message translates to:
+  /// **'алдыңғы күні'**
+  String get deliveryDayBefore;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In kk, this message translates to:
+  /// **'Аккаунтты жою'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountTitle.
+  ///
+  /// In kk, this message translates to:
+  /// **'Аккаунтты жою керек пе?'**
+  String get deleteAccountTitle;
+
+  /// No description provided for @deleteAccountBody.
+  ///
+  /// In kk, this message translates to:
+  /// **'Отбасының аттарын, телефонын, мекенжайларын, сауалнамалары мен аллергияларын жоямыз. Чектер мен төлем тарихы заң бойынша сақталады, бірақ сіздің деректеріңізсіз. Жоюды болдырмау мүмкін емес.'**
+  String get deleteAccountBody;
+
+  /// No description provided for @deleteAccountConfirm.
+  ///
+  /// In kk, this message translates to:
+  /// **'Жою'**
+  String get deleteAccountConfirm;
+
+  /// No description provided for @deleteAccountActiveSubscription.
+  ///
+  /// In kk, this message translates to:
+  /// **'Сізде белсенді жазылым бар. Алдымен оны тоқтатыңыз немесе қолдауға жазыңыз.'**
+  String get deleteAccountActiveSubscription;
 }
 
 class _AppLocalizationsDelegate

@@ -185,7 +185,11 @@ describe.skipIf(!process.env.NUTRITION_TEST_DATABASE_URL)(
         [memberId],
         start,
       );
-      const menu = await new MenuService(db, service).weekly(userId, start);
+      const menu = await new MenuService(
+        db,
+        service,
+        new CutoffService(db),
+      ).weekly(userId, start);
       expect(menu.days).toHaveLength(7);
       expect(menu.days[0].selections).toHaveLength(3);
       await db.memberProfile.update({

@@ -287,7 +287,20 @@ class _PlanViewState extends ConsumerState<_PlanView>
                       ),
                     ],
                     const SizedBox(height: 24),
-                    if (widget.home) ...[
+                    if (widget.home && subscription.isNotEmpty) ...[
+                      _TomorrowCard(
+                        days: days,
+                        members: members,
+                        onChange: (date) => open(
+                          PersonalizedMenuScreen(
+                            initialDate: DateTime.tryParse(date),
+                          ),
+                        ),
+                        onWeek: () => open(const WeeklyPlanScreen()),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (widget.home && subscription.isEmpty) ...[
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
@@ -373,6 +386,8 @@ class _PlanViewState extends ConsumerState<_PlanView>
                         ),
                       ),
                       const SizedBox(height: 16),
+                    ],
+                    if (widget.home) ...[
                       JantokTapTarget(
                         hoverDuration: const Duration(milliseconds: 180),
                         borderRadius: BorderRadius.circular(24),
@@ -423,7 +438,7 @@ class _PlanViewState extends ConsumerState<_PlanView>
                                               'Күнтізбені қараңыз',
                                               'See your calendar',
                                             )
-                                          : '${DateFormat('d MMMM', locale).format(date)} · ${_text(context, 'утром', 'таңертең', 'in the morning')}',
+                                          : '${DateFormat('d MMMM', locale).format(date)} · ${_text(context, 'привезём вечером накануне', 'алдыңғы күні кешке жеткіземіз', 'delivered the evening before')}',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         color: JantokColors.muted,
@@ -455,6 +470,16 @@ class _PlanViewState extends ConsumerState<_PlanView>
                               fontWeight: FontWeight.w700,
                             ),
                           ),
+                        ),
+                        IconButton(
+                          onPressed: () => open(const WeeklyPlanScreen()),
+                          tooltip: _text(
+                            context,
+                            'Вся неделя',
+                            'Бүкіл апта',
+                            'Whole week',
+                          ),
+                          icon: const JantokIcon(Icons.grid_view_rounded),
                         ),
                         IconButton(
                           onPressed: chooseDate,
@@ -1377,6 +1402,468 @@ class _PersonalizedMealDetailsScreenState
                     ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+String _deadlineText(BuildContext context, Map<String, dynamic> day) {
+  final deadline = DateTime.tryParse('${day['changeDeadline'] ?? ''}');
+  if (day['changesOpen'] != true || deadline == null) {
+    return _text(
+      context,
+      'Меню зафиксировано, кухня уже готовит',
+      'Мәзір бекітілді, асхана дайындап жатыр',
+      'Menu is locked, the kitchen is cooking',
+    );
+  }
+  final left = deadline.difference(DateTime.now());
+  final local = deadline.toUtc().add(const Duration(hours: 5));
+  final time =
+      '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  final hours = left.inHours;
+  final minutes = left.inMinutes % 60;
+  final remaining = hours > 0
+      ? _text(
+          context,
+          '$hours ч $minutes мин',
+          '$hours сағ $minutes мин',
+          '${hours}h ${minutes}m',
+        )
+      : _text(context, '$minutes мин', '$minutes мин', '${minutes}m');
+  return _text(
+    context,
+    'Можно изменить до $time · осталось $remaining',
+    '$time дейін өзгертуге болады · $remaining қалды',
+    'You can change it until $time · $remaining left',
+  );
+}
+
+/// The first planned service date from today on: what the family eats next.
+Map<String, dynamic>? _nextPlannedDay(List<Map<String, dynamic>> days) => days
+    .where(
+      (d) =>
+          '${d['serviceDate']}'.compareTo(_today()) > 0 &&
+          (d['serviceDayStatus'] == null ||
+              d['serviceDayStatus'] == 'PLANNED') &&
+          _rows(d['selections']).isNotEmpty,
+    )
+    .firstOrNull;
+
+class _TomorrowCard extends StatelessWidget {
+  const _TomorrowCard({
+    required this.days,
+    required this.members,
+    required this.onChange,
+    required this.onWeek,
+  });
+  final List<Map<String, dynamic>> days;
+  final List<Map<String, dynamic>> members;
+  final ValueChanged<String> onChange;
+  final VoidCallback onWeek;
+
+  @override
+  Widget build(BuildContext context) {
+    final day = _nextPlannedDay(days);
+    final locale = Localizations.localeOf(context).languageCode;
+    if (day == null) {
+      return _Notice(
+        text: _text(
+          context,
+          'Ближайших дней питания нет. Посмотрите календарь подписки.',
+          'Жақын тамақтану күндері жоқ. Жазылым күнтізбесін қараңыз.',
+          'No upcoming meal days. See your subscription calendar.',
+        ),
+        action: _text(context, 'Календарь', 'Күнтізбе', 'Calendar'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => const stage.SubscriptionScreen(),
+          ),
+        ),
+      );
+    }
+    final serviceDate = '${day['serviceDate']}';
+    final date = DateTime.parse(serviceDate);
+    final tomorrow = DateTime.parse(_today()).add(const Duration(days: 1));
+    final isTomorrow = DateFormat('yyyy-MM-dd').format(tomorrow) == serviceDate;
+    final title = isTomorrow
+        ? _text(context, 'Завтра у вас', 'Ертең сізде', 'Tomorrow you have')
+        : toBeginningOfSentenceCase(
+            DateFormat('EEEE, d MMMM', locale).format(date),
+          );
+    final subtitle = isTomorrow
+        ? _text(
+            context,
+            'Привезём сегодня вечером',
+            'Бүгін кешке жеткіземіз',
+            'Delivered this evening',
+          )
+        : _text(
+            context,
+            'Привезём вечером накануне',
+            'Алдыңғы күні кешке жеткіземіз',
+            'Delivered the evening before',
+          );
+    final selections = _rows(day['selections']);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: _peach,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            subtitle,
+            style: const TextStyle(color: JantokColors.muted, fontSize: 13),
+          ),
+          const SizedBox(height: 14),
+          for (final type in ['BREAKFAST', 'LUNCH', 'DINNER'])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 78,
+                    child: Text(
+                      _slot(context, type),
+                      style: const TextStyle(
+                        color: JantokColors.muted,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      _mealsForType(context, selections, members, type),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _ink,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              const JantokIcon(Icons.schedule_rounded, size: 16),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  _deadlineText(context, day),
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: JantokColors.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              if (day['changesOpen'] == true) ...[
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _green,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () => onChange(serviceDate),
+                  child: Text(_text(context, 'Изменить', 'Өзгерту', 'Change')),
+                ),
+                const SizedBox(width: 8),
+              ],
+              OutlinedButton(
+                onPressed: onWeek,
+                child: Text(
+                  _text(context, 'Вся неделя', 'Бүкіл апта', 'Whole week'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Манты" when the whole family eats the same, else "Айгуль: манты · Тимур: плов".
+String _mealsForType(
+  BuildContext context,
+  List<Map<String, dynamic>> selections,
+  List<Map<String, dynamic>> members,
+  String type,
+) {
+  final rows = selections.where((s) => s['mealType'] == type).toList();
+  if (rows.isEmpty) return '—';
+  final names = rows.map((s) => _mealText(context, _map(s['meal']), 'name'));
+  if (names.toSet().length == 1) return names.first;
+  return rows
+      .map((s) {
+        final member = members
+            .where((m) => m['id'] == s['memberId'])
+            .firstOrNull;
+        return '${member?['firstName'] ?? ''}: ${_mealText(context, _map(s['meal']), 'name')}';
+      })
+      .join(' · ');
+}
+
+/// Seven days × three meals for one family member; tap a meal to replace it
+/// while changes for that day are still open.
+class WeeklyPlanScreen extends ConsumerStatefulWidget {
+  const WeeklyPlanScreen({super.key});
+  @override
+  ConsumerState<WeeklyPlanScreen> createState() => _WeeklyPlanScreenState();
+}
+
+class _WeeklyPlanScreenState extends ConsumerState<WeeklyPlanScreen> {
+  Map<String, dynamic> household = {}, menu = {};
+  String? memberId;
+  bool loading = true;
+  Object? error;
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final api = ref.read(legacy.apiProvider);
+      final tomorrow = DateFormat('yyyy-MM-dd')
+          .format(DateTime.parse(_today()).add(const Duration(days: 1)));
+      final values = await Future.wait([
+        api.call('GET', '/household'),
+        api.call('GET', '/menu?from=$tomorrow'),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        household = values[0];
+        menu = values[1];
+        final members = _rows(household['members']);
+        if (!members.any((m) => m['id'] == memberId)) {
+          memberId = members.firstOrNull?['id'] as String?;
+        }
+        loading = false;
+        error = null;
+      });
+    } catch (caught) {
+      if (mounted) {
+        setState(() {
+          loading = false;
+          error = caught;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).languageCode;
+    final members = _rows(household['members']);
+    final member =
+        members.where((m) => m['id'] == memberId).firstOrNull ??
+        <String, dynamic>{};
+    final days = _rows(menu['days']);
+    return Scaffold(
+      backgroundColor: _cream,
+      appBar: AppBar(
+        backgroundColor: _cream,
+        title: Text(
+          _text(context, 'Меню на неделю', 'Апталық мәзір', 'Weekly menu'),
+        ),
+      ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator(color: _green))
+          : RefreshIndicator(
+              onRefresh: load,
+              color: _green,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                children: [
+                  if (error != null)
+                    _Notice(
+                      text: flowError(context, error!),
+                      action: _text(context, 'Повторить', 'Қайталау', 'Retry'),
+                      onTap: load,
+                    ),
+                  if (members.length > 1)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final m in members)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: ChoiceChip(
+                                label: Text('${m['firstName']}'),
+                                selected: m['id'] == memberId,
+                                onSelected: (_) =>
+                                    setState(() => memberId = '${m['id']}'),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  for (final day in days) ...[
+                    _WeekDayRow(
+                      day: day,
+                      member: member,
+                      title: toBeginningOfSentenceCase(
+                        DateFormat(
+                          'EEEE, d MMMM',
+                          locale,
+                        ).format(DateTime.parse('${day['serviceDate']}')),
+                      ),
+                      onReplace: (type, selection) async {
+                        final changed = await _chooseReplacement(
+                          context,
+                          ref,
+                          options: _rows(day['options']),
+                          member: member,
+                          mealType: type,
+                          serviceDate: '${day['serviceDate']}',
+                          selection: selection,
+                        );
+                        if (changed && mounted) await load();
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _WeekDayRow extends StatelessWidget {
+  const _WeekDayRow({
+    required this.day,
+    required this.member,
+    required this.title,
+    required this.onReplace,
+  });
+  final Map<String, dynamic> day;
+  final Map<String, dynamic> member;
+  final String title;
+  final Future<void> Function(String type, Map<String, dynamic>? selection)
+  onReplace;
+
+  @override
+  Widget build(BuildContext context) {
+    final open = day['changesOpen'] == true;
+    final skipped = [
+      'SKIPPED',
+      'PAUSED',
+      'CANCELLED',
+    ].contains(day['serviceDayStatus']);
+    final selections = _rows(day['selections'])
+        .where((s) => s['memberId'] == member['id'])
+        .toList();
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: _ink,
+                  ),
+                ),
+              ),
+              if (!open && !skipped)
+                const JantokIcon(Icons.lock_rounded, size: 16),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (skipped)
+            Text(
+              _text(
+                context,
+                'Пропуск или заморозка',
+                'Өткізу немесе тоқтату',
+                'Skipped or paused',
+              ),
+              style: const TextStyle(color: JantokColors.muted),
+            )
+          else
+            for (final type in ['BREAKFAST', 'LUNCH', 'DINNER'])
+              Builder(
+                builder: (context) {
+                  final selection = selections
+                      .where((s) => s['mealType'] == type)
+                      .firstOrNull;
+                  final name = selection == null
+                      ? '—'
+                      : _mealText(context, _map(selection['meal']), 'name');
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: open && selection != null
+                        ? () => onReplace(type, selection)
+                        : null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 78,
+                            child: Text(
+                              _slot(context, type),
+                              style: const TextStyle(
+                                color: JantokColors.muted,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Text(
+                              name,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (open && selection != null)
+                            const JantokIcon(
+                              Icons.swap_horiz_rounded,
+                              size: 18,
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
         ],
       ),
     );

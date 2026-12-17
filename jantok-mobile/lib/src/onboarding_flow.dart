@@ -11,6 +11,8 @@ import 'api.dart';
 import 'design_system.dart';
 import 'cooking_mascot.dart';
 import 'stage8_app.dart' as stage;
+import 'public_catalog_screen.dart';
+import 'family_sharing_screen.dart';
 
 String flowText(BuildContext context, String ru, String kk, String en) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -371,6 +373,31 @@ class WelcomeFlow extends ConsumerWidget {
                           flowText(context, 'Начать', 'Бастау', 'Get started'),
                         ),
                         icon: const JantokIcon(Icons.arrow_forward_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => PublicCatalogScreen(
+                              onStart: () {
+                                Navigator.of(context).pop();
+                                begin(ref, true);
+                              },
+                            ),
+                          ),
+                        ),
+                        icon: const JantokIcon(Icons.restaurant_menu_rounded),
+                        label: Text(
+                          flowText(
+                            context,
+                            'Посмотреть меню и цены',
+                            'Мәзір мен бағаны көру',
+                            'See menu and prices',
+                          ),
+                        ),
                       ),
                     ),
                     TextButton(
@@ -913,7 +940,8 @@ class SetupGate extends ConsumerStatefulWidget {
 }
 
 class _SetupGateState extends ConsumerState<SetupGate> {
-  bool loading = true, setup = false;
+  bool loading = true, setup = false, ownFamilyChosen = false;
+  List<Map<String, dynamic>> invitations = [];
   Object? error;
   @override
   void initState() {
@@ -926,13 +954,24 @@ class _SetupGateState extends ConsumerState<SetupGate> {
       final api = ref.read(legacy.apiProvider);
       final h = await api.call('GET', '/household');
       final members = (h['members'] as List?) ?? [];
+      final needsSetup =
+          members.isEmpty ||
+          members.any((m) => m['profile']?['questionnaireCompletedAt'] == null);
+      // A new account invited as the second adult can join instead of
+      // filling in a family of its own.
+      var pending = <Map<String, dynamic>>[];
+      if (needsSetup && members.isEmpty && h['access'] != 'CO_ADULT') {
+        try {
+          pending = (await api.callList(
+            'GET',
+            '/household/invitations',
+          )).cast<Map<String, dynamic>>();
+        } catch (_) {}
+      }
       if (mounted) {
         setState(() {
-          setup =
-              members.isEmpty ||
-              members.any(
-                (m) => m['profile']?['questionnaireCompletedAt'] == null,
-              );
+          setup = needsSetup;
+          invitations = pending;
           loading = false;
         });
       }
@@ -974,6 +1013,19 @@ class _SetupGateState extends ConsumerState<SetupGate> {
             ),
           ),
         ),
+      );
+    }
+    if (setup && invitations.isNotEmpty && !ownFamilyChosen) {
+      return InvitationChoiceScreen(
+        invitations: invitations,
+        onAccepted: () {
+          setState(() {
+            loading = true;
+            invitations = [];
+          });
+          load();
+        },
+        onOwnFamily: () => setState(() => ownFamilyChosen = true),
       );
     }
     return setup ? const FamilySetupFlow() : const stage.MainShell();
@@ -1806,9 +1858,9 @@ class _FamilySetupFlowState extends ConsumerState<FamilySetupFlow>
               Icons.balance_rounded,
               flowText(
                 context,
-                'Поддерживать вес',
-                'Салмақты сақтау',
-                'Maintain weight',
+                'Сбалансированное · держать вес',
+                'Теңгерімді · салмақты сақтау',
+                'Balanced · maintain weight',
               ),
             ),
             (
@@ -1816,15 +1868,20 @@ class _FamilySetupFlowState extends ConsumerState<FamilySetupFlow>
               Icons.spa_rounded,
               flowText(
                 context,
-                'Снизить вес',
-                'Салмақты азайту',
-                'Lose weight',
+                'Лёгкое · снизить вес',
+                'Жеңіл · салмақты азайту',
+                'Light · lose weight',
               ),
             ),
             (
               'GAIN_WEIGHT',
               Icons.trending_up_rounded,
-              flowText(context, 'Набрать вес', 'Салмақ қосу', 'Gain weight'),
+              flowText(
+                context,
+                'Сытное · набрать вес',
+                'Тойымды · салмақ қосу',
+                'Hearty · gain weight',
+              ),
             ),
             (
               'SPORT',

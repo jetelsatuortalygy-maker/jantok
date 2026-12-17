@@ -25,10 +25,14 @@ import {
   RunDeliveryMaintenanceDto,
 } from './delivery.dto.js';
 import { DeliveryService } from './delivery.service.js';
+import { FamilyAccessService } from '../family/family-access.service.js';
 
 @Controller('deliveries')
 export class DeliveryController {
-  constructor(private readonly deliveries: DeliveryService) {}
+  constructor(
+    private readonly deliveries: DeliveryService,
+    private readonly family: FamilyAccessService,
+  ) {}
 
   @Get('config')
   config() {
@@ -36,8 +40,11 @@ export class DeliveryController {
   }
 
   @Get('daily-orders/:id/tracking')
-  tracking(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
-    return this.deliveries.tracking(auth.userId, id);
+  async tracking(@CurrentAuth() auth: AuthContext, @Param('id') id: string) {
+    return this.deliveries.tracking(
+      await this.family.familyOwnerId(auth.userId),
+      id,
+    );
   }
 
   @Public()

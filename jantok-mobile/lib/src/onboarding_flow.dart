@@ -12,6 +12,7 @@ import 'design_system.dart';
 import 'cooking_mascot.dart';
 import 'stage8_app.dart' as stage;
 import 'public_catalog_screen.dart';
+import 'family_sharing_screen.dart';
 
 String flowText(BuildContext context, String ru, String kk, String en) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -939,7 +940,8 @@ class SetupGate extends ConsumerStatefulWidget {
 }
 
 class _SetupGateState extends ConsumerState<SetupGate> {
-  bool loading = true, setup = false;
+  bool loading = true, setup = false, ownFamilyChosen = false;
+  List<Map<String, dynamic>> invitations = [];
   Object? error;
   @override
   void initState() {
@@ -952,13 +954,24 @@ class _SetupGateState extends ConsumerState<SetupGate> {
       final api = ref.read(legacy.apiProvider);
       final h = await api.call('GET', '/household');
       final members = (h['members'] as List?) ?? [];
+      final needsSetup =
+          members.isEmpty ||
+          members.any((m) => m['profile']?['questionnaireCompletedAt'] == null);
+      // A new account invited as the second adult can join instead of
+      // filling in a family of its own.
+      var pending = <Map<String, dynamic>>[];
+      if (needsSetup && members.isEmpty && h['access'] != 'CO_ADULT') {
+        try {
+          pending = (await api.callList(
+            'GET',
+            '/household/invitations',
+          )).cast<Map<String, dynamic>>();
+        } catch (_) {}
+      }
       if (mounted) {
         setState(() {
-          setup =
-              members.isEmpty ||
-              members.any(
-                (m) => m['profile']?['questionnaireCompletedAt'] == null,
-              );
+          setup = needsSetup;
+          invitations = pending;
           loading = false;
         });
       }
@@ -1000,6 +1013,19 @@ class _SetupGateState extends ConsumerState<SetupGate> {
             ),
           ),
         ),
+      );
+    }
+    if (setup && invitations.isNotEmpty && !ownFamilyChosen) {
+      return InvitationChoiceScreen(
+        invitations: invitations,
+        onAccepted: () {
+          setState(() {
+            loading = true;
+            invitations = [];
+          });
+          load();
+        },
+        onOwnFamily: () => setState(() => ownFamilyChosen = true),
       );
     }
     return setup ? const FamilySetupFlow() : const stage.MainShell();

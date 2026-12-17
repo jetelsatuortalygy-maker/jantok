@@ -16,6 +16,7 @@ import 'design_system.dart';
 import 'onboarding_flow.dart';
 import 'commerce_screens.dart';
 import 'meal_plan_screens.dart';
+import 'family_sharing_screen.dart';
 
 final localeProvider = AsyncNotifierProvider<LocaleController, Locale>(
   LocaleController.new,
@@ -1478,6 +1479,9 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
             .where((day) => day is Map && day['status'] == 'PLANNED')
             .length;
     final wallet = club?['wallet'] as Map<String, dynamic>?;
+    // The second adult shares the menu and deliveries; owner-only sections
+    // (billing, addresses, profiles) are hidden instead of failing.
+    final isCoAdult = household?['access'] == 'CO_ADULT';
     return JantokBackdrop(
       child: SafeArea(
         bottom: false,
@@ -1563,39 +1567,41 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(switch (locale) {
-                'ru' => 'Моя семья и адреса',
-                'en' => 'Family and addresses',
-                _ => 'Отбасы және мекенжайлар',
-              }, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _ProfileSummaryTile(
-                      icon: Icons.people_rounded,
-                      title: l.family,
-                      subtitle: '${members.length}',
-                      onTap: () => _push(context, const FamilyScreen()),
+              if (!isCoAdult) ...[
+                const SizedBox(height: 16),
+                Text(switch (locale) {
+                  'ru' => 'Моя семья и адреса',
+                  'en' => 'Family and addresses',
+                  _ => 'Отбасы және мекенжайлар',
+                }, style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _ProfileSummaryTile(
+                        icon: Icons.people_rounded,
+                        title: l.family,
+                        subtitle: '${members.length}',
+                        onTap: () => _push(context, const FamilyScreen()),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _ProfileSummaryTile(
-                      icon: Icons.place_rounded,
-                      title: l.addresses,
-                      subtitle: '${addresses.length}',
-                      onTap: () => _push(
-                        context,
-                        AddressBookScreen(
-                          onTabRequested: widget.onTabRequested,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _ProfileSummaryTile(
+                        icon: Icons.place_rounded,
+                        title: l.addresses,
+                        subtitle: '${addresses.length}',
+                        onTap: () => _push(
+                          context,
+                          AddressBookScreen(
+                            onTabRequested: widget.onTabRequested,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 16),
               Text(switch (locale) {
                 'ru' => 'Разделы',
@@ -1603,43 +1609,50 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
                 _ => 'Бөлімдер',
               }, style: Theme.of(context).textTheme.titleMedium),
               const SizedBox(height: 8),
-              _NavTile(
-                Icons.person_rounded,
-                switch (locale) {
-                  'ru' => 'Личные данные',
-                  'en' => 'Personal details',
-                  _ => 'Жеке мәліметтер',
-                },
-                () => _push(
-                  context,
-                  first == null
-                      ? const FamilyScreen()
-                      : FamilySetupFlow(editMemberId: '${first['id']}'),
+              _NavTile(Icons.group_add_rounded, switch (locale) {
+                'ru' => 'Второй взрослый',
+                'en' => 'Second adult',
+                _ => 'Екінші ересек',
+              }, () => _push(context, const FamilySharingScreen())),
+              if (!isCoAdult) ...[
+                _NavTile(
+                  Icons.person_rounded,
+                  switch (locale) {
+                    'ru' => 'Личные данные',
+                    'en' => 'Personal details',
+                    _ => 'Жеке мәліметтер',
+                  },
+                  () => _push(
+                    context,
+                    first == null
+                        ? const FamilyScreen()
+                        : FamilySetupFlow(editMemberId: '${first['id']}'),
+                  ),
                 ),
-              ),
-              _NavTile(
-                Icons.family_restroom,
-                '${l.family} (${members.length})',
-                () => _push(context, const FamilyScreen()),
-              ),
-              _NavTile(
-                Icons.location_on_rounded,
-                l.addresses,
-                () => _push(
-                  context,
-                  AddressBookScreen(onTabRequested: widget.onTabRequested),
+                _NavTile(
+                  Icons.family_restroom,
+                  '${l.family} (${members.length})',
+                  () => _push(context, const FamilyScreen()),
                 ),
-              ),
-              _NavTile(
-                Icons.inventory_2_rounded,
-                l.subscription,
-                () => _push(context, const SubscriptionScreen()),
-              ),
-              _NavTile(
-                Icons.payments_rounded,
-                l.payments,
-                () => _push(context, const PaymentsScreen()),
-              ),
+                _NavTile(
+                  Icons.location_on_rounded,
+                  l.addresses,
+                  () => _push(
+                    context,
+                    AddressBookScreen(onTabRequested: widget.onTabRequested),
+                  ),
+                ),
+                _NavTile(
+                  Icons.inventory_2_rounded,
+                  l.subscription,
+                  () => _push(context, const SubscriptionScreen()),
+                ),
+                _NavTile(
+                  Icons.payments_rounded,
+                  l.payments,
+                  () => _push(context, const PaymentsScreen()),
+                ),
+              ],
               _NavTile(
                 Icons.star_rounded,
                 l.myReviews,

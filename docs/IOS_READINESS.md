@@ -6,7 +6,7 @@
 
 - Xcode 26.6, CocoaPods 1.16.2 и Flutter toolchain установлены.
 - Исходники iOS находятся в `jantok-mobile/ios/`.
-- Flutter web preview собран с HTTPS API `https://37.27.144.248/api/v1` и размещён по адресу `https://37.27.144.248/mobile/`. Он открывается в браузере при размере экрана iPhone; тестовые входы работают с backend.
+- Flutter web preview собран с HTTPS API `https://preview.example.kz/api/v1` и размещён по адресу `https://preview.example.kz/mobile/`. Он открывается в браузере при размере экрана iPhone; тестовые входы работают с backend.
 - Android preview APK находится на Desktop, отдельно от iOS.
 
 ## Что мешает нативной установке на iPhone
@@ -27,7 +27,7 @@
    flutter devices
    flutter run -d <IOS_DEVICE_ID> \
      --dart-define=APP_ENV=dev \
-     --dart-define=API_BASE_URL=https://37.27.144.248/api/v1
+     --dart-define=API_BASE_URL=https://preview.example.kz/api/v1
    ```
 
 5. Проверить OTP/пароль, deep links, доступ к фото и восстановление сессии на устройстве. Затем готовить подписанный архив или TestFlight для распространения.

@@ -124,7 +124,6 @@ Run the Stage 9 real-API path—OTP through delivery, review, photo support, ref
 
 Stage 6 staff entry points are under `/api/v1/staff/kitchen/*`; implementation rules and lifecycle details are in `docs/STAGE6_KITCHEN_INVENTORY.md`.
 
-The latest Stage 9 commands, per-step results, backup/restore drill and known local-tooling warnings are recorded in [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
 
 Run all Stage 10 invariants against disposable PostgreSQL/Redis/LocalStack volumes, then execute the Flutter visual/resilience suite, build the Android ARM64 debug APK and run the first-client load profile:
 
@@ -188,5 +187,5 @@ Do not commit `.env`. Technical environment fields are listed in [`docs/ENV_REQU
 - [Assumptions and external blockers](docs/ASSUMPTIONS.md)
 - [Deployment and rollback](docs/DEPLOYMENT.md)
 - [iOS readiness](docs/IOS_READINESS.md)
-- [Stage 10/11 test report](docs/TEST_REPORT.md)
+
 - [Owner data request](docs/CLIENT_DATA_REQUEST.md)

@@ -38,7 +38,7 @@ export async function seedPresentationFood(prisma: PrismaService) {
   if (process.env.APP_ENV === 'production')
     throw new Error('Presentation food cannot be seeded in production');
   const origin = (
-    process.env.PUBLIC_BASE_URL || 'https://37.27.144.248'
+    process.env.PUBLIC_BASE_URL || 'http://localhost:8080'
   ).replace(/\/$/, '');
   const allergens = new Map<string, string>();
   for (const [code, nameRu, nameKk, nameEn, aliases] of DEMO_ALLERGENS) {

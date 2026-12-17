@@ -517,4 +517,30 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get noDeliveredMeals =>
       'Пікір қалдыруға болатын жеткізілген тағам жоқ';
+
+  @override
+  String get whatsappSupport => 'WhatsApp-қа жазу';
+
+  @override
+  String get openCourierMap => 'Курьер картасын ашу';
+
+  @override
+  String get deliveryDayBefore => 'алдыңғы күні';
+
+  @override
+  String get deleteAccount => 'Аккаунтты жою';
+
+  @override
+  String get deleteAccountTitle => 'Аккаунтты жою керек пе?';
+
+  @override
+  String get deleteAccountBody =>
+      'Отбасының аттарын, телефонын, мекенжайларын, сауалнамалары мен аллергияларын жоямыз. Чектер мен төлем тарихы заң бойынша сақталады, бірақ сіздің деректеріңізсіз. Жоюды болдырмау мүмкін емес.';
+
+  @override
+  String get deleteAccountConfirm => 'Жою';
+
+  @override
+  String get deleteAccountActiveSubscription =>
+      'Сізде белсенді жазылым бар. Алдымен оны тоқтатыңыз немесе қолдауға жазыңыз.';
 }

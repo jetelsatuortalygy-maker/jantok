@@ -11,13 +11,11 @@ function fixture(employee: { id: string } | null) {
   };
   const prisma = {
     user: {
-      findUnique: vi
-        .fn()
-        .mockResolvedValue({
-          id: 'u1',
-          phone: '+77010000000',
-          status: 'ACTIVE',
-        }),
+      findUnique: vi.fn().mockResolvedValue({
+        id: 'u1',
+        phone: '+77010000000',
+        status: 'ACTIVE',
+      }),
     },
     employee: { findFirst: vi.fn().mockResolvedValue(employee) },
     $transaction: vi.fn((callback: (client: typeof tx) => unknown) =>

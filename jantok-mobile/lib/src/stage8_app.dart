@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'package:jantok/l10n/app_localizations.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'api.dart';
 import 'app.dart' as legacy;
 import 'addresses_screen.dart';
 import 'design_system.dart';
@@ -22,6 +23,42 @@ final localeProvider = AsyncNotifierProvider<LocaleController, Locale>(
 final onboardingProvider = AsyncNotifierProvider<OnboardingController, bool>(
   OnboardingController.new,
 );
+
+/// Support WhatsApp number (digits only) from the public runtime config.
+final supportWhatsappProvider = FutureProvider<String?>((ref) async {
+  try {
+    final config = await ref
+        .read(legacy.apiProvider)
+        .call('GET', '/config/runtime', authenticated: false);
+    final effective = config['effective'];
+    final support = effective is Map ? effective['support'] : null;
+    final phone = support is Map ? support['whatsappPhone'] : null;
+    return phone is String && phone.isNotEmpty ? phone : null;
+  } catch (_) {
+    return null;
+  }
+});
+
+Future<void> openWhatsappSupport(String phone) => launchUrl(
+  Uri.https('wa.me', '/$phone'),
+  mode: LaunchMode.externalApplication,
+);
+
+/// Slot minutes are relative to the service date; negative means the
+/// evening before (the whole next-day ration arrives the evening before).
+String deliveryWindowLabel(Object? rawSlot, AppLocalizations l) {
+  if (rawSlot is! Map) return '${rawSlot ?? ''}';
+  final start = rawSlot['startMinutes'];
+  final end = rawSlot['endMinutes'];
+  if (start is! num || end is! num) return '${rawSlot['code'] ?? ''}';
+  String clock(num minutes) {
+    final local = ((minutes.toInt() % 1440) + 1440) % 1440;
+    return '${(local ~/ 60).toString().padLeft(2, '0')}:${(local % 60).toString().padLeft(2, '0')}';
+  }
+
+  final range = '${clock(start)}–${clock(end)}';
+  return start < 0 ? '${l.deliveryDayBefore} $range' : range;
+}
 
 class LocaleController extends AsyncNotifier<Locale> {
   @override
@@ -672,59 +709,25 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
     final phone = courier?['phone']?.toString();
     final status = '${tracking?['status'] ?? ''}'.toUpperCase();
     final rawSlot = tracking?['slot'];
-    String clock(dynamic minutes) => minutes is num
-        ? '${(minutes ~/ 60).toString().padLeft(2, '0')}:${(minutes.toInt() % 60).toString().padLeft(2, '0')}'
-        : '';
-    final slotLabel = rawSlot is Map
-        ? '${clock(rawSlot['startMinutes'])}–${clock(rawSlot['endMinutes'])}'
-        : '${rawSlot ?? ''}';
-    const stages = [
-      'PLANNED',
-      'PREPARING',
-      'PACKING',
-      'READY',
-      'COURIER_ASSIGNED',
-      'PICKED_UP',
-      'ON_THE_WAY',
-      'ARRIVED',
-      'DELIVERED',
+    final slotLabel = deliveryWindowLabel(rawSlot, l);
+    final trackingUrl = point?['url']?.toString();
+    final whatsapp = ref.watch(supportWhatsappProvider).value;
+    // Nine operational statuses are shown to the family as four steps.
+    const stageGroups = [
+      ['PLANNED', 'PREPARING', 'PACKING'],
+      ['READY', 'COURIER_ASSIGNED', 'PICKED_UP'],
+      ['ON_THE_WAY', 'ARRIVED'],
+      ['DELIVERED'],
     ];
-    final currentStage = stages.indexWhere((step) => step == status);
+    final currentStage = stageGroups.indexWhere(
+      (group) => group.contains(status),
+    );
     final activeStage = currentStage < 0 ? 0 : currentStage;
+    final stages = stageGroups;
     final labels = switch (locale) {
-      'ru' => [
-        'Запланирован',
-        'Готовится',
-        'Упакован',
-        'Передан доставке',
-        'Курьер назначен',
-        'Забрал заказ',
-        'В пути',
-        'Прибыл',
-        'Доставлено',
-      ],
-      'en' => [
-        'Planned',
-        'Preparing',
-        'Packed',
-        'Ready for delivery',
-        'Courier assigned',
-        'Picked up',
-        'On the way',
-        'Arrived',
-        'Delivered',
-      ],
-      _ => [
-        'Жоспарланды',
-        'Дайындалуда',
-        'Қапталды',
-        'Жеткізуге берілді',
-        'Курьер тағайындалды',
-        'Тапсырысты алды',
-        'Жолда',
-        'Келді',
-        'Жеткізілді',
-      ],
+      'ru' => ['Готовится', 'Передан курьеру', 'Курьер в пути', 'Доставлено'],
+      'en' => ['Preparing', 'With the courier', 'On the way', 'Delivered'],
+      _ => ['Дайындалуда', 'Курьерге берілді', 'Курьер жолда', 'Жеткізілді'],
     };
     return JantokBackdrop(
       child: SafeArea(
@@ -895,6 +898,24 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
                             label: Text(l.callCourier),
                           ),
                         ),
+                        if (trackingUrl != null &&
+                            trackingUrl.startsWith('https://')) ...[
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              onPressed: () => launchUrl(
+                                Uri.parse(trackingUrl),
+                                mode: LaunchMode.externalApplication,
+                              ),
+                              icon: const JantokIcon(
+                                Icons.map_rounded,
+                                size: 17,
+                              ),
+                              label: Text(l.openCourierMap),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -923,11 +944,17 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
                                 ),
                               ),
                             ),
-                            TextButton(
-                              onPressed: () =>
-                                  _push(context, const SupportScreen()),
-                              child: Text(l.support),
-                            ),
+                            if (whatsapp != null)
+                              TextButton(
+                                onPressed: () => openWhatsappSupport(whatsapp),
+                                child: Text(l.whatsappSupport),
+                              )
+                            else
+                              TextButton(
+                                onPressed: () =>
+                                    _push(context, const SupportScreen()),
+                                child: Text(l.support),
+                              ),
                           ],
                         ),
                       ],
@@ -1618,6 +1645,12 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
                 l.myReviews,
                 () => _push(context, const ReviewsScreen()),
               ),
+              if (ref.watch(supportWhatsappProvider).value case final whatsapp?)
+                _NavTile(
+                  Icons.chat_rounded,
+                  l.whatsappSupport,
+                  () => openWhatsappSupport(whatsapp),
+                ),
               _NavTile(
                 Icons.support_agent,
                 l.support,
@@ -1664,10 +1697,67 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
                 icon: const JantokIcon(Icons.logout),
                 label: Text(l.logout),
               ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => _confirmDeleteAccount(context),
+                style: TextButton.styleFrom(
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
+                icon: const JantokIcon(Icons.delete_forever_rounded),
+                label: Text(l.deleteAccount),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _confirmDeleteAccount(BuildContext context) async {
+    final l = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l.deleteAccountTitle),
+        content: Text(l.deleteAccountBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(l.deleteAccountConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final api = ref.read(legacy.apiProvider);
+    try {
+      await api.call('DELETE', '/auth/account');
+    } on ApiException catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error.code == 'ACTIVE_SUBSCRIPTION_EXISTS'
+                ? l.deleteAccountActiveSubscription
+                : error.message,
+          ),
+        ),
+      );
+      return;
+    }
+    await api.clear();
+    ref.invalidate(legacy.authProvider);
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const StartupGate()),
+      (_) => false,
     );
   }
 }

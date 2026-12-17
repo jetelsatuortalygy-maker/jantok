@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import styles from "./page.module.css";
-import { staffColumns, staffFormat, staffRowStatus, staffTitle, staffValue, type StaffColumn } from "./staff-view";
+import { slotWindowLabel, staffColumns, staffFormat, staffRowStatus, staffTitle, staffValue, type StaffColumn } from "./staff-view";
 
 const api =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
@@ -633,7 +633,6 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
   const deliverySlots = (Array.isArray(summary.deliveryBySlot) ? summary.deliveryBySlot : []) as Array<{ startMinutes: number | null; endMinutes: number | null; count: number }>;
   const revenueMax = Math.max(1, ...revenueSeries.map((entry) => Number(entry.revenueKzt)));
   const chartPoints = revenueSeries.map((entry, index) => `${22 + index / Math.max(1, revenueSeries.length - 1) * 376},${160 - Number(entry.revenueKzt) / revenueMax * 130}`).join(" ");
-  const slotClock = (minutes: number | null) => minutes === null ? "—" : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const subscriptionEntries = Object.entries(subscriptions).filter(([, value]) => typeof value === "number") as Array<[string, number]>;
   const reasons = new Map<string, number>();
   if (Array.isArray(support.breakdown)) support.breakdown.forEach((entry) => {
@@ -657,7 +656,7 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
     <div className={styles.analyticsCards}>{cards.map(([label, value, hint]) => <article key={String(label)}><small>{label}</small><strong>{value === undefined || value === null ? "—" : String(value)}</strong><span>{hint}</span></article>)}</div>
     <div className={styles.analyticsPanels}>
       <article><h2>Выручка по дням</h2>{revenueSeries.length ? <div className={styles.revenueChart}><svg viewBox="0 0 420 185"><title>Выручка по дням</title><path d="M22 160 H398 M22 95 H398 M22 30 H398" stroke="#e1eae4" strokeWidth="1"/><polygon points={`22,160 ${chartPoints} 398,160`} fill="#ddf0e4"/><polyline points={chartPoints} fill="none" stroke="#1f7a4f" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/></svg><div><span>{revenueSeries[0]?.day}</span><span>{revenueSeries.at(-1)?.day}</span></div></div> : <p>За период нет оплат.</p>}</article>
-      <article><h2>Доставки по интервалам</h2>{deliverySlots.length ? <div className={styles.analyticsBars}>{deliverySlots.map((slot, index) => <div key={index}><span>{slotClock(slot.startMinutes)}–{slotClock(slot.endMinutes)}</span><div><i style={{ width: `${Math.max(3, slot.count / Math.max(1, ...deliverySlots.map((item) => item.count)) * 100)}%` }} /></div><b>{slot.count}</b></div>)}</div> : deliveryEntries.length ? <div className={styles.analyticsBars}>{deliveryEntries.map(([name, value]) => <div key={name}><span>{name.replaceAll("_", " ")}</span><div><i style={{ width: `${deliveryTotal ? Math.max(3, value / deliveryTotal * 100) : 0}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет доставок.</p>}</article>
+      <article><h2>Доставки по интервалам</h2>{deliverySlots.length ? <div className={styles.analyticsBars}>{deliverySlots.map((slot, index) => <div key={index}><span>{slot.startMinutes === null || slot.endMinutes === null ? "—" : slotWindowLabel(slot.startMinutes, slot.endMinutes)}</span><div><i style={{ width: `${Math.max(3, slot.count / Math.max(1, ...deliverySlots.map((item) => item.count)) * 100)}%` }} /></div><b>{slot.count}</b></div>)}</div> : deliveryEntries.length ? <div className={styles.analyticsBars}>{deliveryEntries.map(([name, value]) => <div key={name}><span>{name.replaceAll("_", " ")}</span><div><i style={{ width: `${deliveryTotal ? Math.max(3, value / deliveryTotal * 100) : 0}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет доставок.</p>}</article>
       <article><h2>Обращения по причинам</h2>{reasons.size ? <table><thead><tr><th>Причина</th><th>Всего</th></tr></thead><tbody>{[...reasons].map(([reason, value]) => <tr key={reason}><td>{staffFormat(reason, { key: "reason", label: "Причина" })}</td><td>{value}</td></tr>)}</tbody></table> : <p>За период нет обращений.</p>}</article>
       <article><h2>Подписки по статусам</h2>{subscriptionEntries.length ? <div className={styles.analyticsBars}>{subscriptionEntries.map(([name, value]) => <div key={name}><span>{staffFormat(name, { key: "status", label: "Статус", kind: "status" })}</span><div><i style={{ width: `${Math.max(3, value / Math.max(1, ...subscriptionEntries.map(([, count]) => count)) * 100)}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет подписок.</p>}</article>
     </div>

@@ -160,5 +160,13 @@
   "createReview": "Оставить отзыв",
   "rating": "Оценка",
   "comment": "Комментарий",
-  "noDeliveredMeals": "Нет доставленного блюда, которое можно оценить"
+  "noDeliveredMeals": "Нет доставленного блюда, которое можно оценить",
+  "whatsappSupport": "Написать в WhatsApp",
+  "openCourierMap": "Открыть карту курьера",
+  "deliveryDayBefore": "накануне",
+  "deleteAccount": "Удалить аккаунт",
+  "deleteAccountTitle": "Удалить аккаунт?",
+  "deleteAccountBody": "Мы удалим имя, телефон, адреса, анкеты и аллергии семьи. Чеки и история оплат хранятся по закону, но без ваших данных. Отменить удаление нельзя.",
+  "deleteAccountConfirm": "Удалить",
+  "deleteAccountActiveSubscription": "Сначала отмените подписку или напишите в поддержку: у вас есть активная подписка."
 }

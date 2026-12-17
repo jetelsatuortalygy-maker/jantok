@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../database/prisma.service.js';
 import { NutritionService } from '../nutrition/nutrition.service.js';
 import { PORTIONS, recipeNutrition } from '../nutrition/plan-engine.js';
+import { CutoffService, cutoffDecision } from '../cutoff/cutoff.service.js';
 
 const DAY = 86400000;
 
@@ -10,6 +11,7 @@ export class MenuService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly nutrition: NutritionService,
+    private readonly cutoff: CutoffService,
   ) {}
 
   async weekly(userId: string, from?: string) {
@@ -19,12 +21,16 @@ export class MenuService {
         members: { where: { deletedAt: null, status: 'ACTIVE' } },
         subscriptions: {
           where: { status: { in: ['ACTIVE', 'PAUSED'] } },
-          include: { serviceDays: true },
+          include: { serviceDays: true, cutoffPolicy: true },
           take: 1,
         },
       },
     });
     if (!household) throw new NotFoundException('Household not found');
+    const now = new Date();
+    const policy =
+      household.subscriptions[0]?.cutoffPolicy ??
+      (await this.cutoff.currentPolicy(now).catch(() => null));
     const start = from
       ? new Date(`${from}T00:00:00.000Z`)
       : new Date(
@@ -142,9 +148,16 @@ export class MenuService {
         (item) =>
           item.serviceDate.getTime() === publication.serviceDate.getTime(),
       );
+      const serviceDate = publication.serviceDate.toISOString().slice(0, 10);
+      const change = policy
+        ? cutoffDecision(serviceDate, policy.menuMinutes, now)
+        : null;
       days.push({
-        serviceDate: publication.serviceDate.toISOString().slice(0, 10),
+        serviceDate,
         serviceDayStatus: serviceDay?.status ?? null,
+        // When meal changes for this date close (Asia/Almaty, the day before).
+        changeDeadline: change?.deadline.toISOString() ?? null,
+        changesOpen: change?.allowed ?? false,
         options,
         selections: selections.filter(
           (s) => s.serviceDate.getTime() === publication.serviceDate.getTime(),

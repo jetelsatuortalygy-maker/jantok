@@ -22,12 +22,14 @@ import {
 } from './household.dto.js';
 import { HouseholdService } from './household.service.js';
 import { HouseholdDraftService } from './household-draft.service.js';
+import { FamilyAccessService } from '../family/family-access.service.js';
 
 @Controller()
 export class HouseholdController {
   constructor(
     private readonly service: HouseholdService,
     private readonly drafts: HouseholdDraftService,
+    private readonly family: FamilyAccessService,
   ) {}
   @Get('household/onboarding-draft') draft(@CurrentAuth() auth: AuthContext) {
     return this.drafts.get(auth.userId);
@@ -58,8 +60,13 @@ export class HouseholdController {
   ) {
     return this.service.deleteMember(auth.userId, id, version);
   }
-  @Get('household') get(@CurrentAuth() auth: AuthContext) {
-    return this.service.get(auth.userId);
+  @Get('household') async get(@CurrentAuth() auth: AuthContext) {
+    const ownerId = await this.family.familyOwnerId(auth.userId);
+    const household = await this.service.get(ownerId);
+    return {
+      ...household,
+      access: ownerId === auth.userId ? 'OWNER' : 'CO_ADULT',
+    };
   }
   @Post('household/members') member(
     @CurrentAuth() auth: AuthContext,

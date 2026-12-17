@@ -18,7 +18,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { SignJWT } from 'jose';
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { normalizeCustomerPhone } from '../../common/phone.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { REDIS } from '../../redis/redis.module.js';
 import type { AuthContext } from '../../common/auth-context.js';
@@ -48,22 +48,7 @@ export class AuthService {
     return createHmac('sha256', secret).update(value).digest('hex');
   }
   private normalize(raw: string) {
-    const parsed = parsePhoneNumberFromString(raw, 'KZ');
-    if (!parsed?.isValid())
-      throw new BadRequestException({
-        code: 'INVALID_PHONE',
-        message: 'Phone must be a valid number',
-      });
-    const allowedCountries = (process.env.PHONE_ALLOWED_COUNTRIES ?? 'KZ')
-      .split(',')
-      .map((value) => value.trim().toUpperCase())
-      .filter(Boolean);
-    if (!parsed.country || !allowedCountries.includes(parsed.country))
-      throw new BadRequestException({
-        code: 'PHONE_COUNTRY_NOT_SUPPORTED',
-        message: 'Only Kazakhstan phone numbers are supported',
-      });
-    return parsed.number;
+    return normalizeCustomerPhone(raw);
   }
   private staticDemoOtp(phone: string) {
     if (

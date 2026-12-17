@@ -60,6 +60,18 @@ export class AccountService {
       await tx.notificationPreference.deleteMany({
         where: { userId: user.id },
       });
+      // Close family sharing both ways: invitations sent and access received.
+      await tx.householdCoAdult.updateMany({
+        where: {
+          status: { not: 'REVOKED' },
+          OR: [
+            { userId: user.id },
+            { phone: user.phone },
+            ...(householdId ? [{ householdId }] : []),
+          ],
+        },
+        data: { status: 'REVOKED', revokedAt: now },
+      });
       if (householdId) {
         const members = await tx.householdMember.findMany({
           where: { householdId },

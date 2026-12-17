@@ -7,6 +7,7 @@ import { HealthModule } from './health/health.module.js';
 import { RedisModule } from './redis/redis.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { JwtAuthGuard } from './modules/auth/jwt-auth.guard.js';
+import { RateLimitGuard } from './common/rate-limit.guard.js';
 import { HouseholdModule } from './modules/households/household.module.js';
 import { NutritionModule } from './modules/nutrition/nutrition.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
@@ -46,6 +47,9 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     AnalyticsModule,
     NotificationsModule,
   ],
-  providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: RateLimitGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+  ],
 })
 export class AppModule {}

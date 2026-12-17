@@ -6,8 +6,11 @@ import {
   NotFoundException,
   Param,
   Post,
+  Req,
   UseGuards,
+  type RawBodyRequest,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   CurrentAuth,
   Public,
@@ -98,6 +101,7 @@ export class PaymentController {
   @Public()
   @Post('webhooks/local-simulator')
   webhook(
+    @Req() request: RawBodyRequest<Request>,
     @Body() body: Record<string, unknown>,
     @Headers('x-simulator-signature') signature = '',
   ) {
@@ -109,7 +113,9 @@ export class PaymentController {
         code: 'ROUTE_NOT_AVAILABLE',
         message: 'Local payment simulator is unavailable',
       });
-    return this.payments.handleWebhook(JSON.stringify(body), signature);
+    // The signature covers the exact bytes the provider sent.
+    const rawBody = request.rawBody?.toString('utf8') ?? JSON.stringify(body);
+    return this.payments.handleWebhook(rawBody, signature);
   }
 }
 

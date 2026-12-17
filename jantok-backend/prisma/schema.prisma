@@ -519,6 +519,7 @@ enum ReferralStatus {
   PENDING
   QUALIFIED
   REVERSED
+  REJECTED
 
   @@map("referral_status")
 }
@@ -2253,6 +2254,8 @@ model Referral {
   rewardKzt            Int?           @map("reward_kzt")
   qualifiedAt          DateTime?      @map("qualified_at") @db.Timestamptz(3)
   reversedAt           DateTime?      @map("reversed_at") @db.Timestamptz(3)
+  rejectionReason      String?        @map("rejection_reason") @db.VarChar(64)
+  rejectedAt           DateTime?      @map("rejected_at") @db.Timestamptz(3)
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   referrer             User           @relation("ReferralReferrer", fields: [referrerUserId], references: [id], onDelete: Restrict)
   invitee              User           @relation("ReferralInvitee", fields: [inviteeUserId], references: [id], onDelete: Restrict)

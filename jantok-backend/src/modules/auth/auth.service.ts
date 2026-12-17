@@ -54,6 +54,15 @@ export class AuthService {
         code: 'INVALID_PHONE',
         message: 'Phone must be a valid number',
       });
+    const allowedCountries = (process.env.PHONE_ALLOWED_COUNTRIES ?? 'KZ')
+      .split(',')
+      .map((value) => value.trim().toUpperCase())
+      .filter(Boolean);
+    if (!parsed.country || !allowedCountries.includes(parsed.country))
+      throw new BadRequestException({
+        code: 'PHONE_COUNTRY_NOT_SUPPORTED',
+        message: 'Only Kazakhstan phone numbers are supported',
+      });
     return parsed.number;
   }
   private staticDemoOtp(phone: string) {
@@ -224,6 +233,16 @@ export class AuthService {
         dto.challengeId,
       );
     }
+    await this.rateLimit(
+      'verify-phone',
+      phone,
+      this.number('OTP_VERIFY_RATE_LIMIT_PER_PHONE', 20),
+    );
+    await this.rateLimit(
+      'verify-ip',
+      ip,
+      this.number('OTP_VERIFY_RATE_LIMIT_PER_IP', 60),
+    );
     const staticCode = dto.demoSessionToken
       ? undefined
       : this.staticDemoOtp(phone);
@@ -258,6 +277,25 @@ export class AuthService {
         code: 'OTP_INVALID_OR_EXPIRED',
         message: 'OTP is invalid or expired',
       });
+    if (challenge) {
+      // Reserve the attempt atomically before comparing the code, so that
+      // parallel guesses cannot all observe the same attempt counter.
+      const reserved = await this.prisma.otpChallenge.updateMany({
+        where: {
+          id: challenge.id,
+          consumedAt: null,
+          invalidatedAt: null,
+          expiresAt: { gt: new Date() },
+          attempts: { lt: challenge.maxAttempts },
+        },
+        data: { attempts: { increment: 1 } },
+      });
+      if (reserved.count !== 1)
+        throw new UnauthorizedException({
+          code: 'OTP_INVALID_OR_EXPIRED',
+          message: 'OTP is invalid or expired',
+        });
+    }
     const expected = Buffer.from(
       staticCode ? this.hash(`${phone}:${staticCode}`) : challenge!.codeHash,
       'hex',
@@ -267,11 +305,6 @@ export class AuthService {
       expected.length !== actual.length ||
       !timingSafeEqual(expected, actual)
     ) {
-      if (challenge)
-        await this.prisma.otpChallenge.update({
-          where: { id: challenge.id },
-          data: { attempts: { increment: 1 } },
-        });
       throw new UnauthorizedException({
         code: 'OTP_INVALID_OR_EXPIRED',
         message: 'OTP is invalid or expired',
@@ -383,9 +416,15 @@ export class AuthService {
             referralCodeSnapshot: referralCode!,
           },
         });
+      // Only an invitation is activated by the first login; a suspended
+      // employee is linked to the account but stays suspended.
+      await tx.employee.updateMany({
+        where: { phone, userId: null, status: 'INVITED' },
+        data: { userId: user.id, status: 'ACTIVE' },
+      });
       await tx.employee.updateMany({
         where: { phone, userId: null },
-        data: { userId: user.id, status: 'ACTIVE' },
+        data: { userId: user.id },
       });
       await tx.userSession.updateMany({
         where: {

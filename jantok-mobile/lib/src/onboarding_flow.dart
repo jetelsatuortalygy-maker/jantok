@@ -11,6 +11,7 @@ import 'api.dart';
 import 'design_system.dart';
 import 'cooking_mascot.dart';
 import 'stage8_app.dart' as stage;
+import 'public_catalog_screen.dart';
 
 String flowText(BuildContext context, String ru, String kk, String en) =>
     switch (Localizations.localeOf(context).languageCode) {
@@ -371,6 +372,31 @@ class WelcomeFlow extends ConsumerWidget {
                           flowText(context, 'Начать', 'Бастау', 'Get started'),
                         ),
                         icon: const JantokIcon(Icons.arrow_forward_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => PublicCatalogScreen(
+                              onStart: () {
+                                Navigator.of(context).pop();
+                                begin(ref, true);
+                              },
+                            ),
+                          ),
+                        ),
+                        icon: const JantokIcon(Icons.restaurant_menu_rounded),
+                        label: Text(
+                          flowText(
+                            context,
+                            'Посмотреть меню и цены',
+                            'Мәзір мен бағаны көру',
+                            'See menu and prices',
+                          ),
+                        ),
                       ),
                     ),
                     TextButton(
@@ -1806,9 +1832,9 @@ class _FamilySetupFlowState extends ConsumerState<FamilySetupFlow>
               Icons.balance_rounded,
               flowText(
                 context,
-                'Поддерживать вес',
-                'Салмақты сақтау',
-                'Maintain weight',
+                'Сбалансированное · держать вес',
+                'Теңгерімді · салмақты сақтау',
+                'Balanced · maintain weight',
               ),
             ),
             (
@@ -1816,15 +1842,20 @@ class _FamilySetupFlowState extends ConsumerState<FamilySetupFlow>
               Icons.spa_rounded,
               flowText(
                 context,
-                'Снизить вес',
-                'Салмақты азайту',
-                'Lose weight',
+                'Лёгкое · снизить вес',
+                'Жеңіл · салмақты азайту',
+                'Light · lose weight',
               ),
             ),
             (
               'GAIN_WEIGHT',
               Icons.trending_up_rounded,
-              flowText(context, 'Набрать вес', 'Салмақ қосу', 'Gain weight'),
+              flowText(
+                context,
+                'Сытное · набрать вес',
+                'Тойымды · салмақ қосу',
+                'Hearty · gain weight',
+              ),
             ),
             (
               'SPORT',

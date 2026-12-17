@@ -21,6 +21,7 @@ import { KitchenModule } from './modules/kitchen/kitchen.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { SupportModule } from './modules/support/support.module.js';
 import { SettingsModule } from './modules/settings/settings.module.js';
+import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { AnalyticsModule } from './modules/analytics/analytics.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 
@@ -44,6 +45,7 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
     MenuModule,
     SupportModule,
     SettingsModule,
+    CatalogModule,
     AnalyticsModule,
     NotificationsModule,
   ],

@@ -25,7 +25,11 @@ type Section = {
   endpoint?: string;
 };
 
-const sections: Section[] = [
+/** Warehouse and purchasing are frozen until the kitchen keeps stock in the system. */
+const warehouseEnabled = process.env.NEXT_PUBLIC_WAREHOUSE_ENABLED === "true";
+const warehouseSectionIds = new Set(["inventory", "suppliers", "purchases", "waste"]);
+
+const allSections: Section[] = [
   {
     id: "dashboard",
     label: "Dashboard",
@@ -214,6 +218,7 @@ const sections: Section[] = [
     endpoint: "/staff/settings",
   },
 ];
+const sections = allSections.filter((section) => warehouseEnabled || !warehouseSectionIds.has(section.id));
 
 function short(value: unknown) {
   if (value === null || value === undefined) return "—";
@@ -409,7 +414,7 @@ const sectionCopy: Record<string, Record<UiLocale, string>> = {
 const sectionLabel = (section: Section, locale: UiLocale) =>
   sectionCopy[section.id]?.[locale] ?? section.label;
 
-const staffNavigation: Array<{
+const allStaffNavigation: Array<{
   id: string;
   sections: string[];
   label: Record<UiLocale, string>;
@@ -430,6 +435,7 @@ const staffNavigation: Array<{
   { id: "analytics", sections: ["analytics", "exports"], label: { ru: "Аналитика", kk: "Аналитика", en: "Analytics" }, icon: "M4 20V9 M10 20V4 M16 20v-8 M22 20V7" },
   { id: "access", sections: ["employees", "roles", "permissions", "audit", "settings"], label: { ru: "Сотрудники и права", kk: "Қызметкерлер және құқықтар", en: "Staff and access" }, icon: "M12 3l8 3v6c0 5-3 8-8 10-5-2-8-5-8-10V6z M9 12l2 2 4-4" },
 ];
+const staffNavigation = allStaffNavigation.filter((item) => warehouseEnabled || item.id !== "warehouse");
 
 function StaffNavIcon({ path }: { path: string }) {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
@@ -647,7 +653,7 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
     ["ПОДПИСКИ", subscriptions.ACTIVE, "активных"],
     ["КУХНЯ", kitchen.producedPortions, "порций за период"],
     ["ДОСТАВКА", deliveryTotal ? `${Math.round(Number(delivery.DELIVERED ?? 0) / deliveryTotal * 100)}%` : "—", "доставлено"],
-    ["СКЛАД", inventory.balanceRows, "позиций на складе"],
+    ...(warehouseEnabled ? [["СКЛАД", inventory.balanceRows, "позиций на складе"] as [string, unknown, string]] : []),
     ["ДЕНЬГИ", finance.revenueKzt === undefined ? "—" : `${Number(finance.revenueKzt).toLocaleString("ru-RU")} ₸`, "оплачено за период"],
     ["ОБРАЩЕНИЯ", support.tickets, "за период"],
   ];

@@ -1,6 +1,20 @@
 :root {
-  background: #f1f5f2;
-  color: #172c20;
+  /* Khaki and milk palette; every admin stylesheet uses these tokens. */
+  --khaki: #434d30;
+  --khaki-deep: #343c25;
+  --khaki-soft: #e6e5d0;
+  --milk: #f8f4e9;
+  --card: #fffdf8;
+  --line: #e5dece;
+  --line-strong: #cfc6b0;
+  --ink: #2b2f22;
+  --muted: #69695a;
+  --warn: #9a4526;
+  --warn-soft: #f8e9df;
+  --warn-hover: #f3dccd;
+
+  background: var(--milk);
+  color: var(--ink);
   font-family: var(--font-onest);
   font-synthesis: none;
 }
@@ -13,7 +27,9 @@
 
 body {
   min-height: 100vh;
-  background: #f1f5f2;
+  background: var(--milk);
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 button,
@@ -23,12 +39,25 @@ textarea {
   font: inherit;
 }
 
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+:where(button, a, summary):focus-visible {
+  outline: 2px solid var(--khaki);
+  outline-offset: 2px;
+}
+
 button,
 a {
   -webkit-tap-highlight-color: transparent;
 }
 
 ::selection {
-  background: #a9d9bc;
-  color: #0f2e22;
+  background: var(--khaki-soft);
 }

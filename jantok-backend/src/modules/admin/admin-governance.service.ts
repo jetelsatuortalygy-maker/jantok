@@ -4,9 +4,16 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { EmployeeStatus, Prisma, ReviewStatus } from '@prisma/client';
+import type {
+  EmployeeStatus,
+  Prisma,
+  PurchaseStatus,
+  RefundStatus,
+  ReviewStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { dashboardDays, isoDay } from './dashboard-days.js';
 import type {
   AdminBlockCustomerDto,
   AdminEmployeeDto,
@@ -21,28 +28,95 @@ export class AdminGovernanceService {
     private readonly audit: AuditService,
   ) {}
 
-  async dashboard() {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+  async dashboard(now = new Date()) {
+    const days = dashboardDays(now);
+    // Meals for a service date are delivered the evening before it, so tonight's
+    // route is tomorrow's service date.
+    const delivery = days.tomorrow;
+    const awaitingRefund: RefundStatus[] = ['REQUESTED', 'FAILED'];
+    const paidStatuses: PurchaseStatus[] = [
+      'PAID',
+      'PARTIALLY_REFUNDED',
+      'REFUNDED',
+    ];
     const [
       customers,
+      newCustomers,
       activeSubscriptions,
-      todayOrders,
+      expiringSubscriptions,
       openSupport,
+      allergyChecks,
       paymentFailures,
+      refundsWaiting,
+      deliveryProblems,
+      deliveryStatuses,
+      upcoming,
+      revenueRows,
+      previousRevenue,
       lowStock,
     ] = await Promise.all([
       this.prisma.user.count({ where: { deletedAt: null } }),
+      this.prisma.user.count({
+        where: { deletedAt: null, createdAt: { gte: days.weekStart } },
+      }),
       this.prisma.subscription.count({ where: { status: 'ACTIVE' } }),
-      this.prisma.dailyFulfillment.count({ where: { serviceDate: today } }),
+      this.prisma.subscription.count({
+        where: {
+          status: 'ACTIVE',
+          autoRenew: false,
+          currentEndDate: { gte: days.today, lte: days.weekAhead },
+        },
+      }),
       this.prisma.supportThread.count({
         where: { status: { in: ['OPEN', 'WAITING_FOR_SUPPORT'] } },
       }),
+      this.prisma.staffTask.count({ where: { status: 'OPEN' } }),
       this.prisma.paymentAttempt.count({
         where: {
           status: { in: ['FAILED', 'UNKNOWN'] },
-          createdAt: { gte: today },
+          createdAt: { gte: days.dayStart },
         },
+      }),
+      this.prisma.refund.count({ where: { status: { in: awaitingRefund } } }),
+      this.prisma.dailyFulfillment.findMany({
+        where: {
+          status: { in: ['DELIVERY_FAILED', 'NO_ANSWER'] },
+          serviceDate: { gte: days.today, lte: days.tomorrow },
+        },
+        select: { serviceDate: true },
+        orderBy: { serviceDate: 'desc' },
+      }),
+      this.prisma.dailyFulfillment.groupBy({
+        by: ['status'],
+        where: {
+          serviceDate: delivery,
+          status: { notIn: ['SKIPPED', 'CANCELLED'] },
+        },
+        _count: true,
+      }),
+      this.prisma.subscriptionServiceDay.groupBy({
+        by: ['serviceDate'],
+        where: {
+          serviceDate: { gte: days.tomorrow, lte: days.weekAhead },
+          status: { in: ['PLANNED', 'DISPATCHED', 'DELIVERED'] },
+          subscription: { status: 'ACTIVE' },
+        },
+        _count: true,
+      }),
+      this.prisma.$queryRaw<Array<{ day: string; revenue: bigint }>>`
+        SELECT to_char(paid_at AT TIME ZONE 'Asia/Almaty', 'YYYY-MM-DD') AS day,
+               COALESCE(SUM(cash_kzt), 0) AS revenue
+        FROM purchases
+        WHERE paid_at >= ${days.monthStart}
+          AND status::text IN ('PAID', 'PARTIALLY_REFUNDED', 'REFUNDED')
+        GROUP BY 1
+      `,
+      this.prisma.purchase.aggregate({
+        where: {
+          paidAt: { gte: days.previousMonthStart, lt: days.monthStart },
+          status: { in: paidStatuses },
+        },
+        _sum: { cashKzt: true },
       }),
       this.prisma.inventoryBalance.count({
         where: {
@@ -52,15 +126,49 @@ export class AdminGovernanceService {
         },
       }),
     ]);
+    const revenueOn = new Map(
+      revenueRows.map((row) => [row.day, Number(row.revenue)]),
+    );
+    const revenueByDay = days.month.map((day) => ({
+      day,
+      revenueKzt: revenueOn.get(day) ?? 0,
+    }));
+    const deliveriesOn = new Map(
+      upcoming.map((row) => [isoDay(row.serviceDate), row._count]),
+    );
     return {
-      generatedAt: new Date(),
-      source: 'persisted-domain-data',
+      generatedAt: now,
       customers,
+      newCustomers,
       activeSubscriptions,
-      todayOrders,
-      openSupport,
-      paymentFailures,
-      lowStock,
+      revenue: {
+        todayKzt: revenueByDay.at(-1)?.revenueKzt ?? 0,
+        monthKzt: revenueByDay.reduce((sum, row) => sum + row.revenueKzt, 0),
+        previousMonthKzt: previousRevenue._sum.cashKzt ?? 0,
+        byDay: revenueByDay,
+      },
+      delivery: {
+        serviceDate: isoDay(delivery),
+        statuses: Object.fromEntries(
+          deliveryStatuses.map((row) => [row.status, row._count]),
+        ),
+      },
+      week: days.week.map((day) => ({
+        serviceDate: day,
+        count: deliveriesOn.get(day) ?? 0,
+      })),
+      attention: {
+        deliveryProblems: deliveryProblems.length,
+        deliveryProblemDate: deliveryProblems[0]
+          ? isoDay(deliveryProblems[0].serviceDate)
+          : null,
+        openSupport,
+        allergyChecks,
+        paymentFailures,
+        refundsWaiting,
+        expiringSubscriptions,
+        lowStock,
+      },
     };
   }
 

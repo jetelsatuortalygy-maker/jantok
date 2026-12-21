@@ -71,6 +71,7 @@ export class AdminController {
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('date') date?: string,
+    @Query('q') query?: string,
   ) {
     return this.resources.list(
       resource,
@@ -78,6 +79,7 @@ export class AdminController {
       Number(page ?? 1),
       Number(pageSize ?? 25),
       date,
+      typeof query === 'string' ? query : '',
     );
   }
 

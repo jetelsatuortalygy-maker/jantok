@@ -15,8 +15,14 @@ import 'addresses_screen.dart';
 import 'design_system.dart';
 import 'onboarding_flow.dart';
 import 'commerce_screens.dart';
+import 'meal_card.dart';
 import 'meal_plan_screens.dart';
-import 'family_sharing_screen.dart';
+import 'guest_screens.dart';
+import 'legal_links.dart';
+import 'public_catalog_screen.dart'
+    show PublicMenuScreen, publicCatalogProvider;
+import 'ration.dart';
+import 'ration_flow.dart';
 
 final localeProvider = AsyncNotifierProvider<LocaleController, Locale>(
   LocaleController.new,
@@ -45,8 +51,8 @@ Future<void> openWhatsappSupport(String phone) => launchUrl(
   mode: LaunchMode.externalApplication,
 );
 
-/// Slot minutes are relative to the service date; negative means the
-/// evening before (the whole next-day ration arrives the evening before).
+/// Slot minutes are relative to the service date; negative means the food
+/// arrives in the evening, for the next day.
 String deliveryWindowLabel(Object? rawSlot, AppLocalizations l) {
   if (rawSlot is! Map) return '${rawSlot ?? ''}';
   final start = rawSlot['startMinutes'];
@@ -69,8 +75,17 @@ class LocaleController extends AsyncNotifier<Locale> {
   }
 
   Future<void> select(String code) async {
-    await ref.read(legacy.storageProvider).write(key: 'locale', value: code);
     state = AsyncData(Locale(code));
+    await ref.read(legacy.storageProvider).write(key: 'locale', value: code);
+    if (ref.read(legacy.authProvider).value != true) return;
+    try {
+      // Messages from the server come in the same language.
+      await ref
+          .read(legacy.apiProvider)
+          .call('PATCH', '/profile', body: {'locale': code});
+    } catch (_) {
+      // The app itself has already switched.
+    }
   }
 }
 
@@ -106,15 +121,6 @@ class JantokApp extends ConsumerWidget {
         GlobalCupertinoLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      builder: (context, child) => ColoredBox(
-        color: JantokColors.ivory,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 640),
-            child: child!,
-          ),
-        ),
-      ),
       home: const StartupGate(),
     );
   }
@@ -127,15 +133,13 @@ class StartupGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final onboarding = ref.watch(onboardingProvider);
     final auth = ref.watch(legacy.authProvider);
-    if (onboarding.isLoading || auth.isLoading) {
+    if (onboarding.isLoading || (auth.isLoading && !auth.hasValue)) {
       return const SplashScreen();
     }
     if (onboarding.value != true) return const OnboardingScreen();
-    return auth.when(
-      data: (signedIn) => signedIn ? const SetupGate() : const LoginScreen(),
-      loading: () => const SplashScreen(),
-      error: (error, _) => LoginScreen(initialError: '$error'),
-    );
+    return auth.value == true
+        ? const SetupGate()
+        : const MainShell(key: ValueKey('guest'), guest: true);
   }
 }
 
@@ -193,7 +197,10 @@ class LanguagePicker extends ConsumerWidget {
 }
 
 class CompactLanguagePicker extends ConsumerWidget {
-  const CompactLanguagePicker({super.key});
+  const CompactLanguagePicker({super.key, this.labelled = false});
+
+  /// Show the name of the current language next to the icon.
+  final bool labelled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -202,54 +209,115 @@ class CompactLanguagePicker extends ConsumerWidget {
     final labels = {'kk': l.kazakh, 'ru': l.russian, 'en': l.english};
     return PopupMenuButton<String>(
       tooltip: l.language,
-      icon: const JantokIcon(Icons.language),
+      clipBehavior: Clip.antiAlias,
+      borderRadius: BorderRadius.circular(16),
+      style: IconButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      icon: labelled ? null : const JantokIcon(Icons.language),
       initialValue: selected,
       onSelected: (value) => ref.read(localeProvider.notifier).select(value),
-      itemBuilder: (_) => labels.entries
-          .map(
-            (entry) => PopupMenuItem<String>(
-              value: entry.key,
+      itemBuilder: (_) => [
+        for (final entry in labels.entries)
+          PopupMenuItem<String>(
+            value: entry.key,
+            child: Row(
+              children: [
+                Expanded(child: Text(entry.value)),
+                if (entry.key == selected) ...[
+                  const SizedBox(width: JantokSpace.sm),
+                  const JantokIcon(Icons.check, size: 18),
+                ],
+              ],
+            ),
+          ),
+      ],
+      child: !labelled
+          ? null
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (entry.key == selected) ...[
-                    const JantokIcon(Icons.check, size: 18),
-                    const SizedBox(width: JantokSpace.sm),
-                  ],
-                  Flexible(child: Text(entry.value)),
+                  const JantokIcon(Icons.language),
+                  const SizedBox(width: 14),
+                  Text(
+                    labels[selected] ?? selected,
+                    style: JantokType.action.copyWith(
+                      fontSize: 15,
+                      color: JantokColors.muted,
+                    ),
+                  ),
                 ],
               ),
             ),
-          )
-          .toList(),
     );
   }
 }
 
 class LoginScreen extends NewAuthScreen {
-  const LoginScreen({super.key, super.initialError});
+  const LoginScreen({super.key, super.register});
 }
 
-class MainShell extends StatefulWidget {
-  const MainShell({super.key, this.initialScreen});
-  final Widget? initialScreen;
+enum ShellTab { home, menu, ration, delivery, profile }
+
+/// Tab the app opens after sign-in. Registration asks for the profile, where
+/// the subscription is paid.
+final startTabProvider = NotifierProvider<StartTab, ShellTab>(StartTab.new);
+
+class StartTab extends Notifier<ShellTab> {
   @override
-  State<MainShell> createState() => _MainShellState();
+  ShellTab build() => ShellTab.home;
+  void set(ShellTab value) => state = value;
 }
 
-class _MainShellState extends State<MainShell> {
-  int index = 0;
+/// Navigation around all pages: at the bottom on a phone, on the left on a
+/// tablet and a computer.
+class MainShell extends ConsumerStatefulWidget {
+  const MainShell({super.key, this.initialScreen, this.guest = false});
+  final Widget? initialScreen;
+  final bool guest;
+
+  /// Opens [tab] from any page inside the shell. Returns false outside of it.
+  static bool select(BuildContext context, ShellTab tab) {
+    final shell = context.findAncestorStateOfType<_MainShellState>();
+    if (shell == null || !shell.tabs.contains(tab)) return false;
+    shell.selectTab(tab);
+    return true;
+  }
+
+  @override
+  ConsumerState<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends ConsumerState<MainShell> {
+  late ShellTab current = widget.guest
+      ? ShellTab.home
+      : ref.read(startTabProvider);
   final navigatorKey = GlobalKey<NavigatorState>();
-  Widget tab(int i) => switch (i) {
-    0 => const HomeScreen(),
-    1 => const MenuScreen(),
-    2 => const DeliveryScreen(),
-    3 => const ClubDashboardScreen(),
-    _ => ProfileScreen(onTabRequested: selectTab),
+
+  List<ShellTab> get tabs => [
+    ShellTab.home,
+    ShellTab.menu,
+    widget.guest ? ShellTab.ration : ShellTab.delivery,
+    ShellTab.profile,
+  ];
+
+  Widget page(ShellTab tab) => switch (tab) {
+    ShellTab.home =>
+      widget.guest ? const GuestHomeScreen() : const HomeScreen(),
+    ShellTab.menu =>
+      widget.guest ? const PublicMenuScreen() : const MenuScreen(),
+    ShellTab.ration => const GuestRationScreen(),
+    ShellTab.delivery => const CenteredPage(child: DeliveryScreen()),
+    ShellTab.profile =>
+      widget.guest ? const GuestProfileScreen() : const ProfileScreen(),
   };
-  void selectTab(int next) {
-    setState(() => index = next);
+
+  void selectTab(ShellTab next) {
+    setState(() => current = next);
     navigatorKey.currentState?.pushAndRemoveUntil(
-      MaterialPageRoute<void>(builder: (_) => tab(next)),
+      MaterialPageRoute<void>(builder: (_) => page(next)),
       (_) => false,
     );
   }
@@ -257,12 +325,34 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final destinations = [
-      (Icons.home_rounded, l.home),
-      (Icons.restaurant_rounded, l.menu),
-      (Icons.local_shipping_rounded, l.delivery),
-      (Icons.star_rounded, l.club),
-      (Icons.person_rounded, l.profile),
+    final media = MediaQuery.of(context);
+    final width = media.size.width;
+    final wide = width >= JantokBreakpoint.tablet;
+    final side = !wide
+        ? 0.0
+        : (width >= JantokBreakpoint.desktop ? 248.0 : 104.0);
+    final items = [
+      for (final (index, tab) in tabs.indexed)
+        _NavItem(
+          key: ValueKey('main-nav-$index'),
+          icon: switch (tab) {
+            ShellTab.home => Icons.home_rounded,
+            ShellTab.menu => Icons.restaurant_rounded,
+            ShellTab.ration => Icons.assignment_turned_in_rounded,
+            ShellTab.delivery => Icons.local_shipping_rounded,
+            ShellTab.profile => Icons.person_rounded,
+          },
+          label: switch (tab) {
+            ShellTab.home => l.home,
+            ShellTab.menu => l.menu,
+            ShellTab.ration => flowText(context, 'Рацион', 'Рацион', 'Plan'),
+            ShellTab.delivery => l.delivery,
+            ShellTab.profile => l.profile,
+          },
+          selected: current == tab,
+          inline: side > 200,
+          onTap: () => selectTab(tab),
+        ),
     ];
     return PopScope(
       canPop: false,
@@ -270,88 +360,199 @@ class _MainShellState extends State<MainShell> {
         if (!didPop) navigatorKey.currentState?.maybePop();
       },
       child: Scaffold(
-        body: Navigator(
-          key: navigatorKey,
-          onGenerateRoute: (_) => MaterialPageRoute<void>(
-            builder: (_) => widget.initialScreen ?? tab(index),
-          ),
-        ),
-        bottomNavigationBar: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-            child: Material(
-              color: JantokColors.cream,
-              borderRadius: BorderRadius.circular(24),
-              clipBehavior: Clip.antiAlias,
-              child: SizedBox(
-                height: 72,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < destinations.length; i++)
-                      Expanded(
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeInOut,
-                          margin: const EdgeInsets.symmetric(vertical: 4),
-                          decoration: BoxDecoration(
-                            color: index == i
-                                ? JantokColors.sageLight
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(16),
-                            clipBehavior: Clip.antiAlias,
-                            child: Semantics(
-                              button: true,
-                              selected: index == i,
-                              child: JantokTapTarget(
-                                hoverDuration: const Duration(
-                                  milliseconds: 180,
-                                ),
-                                key: ValueKey('main-nav-$i'),
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: () => selectTab(i),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    JantokIcon(
-                                      destinations[i].$1,
-                                      size: 24,
-                                      color: index == i
-                                          ? JantokColors.forest
-                                          : JantokColors.muted,
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      destinations[i].$2,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      style: JantokType.caption.copyWith(
-                                        color: index == i
-                                            ? JantokColors.forest
-                                            : JantokColors.muted,
-                                        height: 1.1,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+        body: Row(
+          children: [
+            if (wide) _SideBar(width: side, items: items),
+            Expanded(
+              child: MediaQuery(
+                // Pages lay themselves out by the room that is left for them.
+                data: media.copyWith(
+                  size: Size(width - side, media.size.height),
+                ),
+                child: Navigator(
+                  key: navigatorKey,
+                  onGenerateRoute: (_) => MaterialPageRoute<void>(
+                    builder: (_) => widget.initialScreen ?? page(current),
+                  ),
                 ),
               ),
             ),
+          ],
+        ),
+        bottomNavigationBar: wide
+            ? null
+            : SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  child: Material(
+                    color: JantokColors.cream,
+                    borderRadius: BorderRadius.circular(24),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: SizedBox(
+                        height: 64,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (final item in items) Expanded(child: item),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class _SideBar extends StatelessWidget {
+  const _SideBar({required this.width, required this.items});
+  final double width;
+  final List<Widget> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final roomy = width > 200;
+    return Container(
+      width: width,
+      decoration: const BoxDecoration(
+        color: JantokColors.cream,
+        border: Border(right: BorderSide(color: JantokColors.border)),
+      ),
+      child: SafeArea(
+        right: false,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: roomy ? 16 : 10,
+            vertical: 24,
+          ),
+          child: Column(
+            crossAxisAlignment: roomy
+                ? CrossAxisAlignment.stretch
+                : CrossAxisAlignment.center,
+            children: [
+              if (roomy)
+                const Padding(
+                  padding: EdgeInsets.only(left: 8),
+                  child: JantokWordmark(compact: true),
+                )
+              else
+                const JantokLogoMark(size: 40),
+              const SizedBox(height: 28),
+              for (final item in items) ...[item, const SizedBox(height: 6)],
+              const Spacer(),
+              if (roomy)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: CompactLanguagePicker(labelled: true),
+                )
+              else
+                const CompactLanguagePicker(),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+class _NavItem extends StatelessWidget {
+  const _NavItem({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.inline,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String label;
+  final bool selected, inline;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = selected ? JantokColors.forest : JantokColors.muted;
+    final radius = BorderRadius.circular(inline ? 16 : 20);
+    final glyph = JantokIcon(icon, size: 24, color: color);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        height: inline ? 52 : 64,
+        decoration: BoxDecoration(
+          color: selected ? JantokColors.sageLight : Colors.transparent,
+          borderRadius: radius,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: JantokTapTarget(
+            borderRadius: radius,
+            onTap: onTap,
+            child: inline
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      children: [
+                        glyph,
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: JantokType.action.copyWith(
+                              fontSize: 15,
+                              color: color,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      glyph,
+                      const SizedBox(height: 4),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            label,
+                            maxLines: 1,
+                            style: JantokType.caption.copyWith(
+                              color: color,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Keeps a page that knows nothing about wide windows readable in them.
+class CenteredPage extends StatelessWidget {
+  const CenteredPage({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: JantokWidth.form),
+      child: child,
+    ),
+  );
 }
 
 abstract class ApiPageState<T extends ConsumerStatefulWidget>
@@ -379,252 +580,6 @@ class HomeScreen extends PersonalizedHomeScreen {
 
 class MenuScreen extends PersonalizedMenuScreen {
   const MenuScreen({super.key});
-}
-
-class MealTile extends ConsumerWidget {
-  const MealTile({
-    super.key,
-    required this.option,
-    required this.memberId,
-    this.serviceDate,
-  });
-  final Map<String, dynamic> option;
-  final String? memberId;
-  final String? serviceDate;
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final meal = option['meal'] as Map<String, dynamic>;
-    final name = _translated(
-      meal['translations'],
-      Localizations.localeOf(context).languageCode,
-      '${meal['code']}',
-    );
-    final safety = (option['memberSafety'] as List<dynamic>? ?? [])
-        .cast<Map<String, dynamic>>()
-        .where((s) => s['memberId'] == memberId)
-        .firstOrNull;
-    final safe = safety?['safe'] == true;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Material(
-        color: JantokColors.ivory,
-        borderRadius: BorderRadius.circular(JantokRadius.field),
-        child: JantokTapTarget(
-          hoverDuration: const Duration(milliseconds: 180),
-          borderRadius: BorderRadius.circular(JantokRadius.field),
-          onTap: () => _push(
-            context,
-            MealDetailsScreen(option: option, memberId: memberId),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(JantokSpace.sm),
-            child: Row(
-              children: [
-                Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: safe
-                          ? const [
-                              JantokColors.sageLight,
-                              JantokColors.sageLight,
-                            ]
-                          : const [JantokColors.peach, JantokColors.peach],
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: JantokIcon(
-                    safe
-                        ? Icons.restaurant_rounded
-                        : Icons.warning_amber_rounded,
-                    color: safe ? JantokColors.forest : JantokColors.danger,
-                  ),
-                ),
-                const SizedBox(width: JantokSpace.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _mealType(
-                          context,
-                          '${option['mealType']}',
-                        ).toUpperCase(),
-                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: JantokColors.gold,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: .66,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        name,
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${meal['caloriesKcal']} kcal · ${meal['servingWeightGrams']} g',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-                if (serviceDate == null)
-                  const JantokIcon(Icons.chevron_right_rounded)
-                else
-                  IconButton(
-                    tooltip: AppLocalizations.of(context).save,
-                    onPressed: safe && memberId != null
-                        ? () async {
-                            try {
-                              await ref
-                                  .read(legacy.apiProvider)
-                                  .call(
-                                    'POST',
-                                    '/members/$memberId/meal-selections',
-                                    body: {
-                                      'mealId': meal['id'],
-                                      'serviceDate': serviceDate,
-                                      'mealType': option['mealType'],
-                                      'removedIngredientIds': <String>[],
-                                      'addedIngredientIds': <String>[],
-                                      'addonIds': <String>[],
-                                    },
-                                  );
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      AppLocalizations.of(context)
-                                          .settingsApplied,
-                                    ),
-                                  ),
-                                );
-                              }
-                            } catch (caught) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('$caught')),
-                                );
-                              }
-                            }
-                          }
-                        : null,
-                    icon: const JantokIcon(Icons.check_circle_rounded),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class MealDetailsScreen extends StatelessWidget {
-  const MealDetailsScreen({super.key, required this.option, this.memberId});
-  final Map<String, dynamic> option;
-  final String? memberId;
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final meal = option['meal'] as Map<String, dynamic>;
-    final locale = Localizations.localeOf(context).languageCode;
-    final name = _translated(meal['translations'], locale, '${meal['code']}');
-    final safety = (option['memberSafety'] as List<dynamic>? ?? [])
-        .cast<Map<String, dynamic>>()
-        .where((s) => s['memberId'] == memberId)
-        .firstOrNull;
-    final safe = safety?['safe'] == true;
-    final ingredients = meal['ingredients'] as List<dynamic>? ?? [];
-    final risks = meal['allergenRisks'] as List<dynamic>? ?? [];
-    final reviews = meal['reviews'] as List<dynamic>? ?? [];
-    return Scaffold(
-      appBar: AppBar(title: Text(l.mealDetails)),
-      body: JantokBackdrop(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            const FoodPhotoFallback(height: 260),
-            const SizedBox(height: JantokSpace.md),
-            Text(name, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: JantokSpace.sm),
-            Wrap(
-              spacing: JantokSpace.xs,
-              runSpacing: JantokSpace.xs,
-              children: [
-                _MealMetric(
-                  icon: Icons.local_fire_department_rounded,
-                  text: l.calories(meal['caloriesKcal']),
-                ),
-                _MealMetric(
-                  icon: Icons.scale_rounded,
-                  text: l.grams(meal['servingWeightGrams']),
-                ),
-                _MealMetric(
-                  icon: safe
-                      ? Icons.verified_user_rounded
-                      : Icons.warning_amber,
-                  text: safe ? l.safeForMember : l.allergyWarning,
-                ),
-              ],
-            ),
-            const SizedBox(height: JantokSpace.md),
-            Card(
-              color: safe
-                  ? Theme.of(context).colorScheme.primaryContainer
-                  : Theme.of(context).colorScheme.errorContainer,
-              child: ListTile(
-                leading: JantokIcon(
-                  safe ? Icons.verified_user : Icons.warning_amber,
-                ),
-                title: Text(safe ? l.safeForMember : l.allergyWarning),
-                subtitle:
-                    safety == null ||
-                        (safety['reasons'] as List<dynamic>? ?? []).isEmpty
-                    ? null
-                    : Text((safety['reasons'] as List<dynamic>).join('\n')),
-              ),
-            ),
-            _Section(
-              title: l.composition,
-              children: ingredients.map((raw) {
-                final i =
-                    (raw as Map<String, dynamic>)['ingredient']
-                        as Map<String, dynamic>;
-                return Text('• ${i['nameRu'] ?? i['code']}');
-              }).toList(),
-            ),
-            _Section(
-              title: l.allergens,
-              children: risks.isEmpty
-                  ? [Text(l.empty)]
-                  : risks.map((raw) {
-                      final a =
-                          (raw as Map<String, dynamic>)['allergen']
-                              as Map<String, dynamic>;
-                      return Text('• ${a['nameRu'] ?? a['code']}');
-                    }).toList(),
-            ),
-            _Section(
-              title: l.reviews,
-              children: reviews.isEmpty
-                  ? [Text(l.empty)]
-                  : reviews.map((raw) {
-                      final r = raw as Map<String, dynamic>;
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Text('${r['rating']} ★'),
-                        title: Text('${r['comment'] ?? ''}'),
-                      );
-                    }).toList(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class DeliveryScreen extends ConsumerStatefulWidget {
@@ -713,7 +668,7 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
     final slotLabel = deliveryWindowLabel(rawSlot, l);
     final trackingUrl = point?['url']?.toString();
     final whatsapp = ref.watch(supportWhatsappProvider).value;
-    // Nine operational statuses are shown to the family as four steps.
+    // Nine operational statuses are shown as four steps.
     const stageGroups = [
       ['PLANNED', 'PREPARING', 'PACKING'],
       ['READY', 'COURIER_ASSIGNED', 'PICKED_UP'],
@@ -1077,8 +1032,9 @@ class _ClubDashboardScreenState extends ApiPageState<ClubDashboardScreen> {
     final friends = data?['invitedFriends'] as List<dynamic>? ?? [];
     final history = data?['history'] as List<dynamic>? ?? [];
     final referralCode = '${data?['referralCode'] ?? '—'}';
-    return JantokBackdrop(
-      child: SafeArea(
+    return Scaffold(
+      appBar: AppBar(title: const Text('Jantok Club')),
+      body: SafeArea(
         bottom: false,
         child: AsyncStateView(
           loading: loading,
@@ -1087,14 +1043,8 @@ class _ClubDashboardScreenState extends ApiPageState<ClubDashboardScreen> {
           child: RefreshIndicator(
             onRefresh: load,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+              padding: pagePadding(context, maxWidth: JantokWidth.form, top: 8),
               children: [
-                Text(
-                  'JANTOK CLUB',
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontSize: 20),
-                ),
-                const SizedBox(height: 16),
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -1397,18 +1347,27 @@ class _ClubDashboardScreenState extends ApiPageState<ClubDashboardScreen> {
   }
 }
 
+/// Name, phone and photo version of the signed-in person.
+final profileProvider = FutureProvider.autoDispose<Map<String, dynamic>>(
+  (ref) => ref.read(legacy.apiProvider).call('GET', '/profile'),
+  retry: (_, _) => null,
+);
+
+final avatarProvider = FutureProvider.autoDispose.family<Uint8List?, String>(
+  (ref, version) => ref.read(legacy.apiProvider).bytes('/profile/avatar'),
+  retry: (_, _) => null,
+);
+
 class ProfileScreen extends ConsumerStatefulWidget {
-  const ProfileScreen({super.key, this.onTabRequested});
-  final ValueChanged<int>? onTabRequested;
+  const ProfileScreen({super.key});
   @override
   ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
 }
 
 class _ProfileScreenState extends ApiPageState<ProfileScreen> {
-  Map<String, dynamic>? household;
-  Map<String, dynamic>? preferences;
-  Map<String, dynamic>? subscription;
-  Map<String, dynamic>? club;
+  Map<String, dynamic>? household, preferences, subscription, club;
+  bool savingPhoto = false;
+
   @override
   void initState() {
     super.initState();
@@ -1418,21 +1377,23 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
   @override
   Future<void> load() async {
     if (!loading) beginLoad();
+    ref.invalidate(profileProvider);
     try {
       final api = ref.read(legacy.apiProvider);
-      final values = await Future.wait([
-        api.call('GET', '/household'),
-        api.call('GET', '/support/notification-preferences'),
-      ]);
       Future<Map<String, dynamic>?> optional(String path) async {
         try {
-          return await api.call('GET', path);
+          final value = await api.callObject('GET', path);
+          return value is Map<String, dynamic> && value.isNotEmpty
+              ? value
+              : null;
         } catch (_) {
           return null;
         }
       }
 
-      final extra = await Future.wait([
+      final values = await Future.wait([
+        api.call('GET', '/household'),
+        optional('/support/notification-preferences'),
         optional('/subscriptions/current'),
         optional('/loyalty/club'),
       ]);
@@ -1440,8 +1401,8 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
         setState(() {
           household = values[0];
           preferences = values[1];
-          subscription = extra[0];
-          club = extra[1];
+          subscription = values[2];
+          club = values[3];
           loading = false;
         });
       }
@@ -1450,801 +1411,809 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
     }
   }
 
+  void tell(Object message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(flowError(context, message))));
+  }
+
   Future<void> updatePreference(String key, bool value) async {
+    final before = preferences;
     final next = {
       ...?preferences,
       key: value,
       'locale': Localizations.localeOf(context).languageCode,
     };
-    final saved = await ref
-        .read(legacy.apiProvider)
-        .call('PATCH', '/support/notification-preferences', body: next);
-    if (mounted) setState(() => preferences = saved);
+    setState(() => preferences = next);
+    try {
+      final saved = await ref
+          .read(legacy.apiProvider)
+          .call('PATCH', '/support/notification-preferences', body: next);
+      if (mounted) setState(() => preferences = saved);
+    } catch (caught) {
+      if (mounted) setState(() => preferences = before);
+      tell(caught);
+    }
+  }
+
+  Future<void> changePhoto({required bool hasPhoto}) async {
+    var source = 'choose';
+    if (hasPhoto) {
+      final picked = await showModalBottomSheet<String>(
+        context: context,
+        builder: (sheet) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  leading: const JantokIcon(Icons.photo_library_rounded),
+                  title: Text(
+                    flowText(
+                      sheet,
+                      'Выбрать другое фото',
+                      'Басқа фото таңдау',
+                      'Choose another photo',
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(sheet, 'choose'),
+                ),
+                ListTile(
+                  leading: const JantokIcon(
+                    Icons.delete_rounded,
+                    color: JantokColors.danger,
+                  ),
+                  title: Text(
+                    flowText(
+                      sheet,
+                      'Удалить фото',
+                      'Фотоны жою',
+                      'Remove photo',
+                    ),
+                  ),
+                  onTap: () => Navigator.pop(sheet, 'remove'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (picked == null) return;
+      source = picked;
+    }
+    final api = ref.read(legacy.apiProvider);
+    try {
+      if (source == 'remove') {
+        await api.call('DELETE', '/profile/avatar');
+      } else {
+        final file = await ImagePicker().pickImage(
+          source: ImageSource.gallery,
+          maxWidth: 800,
+          maxHeight: 800,
+          imageQuality: 88,
+        );
+        if (file == null || !mounted) return;
+        setState(() => savingPhoto = true);
+        await api.uploadPhoto('/profile/avatar', file);
+      }
+      ref.invalidate(profileProvider);
+    } catch (caught) {
+      tell(caught);
+    } finally {
+      if (mounted) setState(() => savingPhoto = false);
+    }
+  }
+
+  Future<void> editName(Map<String, dynamic> profile) async {
+    final first = TextEditingController(text: '${profile['firstName'] ?? ''}');
+    final last = TextEditingController(text: '${profile['lastName'] ?? ''}');
+    final confirmed = await showDialog<bool>(
+      useRootNavigator: false,
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(
+          flowText(
+            dialog,
+            'Личные данные',
+            'Жеке деректер',
+            'Personal details',
+          ),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            TextField(
+              controller: first,
+              decoration: InputDecoration(
+                labelText: flowText(dialog, 'Имя', 'Аты', 'First name'),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: last,
+              decoration: InputDecoration(
+                labelText: flowText(dialog, 'Фамилия', 'Тегі', 'Last name'),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: Text(AppLocalizations.of(dialog).cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialog,
+              first.text.trim().isNotEmpty && last.text.trim().isNotEmpty,
+            ),
+            child: Text(AppLocalizations.of(dialog).save),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref
+          .read(legacy.apiProvider)
+          .call(
+            'PATCH',
+            '/profile',
+            body: {
+              'firstName': first.text.trim(),
+              'lastName': last.text.trim(),
+            },
+          );
+      ref.invalidate(profileProvider);
+    } catch (caught) {
+      tell(caught);
+    }
+  }
+
+  Future<void> open(Widget screen) async {
+    await _push<void>(context, screen);
+    if (mounted) await load();
+  }
+
+  Future<void> logout() async {
+    await ref.read(rationProvider.notifier).clear();
+    // The device forgets the account even when the server is unreachable.
+    await ref
+        .read(legacy.authProvider.notifier)
+        .logout()
+        .catchError((Object _) {});
   }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final locale = Localizations.localeOf(context).languageCode;
-    final members = household?['members'] as List<dynamic>? ?? [];
-    final addresses = household?['addresses'] as List<dynamic>? ?? [];
-    final first = members.isEmpty
-        ? null
-        : members.first as Map<String, dynamic>;
-    final displayName = '${first?['firstName'] ?? 'JANTOK'}';
-    final serviceDays = subscription?['serviceDays'] as List<dynamic>? ?? [];
-    final remaining =
-        subscription?['summary']?['remainingDays'] ??
-        serviceDays
-            .where((day) => day is Map && day['status'] == 'PLANNED')
-            .length;
-    final wallet = club?['wallet'] as Map<String, dynamic>?;
-    // The second adult shares the menu and deliveries; owner-only sections
-    // (billing, addresses, profiles) are hidden instead of failing.
-    final isCoAdult = household?['access'] == 'CO_ADULT';
-    return JantokBackdrop(
-      child: SafeArea(
-        bottom: false,
-        child: AsyncStateView(
-          loading: loading,
-          error: error,
-          onRetry: load,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+    final profile =
+        ref.watch(profileProvider).value ?? const <String, dynamic>{};
+    final whatsapp = ref.watch(supportWhatsappProvider).value;
+    final member = (household?['members'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .firstOrNull;
+    final addresses = household?['addresses'] as List? ?? const [];
+    final wide = MediaQuery.sizeOf(context).width >= 860;
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ProfileHeader(
+          profile: profile,
+          name: '${profile['firstName'] ?? member?['firstName'] ?? ''}',
+          days: (subscription?['summary'] as Map?)?['remainingDays'],
+          bonuses: (club?['wallet'] as Map?)?['availableKzt'],
+          saving: savingPhoto,
+          onPhoto: () =>
+              changePhoto(hasPhoto: profile['avatarVersion'] != null),
+          onEdit: () => editName(profile),
+        ),
+        const SizedBox(height: 16),
+        SubscriptionCard(
+          member: member,
+          subscription: subscription,
+          onOpen: open,
+        ),
+      ],
+    );
+    final sections = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MenuCard(
+          title: flowText(context, 'Питание', 'Тамақтану', 'Meals'),
+          items: [
+            MenuItem(
+              Icons.assignment_rounded,
+              flowText(
+                context,
+                'Моя анкета и аллергии',
+                'Сауалнамам мен аллергиям',
+                'My answers and allergies',
+              ),
+              () => open(const RationFlow()),
+            ),
+            MenuItem(
+              Icons.location_on_rounded,
+              l.addresses,
+              () => open(const AddressBookScreen()),
+              trailing: '${addresses.length}',
+            ),
+            if (subscription != null)
+              MenuItem(
+                Icons.add_shopping_cart_rounded,
+                flowText(context, 'Дополнения', 'Қосымшалар', 'Extras'),
+                () => open(const AddonsScreen()),
+              ),
+            MenuItem(
+              Icons.payments_rounded,
+              l.payments,
+              () => open(const PaymentsScreen()),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        MenuCard(
+          title: flowText(
+            context,
+            'Бонусы и отзывы',
+            'Бонустар мен пікірлер',
+            'Bonuses and reviews',
+          ),
+          items: [
+            MenuItem(
+              Icons.star_rounded,
+              'Jantok Club',
+              () => open(const ClubDashboardScreen()),
+            ),
+            MenuItem(
+              Icons.rate_review_rounded,
+              l.myReviews,
+              () => open(const ReviewsScreen()),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        MenuCard(
+          title: flowText(context, 'Помощь', 'Көмек', 'Help'),
+          items: [
+            if (whatsapp != null)
+              MenuItem(
+                Icons.chat_rounded,
+                l.whatsappSupport,
+                () => openWhatsappSupport(whatsapp),
+              ),
+            MenuItem(
+              Icons.support_agent,
+              l.support,
+              () => open(const SupportScreen()),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const LanguageCard(),
+        const SizedBox(height: 16),
+        Card(
+          margin: EdgeInsets.zero,
+          child: Column(
             children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [JantokColors.forestDeep, JantokColors.forestSoft],
-                  ),
-                  borderRadius: BorderRadius.circular(JantokRadius.hero),
-                ),
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 38,
-                      backgroundColor: JantokColors.sageLight,
-                      child: Text(
-                        displayName.substring(0, 1).toUpperCase(),
-                        style: const TextStyle(
-                          color: JantokColors.forestDeep,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      displayName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _ProfileStat(
-                          value: '$remaining',
-                          label: switch (locale) {
-                            'ru' => 'оплаченных дней',
-                            'en' => 'paid days',
-                            _ => 'төленген күн',
-                          },
-                        ),
-                        _ProfileStat(
-                          value: '${wallet?['availableKzt'] ?? '—'}',
-                          label: switch (locale) {
-                            'ru' => 'бонусов',
-                            'en' => 'bonuses',
-                            _ => 'бонус',
-                          },
-                        ),
-                        _ProfileStat(
-                          value: '${members.length}',
-                          label: switch (locale) {
-                            'ru' =>
-                              members.length % 10 == 1 &&
-                                      members.length % 100 != 11
-                                  ? 'участник'
-                                  : members.length % 10 >= 2 &&
-                                        members.length % 10 <= 4 &&
-                                        (members.length % 100 < 12 ||
-                                            members.length % 100 > 14)
-                                  ? 'участника'
-                                  : 'участников',
-                            'en' => members.length == 1 ? 'member' : 'members',
-                            _ => 'қатысушы',
-                          },
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+              SwitchListTile(
+                title: Text(l.serviceNotifications),
+                value: preferences?['servicePushEnabled'] == true,
+                onChanged: (value) =>
+                    updatePreference('servicePushEnabled', value),
               ),
-              if (!isCoAdult) ...[
-                const SizedBox(height: 16),
-                Text(switch (locale) {
-                  'ru' => 'Моя семья и адреса',
-                  'en' => 'Family and addresses',
-                  _ => 'Отбасы және мекенжайлар',
-                }, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _ProfileSummaryTile(
-                        icon: Icons.people_rounded,
-                        title: l.family,
-                        subtitle: '${members.length}',
-                        onTap: () => _push(context, const FamilyScreen()),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _ProfileSummaryTile(
-                        icon: Icons.place_rounded,
-                        title: l.addresses,
-                        subtitle: '${addresses.length}',
-                        onTap: () => _push(
-                          context,
-                          AddressBookScreen(
-                            onTabRequested: widget.onTabRequested,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 16),
-              Text(switch (locale) {
-                'ru' => 'Разделы',
-                'en' => 'Sections',
-                _ => 'Бөлімдер',
-              }, style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              _NavTile(Icons.group_add_rounded, switch (locale) {
-                'ru' => 'Второй взрослый',
-                'en' => 'Second adult',
-                _ => 'Екінші ересек',
-              }, () => _push(context, const FamilySharingScreen())),
-              if (!isCoAdult) ...[
-                _NavTile(
-                  Icons.person_rounded,
-                  switch (locale) {
-                    'ru' => 'Личные данные',
-                    'en' => 'Personal details',
-                    _ => 'Жеке мәліметтер',
-                  },
-                  () => _push(
-                    context,
-                    first == null
-                        ? const FamilyScreen()
-                        : FamilySetupFlow(editMemberId: '${first['id']}'),
-                  ),
-                ),
-                _NavTile(
-                  Icons.family_restroom,
-                  '${l.family} (${members.length})',
-                  () => _push(context, const FamilyScreen()),
-                ),
-                _NavTile(
-                  Icons.location_on_rounded,
-                  l.addresses,
-                  () => _push(
-                    context,
-                    AddressBookScreen(onTabRequested: widget.onTabRequested),
-                  ),
-                ),
-                _NavTile(
-                  Icons.inventory_2_rounded,
-                  l.subscription,
-                  () => _push(context, const SubscriptionScreen()),
-                ),
-                _NavTile(
-                  Icons.payments_rounded,
-                  l.payments,
-                  () => _push(context, const PaymentsScreen()),
-                ),
-              ],
-              _NavTile(
-                Icons.star_rounded,
-                l.myReviews,
-                () => _push(context, const ReviewsScreen()),
+              SwitchListTile(
+                title: Text(l.marketingNotifications),
+                value: preferences?['marketingPushEnabled'] == true,
+                onChanged: (value) =>
+                    updatePreference('marketingPushEnabled', value),
               ),
-              if (ref.watch(supportWhatsappProvider).value case final whatsapp?)
-                _NavTile(
-                  Icons.chat_rounded,
-                  l.whatsappSupport,
-                  () => openWhatsappSupport(whatsapp),
-                ),
-              _NavTile(
-                Icons.support_agent,
-                l.support,
-                () => _push(context, const SupportScreen()),
-              ),
-              const SizedBox(height: 16),
-              const LanguagePicker(),
-              const SizedBox(height: 16),
-              Text(
-                l.notifications,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              Material(
-                color: Colors.transparent,
-                child: SwitchListTile(
-                  title: Text(l.serviceNotifications),
-                  value: preferences?['servicePushEnabled'] == true,
-                  onChanged: (v) => updatePreference('servicePushEnabled', v),
-                ),
-              ),
-              Material(
-                color: Colors.transparent,
-                child: SwitchListTile(
-                  title: Text(l.marketingNotifications),
-                  value: preferences?['marketingPushEnabled'] == true,
-                  onChanged: (v) => updatePreference('marketingPushEnabled', v),
-                ),
-              ),
-              _NavTile(
+              MenuItem(
                 Icons.devices,
                 l.sessions,
-                () => _push(context, const SessionsScreen()),
-              ),
-              const SizedBox(height: 16),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  await ref.read(legacy.authProvider.notifier).logout();
-                  if (!context.mounted) return;
-                  Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const StartupGate()),
-                    (_) => false,
-                  );
-                },
-                icon: const JantokIcon(Icons.logout),
-                label: Text(l.logout),
-              ),
-              const SizedBox(height: 8),
-              TextButton.icon(
-                onPressed: () => _confirmDeleteAccount(context),
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                ),
-                icon: const JantokIcon(Icons.delete_forever_rounded),
-                label: Text(l.deleteAccount),
-              ),
+                () => open(const SessionsScreen()),
+              ).build(context),
             ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        MenuCard(
+          title: flowText(context, 'Документы', 'Құжаттар', 'Documents'),
+          items: [
+            for (final page in legalPages.entries)
+              MenuItem(
+                Icons.description_rounded,
+                page.value.of(context),
+                () => openLegal(context, page.key),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: logout,
+          icon: const JantokIcon(Icons.logout),
+          label: Text(l.logout),
+        ),
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: _confirmDeleteAccount,
+          style: TextButton.styleFrom(
+            foregroundColor: JantokColors.danger,
+            overlayColor: JantokColors.danger,
+          ),
+          icon: const JantokIcon(
+            Icons.delete_forever_rounded,
+            color: JantokColors.danger,
+          ),
+          label: Text(l.deleteAccount),
+        ),
+      ],
+    );
+    return Scaffold(
+      body: SafeArea(
+        bottom: false,
+        child: AsyncStateView(
+          loading: loading && household == null,
+          error: error,
+          onRetry: load,
+          child: RefreshIndicator(
+            onRefresh: load,
+            child: ListView(
+              padding: pagePadding(
+                context,
+                maxWidth: wide ? 1040 : JantokWidth.form,
+                top: 20,
+              ),
+              children: [
+                if (wide)
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 5, child: header),
+                      const SizedBox(width: 24),
+                      Expanded(flex: 6, child: sections),
+                    ],
+                  )
+                else ...[
+                  header,
+                  const SizedBox(height: 16),
+                  sections,
+                ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Future<void> _confirmDeleteAccount(BuildContext context) async {
+  Future<void> _confirmDeleteAccount() async {
     final l = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
+      useRootNavigator: false,
       context: context,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialog) => AlertDialog(
         title: Text(l.deleteAccountTitle),
         content: Text(l.deleteAccountBody),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.pop(dialog, false),
             child: Text(l.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              backgroundColor: JantokColors.danger,
+              foregroundColor: Colors.white,
             ),
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () => Navigator.pop(dialog, true),
             child: Text(l.deleteAccountConfirm),
           ),
         ],
       ),
     );
-    if (confirmed != true || !context.mounted) return;
+    if (confirmed != true || !mounted) return;
     final api = ref.read(legacy.apiProvider);
     try {
       await api.call('DELETE', '/auth/account');
-    } on ApiException catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            error.code == 'ACTIVE_SUBSCRIPTION_EXISTS'
-                ? l.deleteAccountActiveSubscription
-                : error.message,
-          ),
-        ),
+    } catch (caught) {
+      tell(
+        caught is ApiException && caught.code == 'ACTIVE_SUBSCRIPTION_EXISTS'
+            ? const UiText(
+                'Сначала отмените подписку или напишите в поддержку: у вас есть активная подписка.',
+                'Сізде белсенді жазылым бар. Алдымен оны тоқтатыңыз немесе қолдауға жазыңыз.',
+                'You have an active subscription. Cancel it first or write to support.',
+              )
+            : caught,
       );
       return;
     }
     await api.clear();
+    await ref.read(rationProvider.notifier).clear();
     ref.invalidate(legacy.authProvider);
-    if (!context.mounted) return;
-    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const StartupGate()),
-      (_) => false,
+  }
+}
+
+class _ProfileHeader extends ConsumerWidget {
+  const _ProfileHeader({
+    required this.profile,
+    required this.name,
+    required this.days,
+    required this.bonuses,
+    required this.saving,
+    required this.onPhoto,
+    required this.onEdit,
+  });
+  final Map<String, dynamic> profile;
+  final String name;
+  final Object? days, bonuses;
+  final bool saving;
+  final VoidCallback onPhoto, onEdit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final version = profile['avatarVersion'];
+    final photo = version == null
+        ? null
+        : ref.watch(avatarProvider('$version')).value;
+    final fullName = [
+      name,
+      if (profile['lastName'] != null) '${profile['lastName']}',
+    ].join(' ').trim();
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [JantokColors.forestDeep, JantokColors.forestSoft],
+        ),
+        borderRadius: BorderRadius.circular(JantokRadius.hero),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Semantics(
+                button: true,
+                label: flowText(
+                  context,
+                  'Изменить фото профиля',
+                  'Профиль фотосын өзгерту',
+                  'Change the profile photo',
+                ),
+                child: SizedBox.square(
+                  dimension: 88,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Material(
+                          color: JantokColors.sageLight,
+                          shape: const CircleBorder(
+                            side: BorderSide(color: Colors.white, width: 3),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: saving ? null : onPhoto,
+                            child: saving
+                                ? const Center(
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : photo != null
+                                ? Ink.image(
+                                    image: MemoryImage(photo),
+                                    fit: BoxFit.cover,
+                                  )
+                                : Center(
+                                    child: Text(
+                                      name.isEmpty
+                                          ? 'J'
+                                          : name.characters.first.toUpperCase(),
+                                      style: JantokType.screen.copyWith(
+                                        fontSize: 32,
+                                        color: JantokColors.forest,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: IgnorePointer(
+                          child: CircleAvatar(
+                            radius: 14,
+                            backgroundColor: Colors.white,
+                            child: JantokIcon(
+                              Icons.photo_camera_rounded,
+                              size: 16,
+                              color: JantokColors.forest,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      fullName.isEmpty ? 'Jantok' : fullName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: JantokType.section.copyWith(color: Colors.white),
+                    ),
+                    if (profile['phone'] != null) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        '${profile['phone']}',
+                        style: JantokType.body.copyWith(
+                          color: JantokColors.paleInk,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              IconButton(
+                onPressed: onEdit,
+                style: IconButton.styleFrom(overlayColor: Colors.white),
+                tooltip: flowText(context, 'Изменить', 'Өзгерту', 'Edit'),
+                icon: const JantokIcon(Icons.edit_rounded, color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              for (final (index, stat) in [
+                (
+                  '${days ?? 0}',
+                  flowText(
+                    context,
+                    'дней питания осталось',
+                    'күндік тамақ қалды',
+                    'meal days left',
+                  ),
+                ),
+                (
+                  '${bonuses ?? 0}',
+                  flowText(context, 'бонусов', 'бонус', 'bonuses'),
+                ),
+              ].indexed) ...[
+                if (index > 0) const SizedBox(width: 12),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(JantokRadius.field),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          stat.$1,
+                          style: JantokType.section.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          stat.$2,
+                          style: JantokType.caption.copyWith(
+                            color: JantokColors.paleInk,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _ProfileStat extends StatelessWidget {
-  const _ProfileStat({required this.value, required this.label});
-  final String value;
+/// What to do next about the subscription: build a plan, pay, or look at it.
+class SubscriptionCard extends ConsumerWidget {
+  const SubscriptionCard({
+    super.key,
+    required this.member,
+    required this.subscription,
+    required this.onOpen,
+  });
+  final Map<String, dynamic>? member, subscription;
+  final ValueChanged<Widget> onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final planned = member?['profile']?['questionnaireCompletedAt'] != null;
+    final catalog = ref
+        .watch(
+          publicCatalogProvider(Localizations.localeOf(context).languageCode),
+        )
+        .value;
+    final prices = catalog?['prices'] as Map<String, dynamic>?;
+    final age = ageOn(member?['birthDate'], DateTime.now());
+    final minor = age != null && age < 18;
+    final price = prices?[minor ? 'teenMonthlyKzt' : 'adultMonthlyKzt'];
+    final days = catalog?['serviceDays'] ?? 30;
+    final (title, text, action, screen) = subscription != null
+        ? (
+            flowText(
+              context,
+              'Подписка активна',
+              'Жазылым белсенді',
+              'Subscription is active',
+            ),
+            flowText(
+              context,
+              'Пауза, перенос дней и календарь внутри.',
+              'Үзіліс, күндерді ауыстыру және күнтізбе ішінде.',
+              'Pause, move days and see the calendar inside.',
+            ),
+            flowText(
+              context,
+              'Моя подписка',
+              'Менің жазылымым',
+              'My subscription',
+            ),
+            const SubscriptionScreen() as Widget,
+          )
+        : planned
+        ? (
+            flowText(
+              context,
+              'Подписка на $days дней',
+              '$days күндік жазылым',
+              '$days-day subscription',
+            ),
+            flowText(
+              context,
+              'Завтрак, обед и ужин каждый день, доставка включена.',
+              'Күн сайын таңғы, түскі және кешкі ас, жеткізу кіреді.',
+              'Breakfast, lunch and dinner every day, delivery included.',
+            ),
+            flowText(context, 'Оплатить', 'Төлеу', 'Pay'),
+            const CheckoutScreen() as Widget,
+          )
+        : (
+            flowText(
+              context,
+              'Соберите рацион',
+              'Рацион құрастырыңыз',
+              'Build your plan',
+            ),
+            flowText(
+              context,
+              'Ответьте на семь вопросов, и можно оформлять подписку.',
+              'Жеті сұраққа жауап берсеңіз, жазылым рәсімдеуге болады.',
+              'Answer seven questions and you can subscribe.',
+            ),
+            flowText(
+              context,
+              'Собрать рацион',
+              'Рацион құрастыру',
+              'Build my plan',
+            ),
+            const RationFlow() as Widget,
+          );
+    return JantokSurface(
+      color: JantokColors.goldLight,
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: JantokType.card),
+          if (subscription == null && planned && price != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                formatKzt(price),
+                style: JantokType.screen.copyWith(
+                  fontSize: 30,
+                  color: JantokColors.forest,
+                ),
+              ),
+            ),
+          const SizedBox(height: 4),
+          Text(
+            text,
+            style: JantokType.body.copyWith(color: JantokColors.muted),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: () => onOpen(screen), child: Text(action)),
+        ],
+      ),
+    );
+  }
+}
+
+/// One row of a [MenuCard].
+class MenuItem {
+  const MenuItem(this.icon, this.label, this.onTap, {this.trailing});
+  final IconData icon;
   final String label;
+  final VoidCallback onTap;
+  final String? trailing;
+
+  Widget build(BuildContext context) => ListTile(
+    onTap: onTap,
+    leading: CircleAvatar(
+      radius: 20,
+      backgroundColor: JantokColors.sageLight,
+      child: JantokIcon(icon, color: JantokColors.forest, size: 20),
+    ),
+    title: Text(label, style: JantokType.action.copyWith(fontSize: 15)),
+    trailing: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (trailing != null)
+          Text(
+            trailing!,
+            style: JantokType.body.copyWith(color: JantokColors.muted),
+          ),
+        const JantokIcon(Icons.chevron_right, color: JantokColors.muted),
+      ],
+    ),
+  );
+}
+
+/// Links to other pages grouped in one card.
+class MenuCard extends StatelessWidget {
+  const MenuCard({super.key, required this.items, this.title});
+  final String? title;
+  final List<MenuItem> items;
+
   @override
   Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        value,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 24,
-          fontWeight: FontWeight.w800,
+      if (title != null)
+        Padding(
+          padding: const EdgeInsets.only(left: 4, bottom: 8),
+          child: Text(title!, style: JantokType.card),
         ),
-      ),
-      Text(
-        label,
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          color: JantokColors.paleInk,
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
+      Card(
+        margin: EdgeInsets.zero,
+        child: Column(
+          children: [for (final item in items) item.build(context)],
         ),
       ),
     ],
   );
 }
 
-class _ProfileSummaryTile extends StatelessWidget {
-  const _ProfileSummaryTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+class LanguageCard extends StatelessWidget {
+  const LanguageCard({super.key});
   @override
-  Widget build(BuildContext context) => Material(
-    color: JantokColors.sageLight,
-    borderRadius: BorderRadius.circular(24),
-    child: JantokTapTarget(
-      hoverDuration: const Duration(milliseconds: 180),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: SizedBox(
-        height: 90,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: Colors.white,
-                foregroundColor: JantokColors.forest,
-                child: JantokIcon(icon, size: 19),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: JantokColors.ink,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: JantokColors.muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+  Widget build(BuildContext context) => JantokSurface(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(AppLocalizations.of(context).language, style: JantokType.action),
+        const SizedBox(height: 12),
+        const LanguagePicker(),
+      ],
     ),
   );
 }
 
-class FamilyScreen extends ConsumerStatefulWidget {
-  const FamilyScreen({super.key});
-  @override
-  ConsumerState<FamilyScreen> createState() => _FamilyScreenState();
-}
-
-class _FamilyScreenState extends ApiPageState<FamilyScreen> {
-  Map<String, dynamic>? household;
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  @override
-  Future<void> load() async {
-    if (!loading) beginLoad();
-    try {
-      final value = await ref
-          .read(legacy.apiProvider)
-          .call('GET', '/household');
-      if (mounted) {
-        setState(() {
-          household = value;
-          loading = false;
-        });
-      }
-    } catch (caught) {
-      fail(caught);
-    }
-  }
-
-  Future<void> addMember() async {
-    await _push(context, const FamilySetupFlow());
-    await load();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final members = household?['members'] as List<dynamic>? ?? [];
-    return Scaffold(
-      appBar: AppBar(title: Text(l.family)),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: addMember,
-        icon: const JantokIcon(Icons.person_add),
-        label: Text(l.addMember),
-      ),
-      body: AsyncStateView(
-        loading: loading,
-        error: error,
-        onRetry: load,
-        child: ListView(
-          padding: const EdgeInsets.all(JantokSpace.lg),
-          children: [
-            ...members.map((raw) {
-              final member = raw as Map<String, dynamic>;
-              return Card(
-                child: ListTile(
-                  leading: const CircleAvatar(
-                    child: JantokIcon(Icons.person_rounded),
-                  ),
-                  title: Text('${member['firstName']}'),
-                  subtitle: Text('${member['birthDate']}'.split('T').first),
-                  trailing: IconButton(
-                    tooltip: l.recommendation,
-                    onPressed: () => _push(
-                      context,
-                      RecommendationScreen(
-                        memberId: '${member['id']}',
-                        memberName: '${member['firstName']}',
-                      ),
-                    ),
-                    icon: const JantokIcon(Icons.auto_awesome),
-                  ),
-                  onTap: () => _push(
-                    context,
-                    QuestionnaireStage8Screen(
-                      memberId: '${member['id']}',
-                      memberName: '${member['firstName']}',
-                    ),
-                  ),
-                ),
-              );
-            }),
-            const SizedBox(height: JantokSpace.md),
-            OutlinedButton.icon(
-              onPressed: () => _push(context, const AddressBookScreen()),
-              icon: const JantokIcon(Icons.location_on_rounded),
-              label: Text(l.deliveryAddress),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class RecommendationScreen extends ConsumerStatefulWidget {
-  const RecommendationScreen({
-    super.key,
-    required this.memberId,
-    required this.memberName,
-  });
-
-  final String memberId;
-  final String memberName;
-
-  @override
-  ConsumerState<RecommendationScreen> createState() =>
-      _RecommendationScreenState();
-}
-
-class _RecommendationScreenState extends ConsumerState<RecommendationScreen> {
-  Map<String, dynamic>? recommendation;
-  Object? error;
-  bool loading = false;
-
-  Future<void> calculate() async {
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    try {
-      final start = DateTime.now().add(const Duration(days: 2));
-      final value = await ref
-          .read(legacy.apiProvider)
-          .call(
-            'POST',
-            '/members/${widget.memberId}/recommendations',
-            body: {
-              'serviceStartDate': start.toIso8601String().split('T').first,
-            },
-          );
-      if (mounted) setState(() => recommendation = value);
-    } catch (caught) {
-      if (mounted) setState(() => error = caught);
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final data = recommendation;
-    final blocked = data?['blockedMeals'] as Map<String, dynamic>? ?? const {};
-    return Scaffold(
-      appBar: AppBar(title: Text('${l.recommendation} · ${widget.memberName}')),
-      body: ListView(
-        padding: const EdgeInsets.all(JantokSpace.lg),
-        children: [
-          if (error != null) ...[
-            Card(
-              child: ListTile(
-                leading: const JantokIcon(Icons.error_rounded),
-                title: Text('$error'),
-                trailing: TextButton(
-                  onPressed: calculate,
-                  child: Text(l.retry),
-                ),
-              ),
-            ),
-            const SizedBox(height: JantokSpace.md),
-          ],
-          if (data == null)
-            _EmptyCard(icon: Icons.auto_awesome_rounded, text: l.empty)
-          else ...[
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(JantokSpace.md),
-                child: Wrap(
-                  spacing: JantokSpace.lg,
-                  runSpacing: JantokSpace.md,
-                  children: [
-                    _Metric(
-                      label: l.calories('${data['caloriesKcal']}'),
-                      value: '${data['recommendedPortion']}',
-                    ),
-                    _Metric(
-                      label: 'P',
-                      value: l.grams('${data['proteinGrams']}'),
-                    ),
-                    _Metric(label: 'F', value: l.grams('${data['fatGrams']}')),
-                    _Metric(label: 'C', value: l.grams('${data['carbGrams']}')),
-                  ],
-                ),
-              ),
-            ),
-            Card(
-              child: ListTile(
-                leading: const JantokIcon(Icons.verified_user_rounded),
-                title: Text(l.safeForMember),
-                subtitle: Text(
-                  '${(data['allowedMealIds'] as List<dynamic>? ?? const []).length} · '
-                  '${l.allergy}: ${blocked.length}',
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: JantokSpace.md),
-          FilledButton.icon(
-            onPressed: loading ? null : calculate,
-            icon: loading
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const JantokIcon(Icons.calculate_rounded),
-            label: Text(l.generateRecommendation),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class QuestionnaireStage8Screen extends StatelessWidget {
-  const QuestionnaireStage8Screen({
-    super.key,
-    required this.memberId,
-    required this.memberName,
-  });
-  final String memberId;
-  final String memberName;
-  @override
-  Widget build(BuildContext context) => FamilySetupFlow(editMemberId: memberId);
-}
-
-class SubscriptionScreen extends DemoSubscriptionScreen {
+class SubscriptionScreen extends SubscriptionCalendarScreen {
   const SubscriptionScreen({super.key});
 }
 
-class GuestScreen extends ConsumerStatefulWidget {
-  const GuestScreen({super.key, required this.subscription});
-  final Map<String, dynamic> subscription;
-
-  @override
-  ConsumerState<GuestScreen> createState() => _GuestScreenState();
-}
-
-class _GuestScreenState extends ConsumerState<GuestScreen> {
-  final name = TextEditingController();
-  final bonuses = TextEditingController(text: '0');
-  Map<String, dynamic>? quote;
-  Object? error;
-  bool loading = false;
-  String? selectedDate;
-  String? result;
-
-  List<String> get dates =>
-      (widget.subscription['serviceDays'] as List<dynamic>? ?? const [])
-          .where((day) => day['status'] == 'PLANNED')
-          .map((day) => '${day['serviceDate']}'.split('T').first)
-          .toList();
-
-  Future<void> calculate() async {
-    final date = selectedDate ?? dates.firstOrNull;
-    if (name.text.trim().isEmpty || date == null) return;
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    try {
-      final value = await ref
-          .read(legacy.apiProvider)
-          .call(
-            'POST',
-            '/subscriptions/${widget.subscription['id']}/guest-quotes',
-            body: {
-              'displayName': name.text.trim(),
-              'serviceDates': [date],
-              'nutritionSnapshot': <String, dynamic>{},
-              'allergySnapshot': <String, dynamic>{},
-              'bonusKzt': int.tryParse(bonuses.text) ?? 0,
-            },
-          );
-      if (mounted) setState(() => quote = value);
-    } catch (caught) {
-      if (mounted) setState(() => error = caught);
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  Future<void> checkout() async {
-    if (quote == null) return;
-    setState(() {
-      loading = true;
-      error = null;
-    });
-    try {
-      final value = await ref
-          .read(legacy.apiProvider)
-          .call(
-            'POST',
-            '/subscriptions/${widget.subscription['id']}/change-checkout',
-            body: {
-              'quoteId': quote!['id'],
-              'idempotencyKey': 'mobile-guest-${quote!['id']}',
-            },
-          );
-      if (mounted) setState(() => result = '${value['status'] ?? 'PENDING'}');
-    } catch (caught) {
-      if (mounted) setState(() => error = caught);
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    selectedDate ??= dates.firstOrNull;
-    return Scaffold(
-      appBar: AppBar(title: Text(l.guest)),
-      body: ListView(
-        padding: const EdgeInsets.all(JantokSpace.lg),
-        children: [
-          TextField(
-            controller: name,
-            decoration: InputDecoration(labelText: l.firstName),
-          ),
-          const SizedBox(height: JantokSpace.sm),
-          DropdownButtonFormField<String>(
-            initialValue: selectedDate,
-            decoration: InputDecoration(labelText: l.calendar),
-            items: dates
-                .map((date) => DropdownMenuItem(value: date, child: Text(date)))
-                .toList(),
-            onChanged: (value) => setState(() {
-              selectedDate = value;
-              quote = null;
-            }),
-          ),
-          const SizedBox(height: JantokSpace.sm),
-          TextField(
-            controller: bonuses,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: l.bonusesToSpend),
-          ),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: JantokSpace.sm),
-              child: Text(
-                '$error',
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          const SizedBox(height: JantokSpace.md),
-          FilledButton.tonal(
-            onPressed: loading ? null : calculate,
-            child: Text(l.quote),
-          ),
-          if (quote != null) ...[
-            ListTile(
-              title: Text(l.total),
-              trailing: Text(formatKzt(quote!['cashKzt'] ?? 0)),
-            ),
-            FilledButton(
-              onPressed: loading ? null : checkout,
-              child: Text(l.pay),
-            ),
-          ],
-          if (result != null)
-            ListTile(
-              leading: const JantokIcon(Icons.schedule),
-              title: Text(l.paymentPending),
-              subtitle: Text(result!),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class CheckoutScreen extends DemoCheckoutScreen {
+class CheckoutScreen extends SubscriptionCheckoutScreen {
   const CheckoutScreen({super.key});
 }
 
@@ -2433,7 +2402,7 @@ class _PaymentsScreenState extends ApiPageState<PaymentsScreen> {
         child: RefreshIndicator(
           onRefresh: load,
           child: ListView(
-            padding: const EdgeInsets.all(JantokSpace.lg),
+            padding: pagePadding(context, maxWidth: JantokWidth.form, top: 8),
             children: [
               Text(
                 l.savedMethods,
@@ -2476,7 +2445,7 @@ class _PaymentsScreenState extends ApiPageState<PaymentsScreen> {
   }
 }
 
-class AddonsScreen extends DemoAddonsScreen {
+class AddonsScreen extends AddonsCatalogScreen {
   const AddonsScreen({super.key});
 }
 
@@ -2592,7 +2561,12 @@ class _SupportScreenState extends ApiPageState<SupportScreen> {
         error: error,
         onRetry: load,
         child: ListView(
-          padding: const EdgeInsets.all(JantokSpace.lg),
+          padding: pagePadding(
+            context,
+            maxWidth: JantokWidth.form,
+            top: 8,
+            bottom: 96,
+          ),
           children: [
             if (threads.isEmpty) Text(l.empty),
             ...threads.map(
@@ -2601,7 +2575,16 @@ class _SupportScreenState extends ApiPageState<SupportScreen> {
                   leading: const JantokIcon(Icons.chat_bubble_rounded),
                   title: Text('${t['subject']}'),
                   subtitle: Text(
-                    '${t['status']} · unread ${t['customerUnreadCount'] ?? 0}',
+                    [
+                      supportStatus(context, '${t['status']}'),
+                      if ((t['customerUnreadCount'] as num? ?? 0) > 0)
+                        flowText(
+                          context,
+                          'новых: ${t['customerUnreadCount']}',
+                          'жаңа: ${t['customerUnreadCount']}',
+                          '${t['customerUnreadCount']} new',
+                        ),
+                    ].join(' · '),
                   ),
                   onTap: () => _push(
                     context,
@@ -2697,7 +2680,7 @@ class _SupportThreadScreenState extends ApiPageState<SupportThreadScreen> {
         children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(JantokSpace.lg),
+              padding: pagePadding(context, maxWidth: 760, top: 8),
               children: messages
                   .map(
                     (m) => Align(
@@ -2752,8 +2735,13 @@ class _SupportThreadScreenState extends ApiPageState<SupportThreadScreen> {
                   Expanded(
                     child: TextField(
                       controller: text,
-                      decoration: const InputDecoration(
-                        hintText: 'Message / Хабарлама / Сообщение',
+                      decoration: InputDecoration(
+                        hintText: flowText(
+                          context,
+                          'Сообщение',
+                          'Хабарлама',
+                          'Message',
+                        ),
                       ),
                     ),
                   ),
@@ -2844,13 +2832,18 @@ class _ReviewsScreenState extends ApiPageState<ReviewsScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               DropdownButtonFormField<String>(
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(16),
                 initialValue: '${selected['id']}',
                 decoration: InputDecoration(labelText: l.mealDetails),
                 items: deliveredLines.map((line) {
                   final meal = line['mealSnapshot'] as Map<String, dynamic>;
                   return DropdownMenuItem(
                     value: '${line['id']}',
-                    child: Text('${meal['code']} · ${line['serviceDate']}'),
+                    child: Text(
+                      '${MealView.of(context, meal).name} · ${shortDate(context, line['serviceDate'])}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   );
                 }).toList(),
                 onChanged: (id) => setDialogState(
@@ -2861,6 +2854,7 @@ class _ReviewsScreenState extends ApiPageState<ReviewsScreen> {
               ),
               const SizedBox(height: JantokSpace.sm),
               DropdownButtonFormField<int>(
+                borderRadius: BorderRadius.circular(16),
                 initialValue: rating,
                 decoration: InputDecoration(labelText: l.rating),
                 items: [5, 4, 3, 2, 1]
@@ -2933,7 +2927,12 @@ class _ReviewsScreenState extends ApiPageState<ReviewsScreen> {
         error: error,
         onRetry: load,
         child: ListView(
-          padding: const EdgeInsets.all(JantokSpace.lg),
+          padding: pagePadding(
+            context,
+            maxWidth: JantokWidth.form,
+            top: 8,
+            bottom: 96,
+          ),
           children: [
             if (reviews.isEmpty) Text(l.empty),
             ...reviews.map(
@@ -3003,9 +3002,19 @@ class _SessionsScreenState extends ApiPageState<SessionsScreen> {
             .map(
               (s) => ListTile(
                 leading: const JantokIcon(Icons.phone_android),
-                title: Text('${s['deviceName'] ?? 'Device'}'),
-                subtitle: Text('${s['lastSeenAt']}'),
+                title: Text(
+                  '${s['deviceName'] ?? flowText(context, 'Устройство', 'Құрылғы', 'Device')}',
+                ),
+                subtitle: Text(
+                  flowText(
+                    context,
+                    'Был вход ${shortDate(context, s['lastSeenAt'], 'd MMMM, HH:mm')}',
+                    'Соңғы кіру: ${shortDate(context, s['lastSeenAt'], 'd MMMM, HH:mm')}',
+                    'Last seen ${shortDate(context, s['lastSeenAt'], 'd MMMM, HH:mm')}',
+                  ),
+                ),
                 trailing: IconButton(
+                  tooltip: AppLocalizations.of(context).logout,
                   onPressed: () => revoke('${s['id']}'),
                   icon: const JantokIcon(Icons.logout),
                 ),
@@ -3013,71 +3022,6 @@ class _SessionsScreenState extends ApiPageState<SessionsScreen> {
             )
             .toList(),
       ),
-    ),
-  );
-}
-
-class _NavTile extends StatelessWidget {
-  const _NavTile(this.icon, this.label, this.onTap);
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: Colors.transparent,
-    child: JantokTapTarget(
-      hoverDuration: const Duration(milliseconds: 180),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: SizedBox(
-        height: 65,
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: JantokColors.sageLight,
-              child: JantokIcon(icon, color: JantokColors.forest, size: 21),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: JantokColors.ink,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            const JantokIcon(Icons.chevron_right, color: JantokColors.muted),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-class _Metric extends StatelessWidget {
-  const _Metric({required this.label, required this.value});
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minWidth: 112),
-    padding: const EdgeInsets.all(JantokSpace.sm),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(JantokRadius.field),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: Theme.of(context).textTheme.labelMedium),
-        Text(value, style: Theme.of(context).textTheme.titleMedium),
-      ],
     ),
   );
 }
@@ -3100,81 +3044,18 @@ class _EmptyCard extends StatelessWidget {
   );
 }
 
-class _MealMetric extends StatelessWidget {
-  const _MealMetric({required this.icon, required this.text});
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    constraints: BoxConstraints(
-      maxWidth: MediaQuery.sizeOf(context).width - (JantokSpace.xl * 2),
-    ),
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-    decoration: BoxDecoration(
-      color: JantokColors.cream,
-      borderRadius: BorderRadius.circular(JantokRadius.pill),
-      border: Border.all(color: JantokColors.sageLight),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        JantokIcon(icon, size: 17, color: JantokColors.forest),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelMedium,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _Section extends StatelessWidget {
-  const _Section({required this.title, required this.children});
-  final String title;
-  final List<Widget> children;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: JantokSpace.lg),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: JantokSpace.xs),
-        ...children,
-      ],
-    ),
-  );
-}
-
 Future<T?> _push<T>(BuildContext context, Widget screen) =>
     Navigator.of(context).push<T>(MaterialPageRoute(builder: (_) => screen));
-String _translated(dynamic raw, String locale, String fallback) {
-  final items = raw is List
-      ? raw.cast<Map<String, dynamic>>()
-      : <Map<String, dynamic>>[];
-  Map<String, dynamic>? match = items
-      .where((t) => t['locale'] == locale)
-      .firstOrNull;
-  match ??= items.where((t) => t['locale'] == 'kk').firstOrNull;
-  match ??= items.where((t) => t['locale'] == 'ru').firstOrNull;
-  return '${match?['name'] ?? fallback}';
-}
-
-String _mealType(BuildContext context, String value) {
-  final l = AppLocalizations.of(context);
-  return switch (value) {
-    'BREAKFAST' => l.breakfast,
-    'LUNCH' => l.lunch,
-    'DINNER' => l.dinner,
-    _ => value,
-  };
-}
+String supportStatus(BuildContext context, String status) => switch (status) {
+  'RESOLVED' || 'CLOSED' => flowText(context, 'Решено', 'Шешілді', 'Resolved'),
+  'WAITING_FOR_CUSTOMER' => flowText(
+    context,
+    'Ждём ваш ответ',
+    'Жауабыңызды күтеміз',
+    'Waiting for your reply',
+  ),
+  _ => flowText(context, 'В работе', 'Қаралуда', 'In progress'),
+};
 
 String _bonusReason(BuildContext context, Map row) {
   final reason = '${row['reason'] ?? row['type'] ?? ''}'.toLowerCase();

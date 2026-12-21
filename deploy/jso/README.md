@@ -21,3 +21,17 @@ DNS: A-записи `jso.kz` и `admin.jso.kz` (по желанию `www.jso.kz`
 ## Веб-сборка
 
 Статика (лендинг, Flutter web, фото блюд) собирается `deploy/jso/build-web.sh` и хранится в ветке `web-build`; `install.sh` разворачивает её в `/var/www/jso`.
+
+## Документы и реквизиты продавца
+
+Оферта, политика конфиденциальности, согласие, контакты и удаление аккаунта лежат в `legal/ru` и `legal/kk`. Менять нужно обе версии: закон требует информацию на казахском и русском.
+
+Реквизиты заполняются в одном месте, `legal/seller.json`. Пока есть пустые поля, на страницах видны заполнители и пометка «Черновик», а поисковикам запрещена индексация. `install.sh` собирает страницы скриптом `render-legal.py`, пересобирать Flutter не нужно.
+
+| Страница | Русский | Казахский |
+|---|---|---|
+| Оферта | https://jso.kz/offer/ | https://jso.kz/kk/offer/ |
+| Политика конфиденциальности (ссылка для сторов) | https://jso.kz/privacy/ | https://jso.kz/kk/privacy/ |
+| Согласие на обработку данных | https://jso.kz/consent/ | https://jso.kz/kk/consent/ |
+| Контакты и реквизиты | https://jso.kz/contacts/ | https://jso.kz/kk/contacts/ |
+| Удаление аккаунта (ссылка для Google Play) | https://jso.kz/delete-account/ | https://jso.kz/kk/delete-account/ |

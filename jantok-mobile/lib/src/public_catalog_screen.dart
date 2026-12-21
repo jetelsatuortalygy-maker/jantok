@@ -135,13 +135,21 @@ class _PublicMenuScreenState extends State<PublicMenuScreen> {
 
 /// Dishes in 2 columns on a phone, up to 4 on a computer.
 class MealGrid extends StatelessWidget {
-  const MealGrid({super.key, required this.meals, this.showSlot = false});
+  const MealGrid({
+    super.key,
+    required this.meals,
+    this.showSlot = false,
+    this.maxColumns = 4,
+  });
   final List<Map<String, dynamic>> meals;
   final bool showSlot;
+  final int maxColumns;
 
   @override
   Widget build(BuildContext context) => JantokGrid(
     minColumns: MediaQuery.sizeOf(context).width < 340 ? 1 : 2,
+    minTileWidth: 190,
+    maxColumns: maxColumns,
     spacing: MediaQuery.sizeOf(context).width < JantokBreakpoint.tablet
         ? 12
         : 16,

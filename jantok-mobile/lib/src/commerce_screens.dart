@@ -310,7 +310,12 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
   Future<void> openAddresses() async {
     await Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => const AddressBookScreen()),
+      MaterialPageRoute<void>(
+        // The first address needs no list to pick from.
+        builder: (_) => _rows(household['addresses']).isEmpty
+            ? AddressEditScreen(config: config)
+            : const AddressBookScreen(),
+      ),
     );
     if (mounted) await load();
   }
@@ -511,12 +516,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
     if (checkoutUrl != null || requested) return _waiting();
     final wide = MediaQuery.sizeOf(context).width >= 860;
     return _CommercePage(
-      title: _t(
-        context,
-        'Оформление подписки',
-        'Жазылым рәсімдеу',
-        'Subscribe',
-      ),
+      title: _t(context, 'Подписка', 'Жазылым', 'Subscription'),
       maxWidth: wide ? 1000 : JantokWidth.form,
       loading: loading,
       error: error,

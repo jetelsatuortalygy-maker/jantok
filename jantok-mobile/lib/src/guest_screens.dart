@@ -37,7 +37,10 @@ class GuestHomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final hasPlan = ref.watch(rationProvider).value?['plan'] != null;
-    final wide = MediaQuery.sizeOf(context).width >= JantokBreakpoint.tablet;
+    final width = MediaQuery.sizeOf(context).width;
+    // The side bar already carries the logo and the language.
+    final sideBar = JantokBreakpoint.hasSideBar(context);
+    final wide = width >= 600;
     final title = Theme.of(context).textTheme.titleLarge;
     return Scaffold(
       body: SafeArea(
@@ -45,7 +48,7 @@ class GuestHomeScreen extends ConsumerWidget {
         child: ListView(
           padding: pagePadding(context, top: 20),
           children: [
-            if (!wide)
+            if (!sideBar)
               const Padding(
                 padding: EdgeInsets.only(bottom: 16),
                 child: Row(
@@ -222,7 +225,7 @@ class _Hero extends StatelessWidget {
               children: [
                 Expanded(child: words),
                 const SizedBox(width: 24),
-                const JantokMascot(height: 240, scene: 'chef'),
+                const JantokMascot(height: 210, scene: 'chef'),
               ],
             )
           : Column(
@@ -243,7 +246,7 @@ class _Steps extends StatelessWidget {
   @override
   Widget build(BuildContext context) => JantokGrid(
     maxColumns: 3,
-    minTileWidth: 260,
+    minTileWidth: 200,
     spacing: 12,
     children: [
       for (final (index, step) in const [
@@ -412,7 +415,7 @@ class _GuestRationScreenState extends ConsumerState<GuestRationScreen> {
     final meals = (current['meals'] as List? ?? const [])
         .whereType<Map<String, dynamic>>()
         .toList();
-    final adult = plan['ageGroup'] == 'ADULT';
+    final adult = plan['ageGroup'] == 'AGE_18_PLUS';
     return ListView(
       padding: pagePadding(context, top: 24),
       children: [
@@ -449,7 +452,7 @@ class _GuestRationScreenState extends ConsumerState<GuestRationScreen> {
           ],
         ),
         const SizedBox(height: 16),
-        MealGrid(meals: meals, showSlot: true),
+        MealGrid(meals: meals, showSlot: true, maxColumns: 3),
         const SizedBox(height: 24),
         CatalogBuilder(
           builder: (context, catalog) {

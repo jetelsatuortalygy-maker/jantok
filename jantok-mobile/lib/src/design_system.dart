@@ -317,9 +317,12 @@ abstract final class JantokTheme {
           fontSize: 14,
           color: JantokColors.ink,
         ),
-        checkmarkColor: JantokColors.forest,
+        showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         shape: const StadiumBorder(),
+      ),
+      datePickerTheme: const DatePickerThemeData(
+        yearShape: WidgetStatePropertyAll(StadiumBorder()),
       ),
       listTileTheme: ListTileThemeData(
         shape: shape,

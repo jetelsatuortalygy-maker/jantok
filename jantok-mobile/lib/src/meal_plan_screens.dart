@@ -186,7 +186,8 @@ class _PlanViewState extends ConsumerState<_PlanView>
     if (!widget.home && !loading && error == null && !_planned) {
       return const PublicMenuScreen();
     }
-    final wide = MediaQuery.sizeOf(context).width >= JantokBreakpoint.tablet;
+    final wide = MediaQuery.sizeOf(context).width >= 600;
+    final sideBar = JantokBreakpoint.hasSideBar(context);
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -198,7 +199,7 @@ class _PlanViewState extends ConsumerState<_PlanView>
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: pagePadding(context, top: 20),
                   children: [
-                    if (!wide)
+                    if (!sideBar)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 20),
                         child: Row(
@@ -589,7 +590,7 @@ class _DailyTotals extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    _number(total(item.$1)),
+                    wholeNumber(total(item.$1)),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,

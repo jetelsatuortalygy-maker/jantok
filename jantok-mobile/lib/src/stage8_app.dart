@@ -184,6 +184,7 @@ class LanguagePicker extends ConsumerWidget {
     return Semantics(
       label: l.language,
       child: SegmentedButton<String>(
+        showSelectedIcon: false,
         segments: [
           ButtonSegment(value: 'kk', label: Text(l.kazakh)),
           ButtonSegment(value: 'ru', label: Text(l.russian)),
@@ -370,10 +371,16 @@ class _MainShellState extends ConsumerState<MainShell> {
                 data: media.copyWith(
                   size: Size(width - side, media.size.height),
                 ),
-                child: Navigator(
-                  key: navigatorKey,
-                  onGenerateRoute: (_) => MaterialPageRoute<void>(
-                    builder: (_) => widget.initialScreen ?? page(current),
+                // Its own semantics boundary: a route hides whatever was painted
+                // before it from screen readers, and that is the side bar.
+                child: Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  child: Navigator(
+                    key: navigatorKey,
+                    onGenerateRoute: (_) => MaterialPageRoute<void>(
+                      builder: (_) => widget.initialScreen ?? page(current),
+                    ),
                   ),
                 ),
               ),
@@ -697,7 +704,15 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (noDelivery)
-                  _EmptyCard(icon: Icons.local_shipping_rounded, text: l.empty)
+                  _EmptyCard(
+                    icon: Icons.local_shipping_rounded,
+                    text: flowText(
+                      context,
+                      'Здесь появится курьер, когда начнётся подписка. Каждый вечер привозим еду на завтра.',
+                      'Жазылым басталғанда курьер осы жерде көрінеді. Күн сайын кешке ертеңгі асты жеткіземіз.',
+                      'Your courier will show up here once the subscription starts. We bring tomorrow’s food every evening.',
+                    ),
+                  )
                 else ...[
                   Container(
                     height: 138,

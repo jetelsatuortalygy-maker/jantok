@@ -297,6 +297,16 @@ class _NewAuthScreenState extends ConsumerState<NewAuthScreen> {
 
   Future<void> submit() async {
     if (!validPhone()) return;
+    if (register && code.text.trim().length < 4) {
+      setState(
+        () => error = const UiText(
+          'Введите код из СМС.',
+          'СМС-тен келген кодты енгізіңіз.',
+          'Enter the code from the SMS.',
+        ),
+      );
+      return;
+    }
     FocusScope.of(context).unfocus();
     setState(() {
       error = null;
@@ -356,9 +366,13 @@ class _NewAuthScreenState extends ConsumerState<NewAuthScreen> {
     TextInputType? keyboard,
     bool secret = false,
     String? autofill,
+    bool autofocus = false,
   }) => Padding(
+    // Steps swap fields in place; a new field must not inherit the old one.
+    key: ObjectKey(controller),
     padding: const EdgeInsets.only(bottom: 16),
     child: TextField(
+      autofocus: autofocus,
       controller: controller,
       keyboardType: keyboard,
       obscureText: secret && hidden,
@@ -640,6 +654,7 @@ class _NewAuthScreenState extends ConsumerState<NewAuthScreen> {
                 flowText(context, 'Код', 'Код', 'Code'),
                 keyboard: TextInputType.number,
                 autofill: AutofillHints.oneTimeCode,
+                autofocus: true,
               ),
               TextButton(
                 onPressed: busy || seconds > 0

@@ -12,6 +12,11 @@ abstract final class JantokBreakpoint {
 
   /// From here the side navigation has room for text next to the icons.
   static const desktop = 1100.0;
+
+  /// Whether the window shows the side navigation. Pages see a narrower
+  /// [MediaQuery], so they ask the window itself.
+  static bool hasSideBar(BuildContext context) =>
+      MediaQueryData.fromView(View.of(context)).size.width >= tablet;
 }
 
 /// Readable widths for page content.

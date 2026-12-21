@@ -4,9 +4,9 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import type { Prisma, SupportThreadStatus } from '@prisma/client';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { storePhoto, type UploadedPhoto } from '../../common/photo-storage.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type {
@@ -33,88 +33,14 @@ export class SupportService {
     return household;
   }
 
-  async uploadCustomerAttachment(
-    userId: string,
-    file?: {
-      buffer: Buffer;
-      mimetype: string;
-      size: number;
-      originalname: string;
-    },
-  ) {
-    if (!file)
-      throw new UnprocessableEntityException({
-        code: 'ATTACHMENT_REQUIRED',
-        message: 'A photo attachment is required',
-      });
-    const contentTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
-    if (
-      !contentTypes.has(file.mimetype) ||
-      file.size > 5_000_000 ||
-      file.size < 12 ||
-      !this.matchesImageSignature(file.mimetype, file.buffer)
-    )
-      throw new UnprocessableEntityException({
-        code: 'ATTACHMENT_INVALID',
-        message: 'Only JPEG, PNG or WebP photos up to 5 MB are accepted',
-      });
-    const extension = {
-      'image/jpeg': 'jpg',
-      'image/png': 'png',
-      'image/webp': 'webp',
-    }[file.mimetype];
-    const objectKey = `support/${userId}/${randomUUID()}.${extension}`;
-    const storage = this.storageClient();
-    try {
-      await storage.send(
-        new PutObjectCommand({
-          Bucket: process.env.S3_BUCKET!,
-          Key: objectKey,
-          Body: file.buffer,
-          ContentType: file.mimetype,
-          ContentLength: file.size,
-          Metadata: { owner: userId },
-        }),
-      );
-    } finally {
-      storage.destroy();
-    }
+  async uploadCustomerAttachment(userId: string, file?: UploadedPhoto) {
+    const objectKey = await storePhoto('support', userId, file);
     return {
       objectKey,
-      contentType: file.mimetype,
-      sizeBytes: file.size,
-      sha256: createHash('sha256').update(file.buffer).digest('hex'),
+      contentType: file!.mimetype,
+      sizeBytes: file!.size,
+      sha256: createHash('sha256').update(file!.buffer).digest('hex'),
     };
-  }
-
-  private matchesImageSignature(contentType: string, value: Buffer) {
-    if (contentType === 'image/jpeg')
-      return value[0] === 0xff && value[1] === 0xd8 && value[2] === 0xff;
-    if (contentType === 'image/png')
-      return value
-        .subarray(0, 8)
-        .equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-    return (
-      value.subarray(0, 4).toString('ascii') === 'RIFF' &&
-      value.subarray(8, 12).toString('ascii') === 'WEBP'
-    );
-  }
-
-  private storageClient() {
-    const endpoint = process.env.S3_ENDPOINT;
-    const accessKeyId = process.env.S3_ACCESS_KEY_ID;
-    const secretAccessKey = process.env.S3_SECRET_ACCESS_KEY;
-    if (!endpoint || !accessKeyId || !secretAccessKey || !process.env.S3_BUCKET)
-      throw new UnprocessableEntityException({
-        code: 'ATTACHMENT_STORAGE_UNAVAILABLE',
-        message: 'Photo storage is not configured',
-      });
-    return new S3Client({
-      endpoint,
-      region: process.env.S3_REGION ?? 'us-east-1',
-      forcePathStyle: true,
-      credentials: { accessKeyId, secretAccessKey },
-    });
   }
 
   private customerAttachments(userId: string, attachments?: unknown[]) {

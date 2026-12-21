@@ -3,10 +3,19 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { AgeGroup, NutritionRuleStatus, type Prisma } from '@prisma/client';
+import {
+  AgeGroup,
+  NutritionRuleStatus,
+  type MemberMealSelection,
+  type Prisma,
+} from '@prisma/client';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../../database/prisma.service.js';
-import type { MealReviewDto, SelectMealDto } from './nutrition.dto.js';
+import type {
+  GuestPlanDto,
+  MealReviewDto,
+  SelectMealDto,
+} from './nutrition.dto.js';
 import { CutoffService } from '../cutoff/cutoff.service.js';
 import {
   amountGrams,
@@ -35,6 +44,16 @@ export type PlanRef = {
   profileVersion: number;
   checksum: string;
 };
+type PlanMember = Awaited<ReturnType<NutritionService['ownedMember']>>;
+/** A visitor sees one week; the full 30 days are built after registration. */
+const GUEST_PLAN_DAYS = 7;
+const almatyDate = (value: Date) =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Almaty',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(value);
 type HydrationCache = {
   members: Map<string, Awaited<ReturnType<NutritionService['ownedMember']>>>;
   checks: Map<string, Awaited<ReturnType<NutritionService['evaluate']>>>;
@@ -269,112 +288,6 @@ export class NutritionService {
   async recommend(userId: string, memberId: string, rawDate: string) {
     const member = await this.ownedMember(userId, memberId);
     const date = this.date(rawDate);
-    if (!member.birthDate || !member.profile?.questionnaireCompletedAt)
-      throw new UnprocessableEntityException({
-        code: 'QUESTIONNAIRE_INCOMPLETE',
-        message: 'Complete the member questionnaire first',
-      });
-    const birthDate = member.birthDate;
-    const profile = member.profile;
-    if (
-      !profile.activityLevel ||
-      !profile.goal ||
-      profile.heightCm == null ||
-      profile.weightKg == null
-    )
-      throw new UnprocessableEntityException({
-        code: 'QUESTIONNAIRE_INCOMPLETE',
-        message: 'Activity level and goal are required',
-      });
-    const group = ageGroupAt(birthDate, date);
-    const requiredStatus =
-      process.env.APP_ENV === 'production'
-        ? NutritionRuleStatus.APPROVED
-        : NutritionRuleStatus.DEMO;
-    const rules = await this.prisma.nutritionRuleSet.findFirst({
-      where: {
-        status: requiredStatus,
-        ageGroup: group,
-        OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: date } }],
-        AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gt: date } }] }],
-      },
-      include: { coefficients: true },
-      orderBy: { version: 'desc' },
-    });
-    if (!rules)
-      throw new UnprocessableEntityException({
-        code: 'NO_APPROVED_NUTRITION_RULES',
-        message:
-          'No eligible approved nutrition rules; manual review is required',
-      });
-    const c = Object.fromEntries(
-      rules.coefficients.map((x) => [x.key, Number(x.value)]),
-    );
-    const nutrition = calculateNutrition(
-      c,
-      {
-        weightKg: Number(profile.weightKg),
-        heightCm: Number(profile.heightCm),
-        age: ageAt(birthDate, date),
-        activityCode: profile.activityLevel.code,
-        goal: profile.goal,
-        sportHoursPerWeek: Number(profile.sportHoursPerWeek),
-        sportIntensity: profile.sportIntensity,
-      },
-      rules.version,
-    );
-    const publications = await this.prisma.menuPublication.findMany({
-      where: {
-        status: 'PUBLISHED',
-        serviceDate: {
-          gte: date,
-          lt: new Date(date.getTime() + 30 * 86400000),
-        },
-      },
-      include: {
-        options: { include: { meal: true }, orderBy: { mealId: 'asc' } },
-      },
-      orderBy: { serviceDate: 'asc' },
-    });
-    const meals = await this.prisma.meal.findMany({
-      where: {
-        id: {
-          in: [
-            ...new Set(
-              publications.flatMap((p) => p.options.map((o) => o.mealId)),
-            ),
-          ],
-        },
-        active: true,
-      },
-      orderBy: { code: 'asc' },
-    });
-    const allowed: string[] = [];
-    const blocked: Record<string, string[]> = {};
-    const checked = new Map<
-      string,
-      Awaited<ReturnType<NutritionService['evaluate']>>
-    >();
-    for (const meal of meals) {
-      const result = await this.evaluate(member, meal.id, [], [], []);
-      checked.set(meal.id, result);
-      if (result.safe) allowed.push(meal.id);
-      else blocked[meal.id] = result.reasons;
-    }
-    if (!allowed.length) {
-      await this.prisma.staffTask.create({
-        data: {
-          type: 'NO_SAFE_MEAL',
-          memberId,
-          details: { date: rawDate, blocked },
-        },
-      });
-      throw new UnprocessableEntityException({
-        code: 'NO_SAFE_MEAL',
-        message: 'No safe meal is available for this member',
-        details: { blocked },
-      });
-    }
     const priorSelections = await this.prisma.memberMealSelection.findMany({
       where: {
         memberId,
@@ -384,220 +297,21 @@ export class NutritionService {
         },
       },
     });
-    const manualChecks = new Map<string, boolean>();
-    for (const s of priorSelections.filter(
-      (s) => mapValue(s.safetySnapshot).source === 'MANUAL',
-    )) {
-      const check = await this.evaluate(
-        member,
-        s.mealId,
-        s.removedIngredientIds as string[],
-        s.addedIngredientIds as string[],
-        s.addonIds as string[],
-      );
-      manualChecks.set(
-        s.id,
-        check.safe &&
-          mapValue(s.recipeSnapshot).recipeVersion === check.meal.recipeVersion,
-      );
-    }
-    const history: string[][] = [];
-    const proposal: { date: string; meals: unknown[]; totals: Nutrients }[] =
-      [];
-    const chosen: {
-      serviceDate: Date;
-      mealType: 'BREAKFAST' | 'LUNCH' | 'DINNER';
-      mealId: string;
-      menuOptionId: string;
-      recipeSnapshot: Prisma.InputJsonValue;
-      nutritionSnapshot: Nutrients;
-      reasonCodes: string[];
-      source: string;
-      removedIngredientIds: string[];
-      addedIngredientIds: string[];
-      addonIds: string[];
-    }[] = [];
-    const profileVersion = profile.version;
-    const preferred = new Set(
-      member.foodPreferences
-        .filter((x) => x.kind === 'PREFERRED')
-        .map((x) => x.ingredientId),
-    );
-    const disliked = new Set(
-      member.foodPreferences
-        .filter((x) => x.kind === 'DISLIKED')
-        .map((x) => x.ingredientId),
-    );
-    for (let day = 0; day < 30; day++) {
-      const serviceDate = new Date(date.getTime() + day * 86400000),
-        dateText = serviceDate.toISOString().slice(0, 10);
-      const publication = publications.find(
-        (p) => p.serviceDate.getTime() === serviceDate.getTime(),
-      );
-      if (!publication)
-        throw new UnprocessableEntityException({
-          code: 'MENU_NOT_PUBLISHED',
-          message: 'Menu has not been published for a required day',
-          details: { serviceDate: dateText },
-        });
-      const types = ['BREAKFAST', 'LUNCH', 'DINNER'] as const;
-      const groups = types.map((type) => {
-        let options = publication.options.filter((o) => o.mealType === type);
-        if (options.some((o) => o.meal.code.startsWith('JTK_')))
-          options = options.filter((o) => o.meal.code.startsWith('JTK_'));
-        const manual = priorSelections.find(
-          (s) =>
-            s.serviceDate.getTime() === serviceDate.getTime() &&
-            s.mealType === type &&
-            mapValue(s.safetySnapshot).source === 'MANUAL' &&
-            s.status === 'SAFE',
-        );
-        if (
-          manual &&
-          options.some((o) => o.mealId === manual.mealId) &&
-          manualChecks.get(manual.id)
-        ) {
-          const m = checked.get(manual.mealId)!.meal;
-          return [
-            {
-              mealId: m.id,
-              code: m.code,
-              mealType: type,
-              portion: String(
-                mapValue(manual.recipeSnapshot).portion ?? 'STANDARD',
-              ),
-              portionScale: Number(
-                mapValue(manual.recipeSnapshot).portionScale ?? 1,
-              ),
-              nutrition: manual.nutritionSnapshot as unknown as Nutrients,
-              preferred: 0,
-              disliked: 0,
-              reasonCodes: ['MANUAL_SELECTION_PRESERVED'],
-            } satisfies Candidate,
-          ];
-        }
-        return options
-          .flatMap((option) => {
-            const result = checked.get(option.mealId);
-            if (!result?.safe) return [];
-            const portions = PORTIONS.filter(
-              (p) =>
-                profile.portionPreference === 'RECOMMENDED' ||
-                profile.portionPreference === p.code,
-            );
-            return portions.map(
-              (portion) =>
-                ({
-                  mealId: option.mealId,
-                  code: option.meal.code,
-                  mealType: type,
-                  portion: portion.code,
-                  portionScale: portion.scale,
-                  nutrition: recipeNutrition(
-                    result.meal.ingredients,
-                    portion.scale,
-                  ),
-                  preferred: result.meal.ingredients.filter((i) =>
-                    preferred.has(i.ingredientId),
-                  ).length,
-                  disliked: result.meal.ingredients.filter((i) =>
-                    disliked.has(i.ingredientId),
-                  ).length,
-                  reasonCodes: [],
-                }) satisfies Candidate,
-            );
-          })
-          .sort((a, b) =>
-            `${a.code}:${a.portion}`.localeCompare(`${b.code}:${b.portion}`),
-          );
-      });
-      if (groups.some((g) => !g.length))
-        throw new UnprocessableEntityException({
-          code: 'NO_SAFE_MEAL_FOR_SLOT',
-          message: 'There is no suitable published meal for a required slot',
-          details: {
-            memberId,
-            serviceDate: dateText,
-            mealTypes: types.filter((_, i) => !groups[i].length),
-            blocked,
-          },
-        });
-      const selected = chooseDay(groups, nutrition, history);
-      history.push(selected.map((x) => x.mealId));
-      const slots = selected.map((candidate) => {
-        const meal = checked.get(candidate.mealId)!.meal;
-        const option = publication.options.find(
-          (o) => o.mealId === meal.id && o.mealType === candidate.mealType,
-        )!;
-        const manual = candidate.reasonCodes.includes(
-          'MANUAL_SELECTION_PRESERVED',
-        )
-          ? priorSelections.find(
-              (s) =>
-                s.serviceDate.getTime() === serviceDate.getTime() &&
-                s.mealType === candidate.mealType,
-            )
-          : undefined;
-        const recipeSnapshot = manual
-          ? json(manual.recipeSnapshot)
-          : json({
-              mealId: meal.id,
-              code: meal.code,
-              recipeVersion: meal.recipeVersion,
-              yieldFactor: Number(meal.yieldFactor),
-              lossFactor: Number(meal.lossFactor),
-              translations: meal.translations,
-              portion: candidate.portion,
-              portionScale: candidate.portionScale,
-              ingredients: meal.ingredients.map((i) => ({
-                id: i.ingredientId,
-                code: i.ingredient.code,
-                amount:
-                  amountGrams(i.amount, i.unit, i.ingredient) *
-                  candidate.portionScale,
-                unit: 'g',
-              })),
-              removedIngredientIds: [],
-              addedIngredientIds: [],
-              addonIds: [],
-            });
-        const source = manual ? 'MANUAL' : 'AUTO';
-        chosen.push({
-          serviceDate,
-          mealType: candidate.mealType as (typeof types)[number],
-          mealId: meal.id,
-          menuOptionId: option.id,
-          recipeSnapshot,
-          nutritionSnapshot: candidate.nutrition,
-          reasonCodes: candidate.reasonCodes,
-          source,
-          removedIngredientIds:
-            (manual?.removedIngredientIds as string[]) ?? [],
-          addedIngredientIds: (manual?.addedIngredientIds as string[]) ?? [],
-          addonIds: (manual?.addonIds as string[]) ?? [],
-        });
-        return {
-          ...candidate,
-          translations: meal.translations,
-          photoUrl: meal.photoUrl,
-          menuOptionId: option.id,
-          requiresPreferenceConfirmation: candidate.disliked > 0,
-          ingredients: meal.ingredients.map((i) => ({
-            id: i.ingredientId,
-            code: i.ingredient.code,
-            nameRu: i.ingredient.nameRu,
-            nameKk: i.ingredient.nameKk,
-            nameEn: i.ingredient.nameEn,
-          })),
-          recipeVersion: meal.recipeVersion,
-        };
-      });
-      proposal.push({
-        date: dateText,
-        meals: slots,
-        totals: sumNutrition(slots.map((s) => s.nutrition)),
-      });
-    }
+    const {
+      birthDate,
+      profile,
+      profileVersion,
+      group,
+      rules,
+      nutrition,
+      allowed,
+      blocked,
+      proposal,
+      chosen,
+    } = await this.computePlan(member, rawDate, priorSelections, {
+      days: 30,
+      reportNoSafeMeal: true,
+    });
     const checksum = digest({
       profileVersion,
       ruleVersion: rules.version,
@@ -727,6 +441,420 @@ export class NutritionService {
       { timeout: 30000 },
     );
   }
+  /**
+   * Personal plan for one person: allergens and diet are hard filters, then
+   * every day is chosen by calories, macros and variety. Nothing is stored.
+   */
+  private async computePlan(
+    member: PlanMember,
+    rawDate: string,
+    priorSelections: MemberMealSelection[],
+    options: { days: number; reportNoSafeMeal: boolean },
+  ) {
+    const date = this.date(rawDate);
+    if (!member.birthDate || !member.profile?.questionnaireCompletedAt)
+      throw new UnprocessableEntityException({
+        code: 'QUESTIONNAIRE_INCOMPLETE',
+        message: 'Complete the member questionnaire first',
+      });
+    const birthDate = member.birthDate;
+    const profile = member.profile;
+    if (
+      !profile.activityLevel ||
+      !profile.goal ||
+      profile.heightCm == null ||
+      profile.weightKg == null
+    )
+      throw new UnprocessableEntityException({
+        code: 'QUESTIONNAIRE_INCOMPLETE',
+        message: 'Activity level and goal are required',
+      });
+    const group = ageGroupAt(birthDate, date);
+    const requiredStatus =
+      process.env.APP_ENV === 'production'
+        ? NutritionRuleStatus.APPROVED
+        : NutritionRuleStatus.DEMO;
+    const rules = await this.prisma.nutritionRuleSet.findFirst({
+      where: {
+        status: requiredStatus,
+        ageGroup: group,
+        OR: [{ effectiveFrom: null }, { effectiveFrom: { lte: date } }],
+        AND: [{ OR: [{ effectiveTo: null }, { effectiveTo: { gt: date } }] }],
+      },
+      include: { coefficients: true },
+      orderBy: { version: 'desc' },
+    });
+    if (!rules)
+      throw new UnprocessableEntityException({
+        code: 'NO_APPROVED_NUTRITION_RULES',
+        message:
+          'No eligible approved nutrition rules; manual review is required',
+      });
+    const c = Object.fromEntries(
+      rules.coefficients.map((x) => [x.key, Number(x.value)]),
+    );
+    const nutrition = calculateNutrition(
+      c,
+      {
+        weightKg: Number(profile.weightKg),
+        heightCm: Number(profile.heightCm),
+        age: ageAt(birthDate, date),
+        activityCode: profile.activityLevel.code,
+        goal: profile.goal,
+        sportHoursPerWeek: Number(profile.sportHoursPerWeek),
+        sportIntensity: profile.sportIntensity,
+      },
+      rules.version,
+    );
+    const publications = await this.prisma.menuPublication.findMany({
+      where: {
+        status: 'PUBLISHED',
+        serviceDate: {
+          gte: date,
+          lt: new Date(date.getTime() + options.days * 86400000),
+        },
+      },
+      include: {
+        options: { include: { meal: true }, orderBy: { mealId: 'asc' } },
+      },
+      orderBy: { serviceDate: 'asc' },
+    });
+    const meals = await this.prisma.meal.findMany({
+      where: {
+        id: {
+          in: [
+            ...new Set(
+              publications.flatMap((p) => p.options.map((o) => o.mealId)),
+            ),
+          ],
+        },
+        active: true,
+      },
+      orderBy: { code: 'asc' },
+    });
+    const allowed: string[] = [];
+    const blocked: Record<string, string[]> = {};
+    const checked = new Map<
+      string,
+      Awaited<ReturnType<NutritionService['evaluate']>>
+    >();
+    for (const meal of meals) {
+      const result = await this.evaluate(member, meal.id, [], [], []);
+      checked.set(meal.id, result);
+      if (result.safe) allowed.push(meal.id);
+      else blocked[meal.id] = result.reasons;
+    }
+    if (!allowed.length) {
+      if (options.reportNoSafeMeal)
+        await this.prisma.staffTask.create({
+          data: {
+            type: 'NO_SAFE_MEAL',
+            memberId: member.id,
+            details: { date: rawDate, blocked },
+          },
+        });
+      throw new UnprocessableEntityException({
+        code: 'NO_SAFE_MEAL',
+        message: 'No safe meal is available for this member',
+        details: { blocked },
+      });
+    }
+    const manualChecks = new Map<string, boolean>();
+    for (const s of priorSelections.filter(
+      (s) => mapValue(s.safetySnapshot).source === 'MANUAL',
+    )) {
+      const check = await this.evaluate(
+        member,
+        s.mealId,
+        s.removedIngredientIds as string[],
+        s.addedIngredientIds as string[],
+        s.addonIds as string[],
+      );
+      manualChecks.set(
+        s.id,
+        check.safe &&
+          mapValue(s.recipeSnapshot).recipeVersion === check.meal.recipeVersion,
+      );
+    }
+    const history: string[][] = [];
+    const proposal: { date: string; meals: unknown[]; totals: Nutrients }[] =
+      [];
+    const chosen: {
+      serviceDate: Date;
+      mealType: 'BREAKFAST' | 'LUNCH' | 'DINNER';
+      mealId: string;
+      menuOptionId: string;
+      recipeSnapshot: Prisma.InputJsonValue;
+      nutritionSnapshot: Nutrients;
+      reasonCodes: string[];
+      source: string;
+      removedIngredientIds: string[];
+      addedIngredientIds: string[];
+      addonIds: string[];
+    }[] = [];
+    const profileVersion = profile.version;
+    const preferred = new Set(
+      member.foodPreferences
+        .filter((x) => x.kind === 'PREFERRED')
+        .map((x) => x.ingredientId),
+    );
+    const disliked = new Set(
+      member.foodPreferences
+        .filter((x) => x.kind === 'DISLIKED')
+        .map((x) => x.ingredientId),
+    );
+    for (let day = 0; day < options.days; day++) {
+      const serviceDate = new Date(date.getTime() + day * 86400000),
+        dateText = serviceDate.toISOString().slice(0, 10);
+      const publication = publications.find(
+        (p) => p.serviceDate.getTime() === serviceDate.getTime(),
+      );
+      if (!publication)
+        throw new UnprocessableEntityException({
+          code: 'MENU_NOT_PUBLISHED',
+          message: 'Menu has not been published for a required day',
+          details: { serviceDate: dateText },
+        });
+      const types = ['BREAKFAST', 'LUNCH', 'DINNER'] as const;
+      const groups = types.map((type) => {
+        let options = publication.options.filter((o) => o.mealType === type);
+        if (options.some((o) => o.meal.code.startsWith('JTK_')))
+          options = options.filter((o) => o.meal.code.startsWith('JTK_'));
+        const manual = priorSelections.find(
+          (s) =>
+            s.serviceDate.getTime() === serviceDate.getTime() &&
+            s.mealType === type &&
+            mapValue(s.safetySnapshot).source === 'MANUAL' &&
+            s.status === 'SAFE',
+        );
+        if (
+          manual &&
+          options.some((o) => o.mealId === manual.mealId) &&
+          manualChecks.get(manual.id)
+        ) {
+          const m = checked.get(manual.mealId)!.meal;
+          return [
+            {
+              mealId: m.id,
+              code: m.code,
+              mealType: type,
+              portion: String(
+                mapValue(manual.recipeSnapshot).portion ?? 'STANDARD',
+              ),
+              portionScale: Number(
+                mapValue(manual.recipeSnapshot).portionScale ?? 1,
+              ),
+              nutrition: manual.nutritionSnapshot as unknown as Nutrients,
+              preferred: 0,
+              disliked: 0,
+              reasonCodes: ['MANUAL_SELECTION_PRESERVED'],
+            } satisfies Candidate,
+          ];
+        }
+        return options
+          .flatMap((option) => {
+            const result = checked.get(option.mealId);
+            if (!result?.safe) return [];
+            const portions = PORTIONS.filter(
+              (p) =>
+                profile.portionPreference === 'RECOMMENDED' ||
+                profile.portionPreference === p.code,
+            );
+            return portions.map(
+              (portion) =>
+                ({
+                  mealId: option.mealId,
+                  code: option.meal.code,
+                  mealType: type,
+                  portion: portion.code,
+                  portionScale: portion.scale,
+                  nutrition: recipeNutrition(
+                    result.meal.ingredients,
+                    portion.scale,
+                  ),
+                  preferred: result.meal.ingredients.filter((i) =>
+                    preferred.has(i.ingredientId),
+                  ).length,
+                  disliked: result.meal.ingredients.filter((i) =>
+                    disliked.has(i.ingredientId),
+                  ).length,
+                  reasonCodes: [],
+                }) satisfies Candidate,
+            );
+          })
+          .sort((a, b) =>
+            `${a.code}:${a.portion}`.localeCompare(`${b.code}:${b.portion}`),
+          );
+      });
+      if (groups.some((g) => !g.length))
+        throw new UnprocessableEntityException({
+          code: 'NO_SAFE_MEAL_FOR_SLOT',
+          message: 'There is no suitable published meal for a required slot',
+          details: {
+            memberId: member.id,
+            serviceDate: dateText,
+            mealTypes: types.filter((_, i) => !groups[i].length),
+            blocked,
+          },
+        });
+      const selected = chooseDay(groups, nutrition, history);
+      history.push(selected.map((x) => x.mealId));
+      const slots = selected.map((candidate) => {
+        const meal = checked.get(candidate.mealId)!.meal;
+        const option = publication.options.find(
+          (o) => o.mealId === meal.id && o.mealType === candidate.mealType,
+        )!;
+        const manual = candidate.reasonCodes.includes(
+          'MANUAL_SELECTION_PRESERVED',
+        )
+          ? priorSelections.find(
+              (s) =>
+                s.serviceDate.getTime() === serviceDate.getTime() &&
+                s.mealType === candidate.mealType,
+            )
+          : undefined;
+        const recipeSnapshot = manual
+          ? json(manual.recipeSnapshot)
+          : json({
+              mealId: meal.id,
+              code: meal.code,
+              recipeVersion: meal.recipeVersion,
+              yieldFactor: Number(meal.yieldFactor),
+              lossFactor: Number(meal.lossFactor),
+              translations: meal.translations,
+              portion: candidate.portion,
+              portionScale: candidate.portionScale,
+              ingredients: meal.ingredients.map((i) => ({
+                id: i.ingredientId,
+                code: i.ingredient.code,
+                amount:
+                  amountGrams(i.amount, i.unit, i.ingredient) *
+                  candidate.portionScale,
+                unit: 'g',
+              })),
+              removedIngredientIds: [],
+              addedIngredientIds: [],
+              addonIds: [],
+            });
+        const source = manual ? 'MANUAL' : 'AUTO';
+        chosen.push({
+          serviceDate,
+          mealType: candidate.mealType as (typeof types)[number],
+          mealId: meal.id,
+          menuOptionId: option.id,
+          recipeSnapshot,
+          nutritionSnapshot: candidate.nutrition,
+          reasonCodes: candidate.reasonCodes,
+          source,
+          removedIngredientIds:
+            (manual?.removedIngredientIds as string[]) ?? [],
+          addedIngredientIds: (manual?.addedIngredientIds as string[]) ?? [],
+          addonIds: (manual?.addonIds as string[]) ?? [],
+        });
+        return {
+          ...candidate,
+          translations: meal.translations,
+          photoUrl: meal.photoUrl,
+          menuOptionId: option.id,
+          requiresPreferenceConfirmation: candidate.disliked > 0,
+          ingredients: meal.ingredients.map((i) => ({
+            id: i.ingredientId,
+            code: i.ingredient.code,
+            nameRu: i.ingredient.nameRu,
+            nameKk: i.ingredient.nameKk,
+            nameEn: i.ingredient.nameEn,
+          })),
+          recipeVersion: meal.recipeVersion,
+        };
+      });
+      proposal.push({
+        date: dateText,
+        meals: slots,
+        totals: sumNutrition(slots.map((s) => s.nutrition)),
+      });
+    }
+    return {
+      birthDate,
+      profile,
+      profileVersion,
+      group,
+      rules,
+      nutrition,
+      allowed,
+      blocked,
+      proposal,
+      chosen,
+    };
+  }
+
+  /**
+   * The same plan for a visitor without an account. The answers are used for
+   * this response only: no member, profile or staff task is created.
+   */
+  async previewForGuest(dto: GuestPlanDto, now = new Date()) {
+    const policy = await this.cutoffs.currentPolicy(now);
+    const tomorrow = almatyDate(new Date(now.getTime() + 86400000));
+    const startDate = this.cutoffs.decide(policy, 'payment', tomorrow, now)
+      .allowed
+      ? tomorrow
+      : almatyDate(new Date(now.getTime() + 2 * 86400000));
+    if (dto.birthDate.slice(0, 10) > startDate)
+      throw new UnprocessableEntityException({
+        code: 'INVALID_BIRTH_DATE',
+        message: 'Birth date cannot be in the future',
+      });
+    const [activityLevel, dietType] = await Promise.all([
+      this.prisma.activityLevel.findUnique({
+        where: { id: dto.activityLevelId },
+      }),
+      this.prisma.dietType.findUnique({
+        where: { id: dto.dietTypeId },
+        include: { excludedTags: true },
+      }),
+    ]);
+    if (!activityLevel || !dietType)
+      throw new UnprocessableEntityException({
+        code: 'QUESTIONNAIRE_INCOMPLETE',
+        message: 'Activity level and diet are required',
+      });
+    const member = {
+      id: 'guest',
+      birthDate: new Date(`${dto.birthDate.slice(0, 10)}T00:00:00.000Z`),
+      profile: {
+        questionnaireCompletedAt: now,
+        allergyDeclarationStatus: dto.allergyDeclarationStatus,
+        activityLevel,
+        dietType,
+        goal: dto.goal,
+        heightCm: dto.heightCm,
+        weightKg: dto.weightKg,
+        sportHoursPerWeek: dto.sportHoursPerWeek,
+        sportIntensity: dto.sportIntensity,
+        portionPreference: dto.portionPreference,
+        version: 0,
+      },
+      allergies: dto.allergies.map((item) => ({
+        allergenId: item.allergenId ?? null,
+        freeText: item.freeText ?? null,
+        requiresReview: !item.allergenId,
+      })),
+      foodPreferences: [],
+    } as unknown as PlanMember;
+    const plan = await this.computePlan(member, startDate, [], {
+      days: GUEST_PLAN_DAYS,
+      reportNoSafeMeal: false,
+    });
+    return {
+      serviceStartDate: startDate,
+      ageGroup: plan.group,
+      caloriesKcal: plan.nutrition.caloriesKcal,
+      proteinGrams: plan.nutrition.proteinGrams,
+      fatGrams: plan.nutrition.fatGrams,
+      carbGrams: plan.nutrition.carbGrams,
+      menuProposal: plan.proposal,
+    };
+  }
+
   async searchAllergies(query: string) {
     query = typeof query === 'string' ? query.slice(0, 200) : '';
     const normalized = normalizeCatalogText(query || '');

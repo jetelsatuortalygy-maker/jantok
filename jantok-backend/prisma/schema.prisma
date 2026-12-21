@@ -574,6 +574,7 @@ model User {
   lastName               String                  @map("last_name") @db.VarChar(100)
   status                 UserStatus              @default(ACTIVE)
   locale                 String                  @default("kk") @db.VarChar(5)
+  avatarKey              String?                 @map("avatar_key") @db.VarChar(255)
   createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt              DateTime?               @map("deleted_at") @db.Timestamptz(3)

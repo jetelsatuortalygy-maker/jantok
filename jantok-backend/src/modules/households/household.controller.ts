@@ -10,7 +10,11 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { CurrentAuth, type AuthContext } from '../../common/auth-context.js';
+import {
+  CurrentAuth,
+  Public,
+  type AuthContext,
+} from '../../common/auth-context.js';
 import {
   AddressDto,
   CreateMemberDto,
@@ -107,7 +111,7 @@ export class HouseholdController {
   ) {
     return this.service.selectServiceDayAddress(auth.userId, dto);
   }
-  @Get('catalogs/questionnaire') catalogs() {
+  @Public() @Get('catalogs/questionnaire') catalogs() {
     return this.service.catalogs();
   }
 }

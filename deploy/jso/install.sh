@@ -113,6 +113,10 @@ TXT
   chmod 600 /root/jantok-admin-login.txt
 fi
 
+# Payments are real or absent: the simulator never runs on the public server.
+sed -i 's/^PAYMENT_PROVIDER_MODE=.*/PAYMENT_PROVIDER_MODE=unconfigured/' .env
+grep -q '^PAYMENT_LINK_URL=' .env || echo 'PAYMENT_LINK_URL=' >> .env
+
 log "Building and starting containers (first run takes 5-15 minutes)"
 "${COMPOSE[@]}" up -d --build
 

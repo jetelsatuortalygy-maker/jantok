@@ -17,9 +17,9 @@ export const PUBLIC_PROGRAMS = [
     goal: 'MAINTAIN',
     title: { ru: 'Сбалансированное', kk: 'Теңгерімді', en: 'Balanced' },
     description: {
-      ru: 'Обычная домашняя норма для всей семьи: держать вес и энергию.',
-      kk: 'Бүкіл отбасына арналған күнделікті норма: салмақ пен қуатты сақтау.',
-      en: 'Everyday portions for the whole family to keep weight and energy steady.',
+      ru: 'Обычная домашняя норма: держать вес и энергию.',
+      kk: 'Күнделікті үй нормасы: салмақ пен қуатты сақтау.',
+      en: 'Everyday portions that keep weight and energy steady.',
     },
   },
   {
@@ -45,7 +45,20 @@ export const PUBLIC_PROGRAMS = [
 ] as const;
 
 const MEAL_TYPES = ['BREAKFAST', 'LUNCH', 'DINNER'] as const;
-const SAMPLE_PER_TYPE = 6;
+const MEALS_PER_TYPE = 24;
+const NAME_FIELDS = { ru: 'nameRu', kk: 'nameKk', en: 'nameEn' } as const;
+
+/**
+ * `online`: the payment provider confirms payments by itself. `linkUrl`: the
+ * acquirer's hosted page; staff confirm such a payment by hand.
+ */
+function paymentOptions() {
+  const link = process.env.PAYMENT_LINK_URL?.trim() ?? '';
+  return {
+    online: (process.env.PAYMENT_PROVIDER_MODE ?? 'local') !== 'unconfigured',
+    linkUrl: link.startsWith('https://') ? link : null,
+  };
+}
 
 function pickLocale(value?: string): PublicLocale {
   return (PUBLIC_LOCALES as readonly string[]).includes(value ?? '')
@@ -75,11 +88,12 @@ export class PublicCatalogService {
         orderBy: { version: 'desc' },
       }),
       this.cutoff.currentPolicy(now).catch(() => null),
-      this.sampleMeals(locale, now),
+      this.menuMeals(locale, now),
     ]);
     return {
       locale,
       currency: 'KZT',
+      payment: paymentOptions(),
       serviceDays: policy?.serviceDaysPerCycle ?? null,
       prices: rules
         ? {
@@ -101,7 +115,7 @@ export class PublicCatalogService {
     };
   }
 
-  private async sampleMeals(locale: PublicLocale, now: Date) {
+  private async menuMeals(locale: PublicLocale, now: Date) {
     const today = new Date(now.toISOString().slice(0, 10));
     const options = await this.prisma.publishedMenuOption.findMany({
       where: {
@@ -114,6 +128,7 @@ export class PublicCatalogService {
         meal: { active: true },
       },
       orderBy: [{ publication: { serviceDate: 'asc' } }, { sortOrder: 'asc' }],
+      distinct: ['mealId'],
       take: 200,
       select: { mealId: true },
     });
@@ -121,6 +136,7 @@ export class PublicCatalogService {
     const rows = await this.prisma.meal.findMany({
       where: ids.length ? { id: { in: ids } } : { active: true },
       take: ids.length ? undefined : 60,
+      orderBy: { code: 'asc' },
       select: {
         id: true,
         mealType: true,
@@ -134,17 +150,51 @@ export class PublicCatalogService {
         translations: {
           select: { locale: true, name: true, description: true },
         },
+        servingWeightGrams: true,
+        ingredients: {
+          orderBy: { amount: 'desc' },
+          select: {
+            ingredient: {
+              select: {
+                nameRu: true,
+                nameKk: true,
+                nameEn: true,
+                allergens: {
+                  select: {
+                    allergen: {
+                      select: {
+                        code: true,
+                        nameRu: true,
+                        nameKk: true,
+                        nameEn: true,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
       },
     });
+    const nameField = NAME_FIELDS[locale];
     const byType = new Map<string, unknown[]>();
     for (const meal of rows) {
       const list = byType.get(meal.mealType) ?? [];
-      if (list.length >= SAMPLE_PER_TYPE) continue;
+      if (list.length >= MEALS_PER_TYPE) continue;
       const text =
         meal.translations.find((item) => item.locale === locale) ??
         meal.translations.find((item) => item.locale === 'ru') ??
         meal.translations[0];
       if (!text) continue;
+      const allergens = new Map(
+        meal.ingredients.flatMap((item) =>
+          item.ingredient.allergens.map(({ allergen }) => [
+            allergen.code,
+            { code: allergen.code, name: allergen[nameField] },
+          ]),
+        ),
+      );
       list.push({
         id: meal.id,
         mealType: meal.mealType,
@@ -154,6 +204,9 @@ export class PublicCatalogService {
         proteinGrams: Number(meal.proteinGrams),
         fatGrams: Number(meal.fatGrams),
         carbGrams: Number(meal.carbGrams),
+        servingWeightGrams: meal.servingWeightGrams,
+        ingredients: meal.ingredients.map((item) => item.ingredient[nameField]),
+        allergens: [...allergens.values()],
         photoUrl: meal.photoUrl,
         rating: meal.ratingCount ? Number(meal.ratingAverage) : null,
       });

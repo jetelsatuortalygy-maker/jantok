@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the Mobizon and Yandex Delivery keys into /opt/jantok/.env, restarts the
+# Puts the Mobizon and Yandex Delivery keys and the Freedom payment link into /opt/jantok/.env, restarts the
 # API and checks both keys. Run on the server as root. Safe to run again:
 # Enter keeps the current value.
 set -euo pipefail
@@ -69,6 +69,14 @@ if yes_no "Настроить Яндекс Доставку?"; then
   done
   ask YANDEX_DELIVERY_SOURCE_EMAIL "Email кухни"
   NEW[DELIVERY_PROVIDER_MODE]=yandex
+fi
+
+if yes_no "Добавить ссылку на оплату Freedom?"; then
+  while true; do
+    ask PAYMENT_LINK_URL "Ссылка на оплату, начинается с https://"
+    [[ ${NEW[PAYMENT_LINK_URL]} == https://* ]] && break
+    echo "Нужна ссылка, которая начинается с https://."
+  done
 fi
 
 ((${#NEW[@]})) || { echo "Ничего не изменено."; exit 0; }

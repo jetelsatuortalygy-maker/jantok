@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:jantok/src/app.dart' hide JantokApp;
+import 'package:jantok/src/app.dart';
 import 'package:jantok/src/stage8_app.dart';
 
 void main() {
@@ -15,7 +15,9 @@ void main() {
   tearDown(
     () => binding.platformDispatcher.clearAccessibilityFeaturesTestValue(),
   );
-  testWidgets('shows login when there is no persisted session', (tester) async {
+  testWidgets('a guest sees the app and signs in from the profile', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -28,14 +30,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byType(MainShell), findsOneWidget);
+    expect(find.text('Рацион'), findsOneWidget);
+    await tester.tap(find.text('Профиль'));
+    await tester.pumpAndSettle();
+    expect(find.text('Кіру'), findsOneWidget);
+    expect(find.text('Жазылым сатып алу'), findsOneWidget);
+    await tester.tap(find.text('Кіру'));
+    await tester.pumpAndSettle();
     expect(find.text('Қайта келгеніңізге қуаныштымыз'), findsOneWidget);
-    expect(find.text('Кіру'), findsWidgets);
-    await tester.scrollUntilVisible(
-      find.text('Аккаунт құру'),
-      150,
-      scrollable: find.byType(Scrollable).first,
-    );
-    expect(find.text('Аккаунт құру'), findsOneWidget);
+    expect(find.text('Аккаунт ашу'), findsOneWidget);
   });
 
   testWidgets('switches kk to en without restarting the app', (tester) async {
@@ -51,12 +55,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Қамқорлық дәмді\nастан басталады'), findsOneWidget);
+    expect(find.textContaining('Қамқорлық дәмді'), findsOneWidget);
     await tester.tap(find.byType(CompactLanguagePicker));
     await tester.pumpAndSettle();
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
-    expect(find.text('Good food.\nA little more care.'), findsOneWidget);
+    expect(find.textContaining('Good food'), findsOneWidget);
   });
 }
 

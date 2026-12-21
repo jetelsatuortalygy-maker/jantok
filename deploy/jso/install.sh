@@ -105,6 +105,15 @@ PY
   chmod 600 .env
 fi
 
+# Payments are real or absent: the simulator never runs on the public server.
+sed -i 's/^PAYMENT_PROVIDER_MODE=.*/PAYMENT_PROVIDER_MODE=unconfigured/' .env
+grep -q '^PAYMENT_LINK_URL=' .env || echo 'PAYMENT_LINK_URL=' >> .env
+# The WhatsApp button in the app uses the seller's number unless .env sets another one.
+if ! grep -Eq '^SUPPORT_WHATSAPP_PHONE=.*[0-9]' .env; then
+  WHATSAPP=$(python3 -c "import json; print(''.join(c for c in json.load(open('deploy/jso/legal/seller.json')).get('whatsapp', '') if c.isdigit()))")
+  sed -i '/^SUPPORT_WHATSAPP_PHONE=/d' .env
+  echo "SUPPORT_WHATSAPP_PHONE=$WHATSAPP" >> .env
+fi
 # Demo sign-in and the courier simulator are gone: real providers or nothing.
 sed -i -e '/^DEMO_REGISTRATION_ENABLED=/d' -e '/^DEMO_STATIC_OTP_CODES=/d' \
   -e '/^DEMO_STAFF_PASSWORD=/d' -e '/^OTP_LOCAL_ALLOWED_PHONES=/d' \

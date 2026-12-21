@@ -19,6 +19,7 @@ import {
   RecommendationDto,
   SelectMealDto,
   ConfirmRecommendationDto,
+  GuestPlanDto,
 } from './nutrition.dto.js';
 import { FamilyAccessService } from '../family/family-access.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -29,7 +30,12 @@ export class NutritionController {
     private readonly family: FamilyAccessService,
     private readonly audit: AuditService,
   ) {}
-  @Get('catalogs/allergy-search') allergySearch(@Query('q') q: string) {
+  @Public() @Post('public/plan') guestPlan(@Body() dto: GuestPlanDto) {
+    return this.service.previewForGuest(dto);
+  }
+  @Public() @Get('catalogs/allergy-search') allergySearch(
+    @Query('q') q: string,
+  ) {
     return this.service.searchAllergies(q);
   }
   @Post('members/:id/recommendations/confirm') confirm(

@@ -55,6 +55,7 @@ class ApiClient {
           Duration(
             seconds:
                 path.contains('recommendations') ||
+                    path.contains('public/plan') ||
                     path.contains('quotes') ||
                     path.contains('checkout')
                 ? 90
@@ -130,8 +131,12 @@ class ApiClient {
     throw ApiException('INVALID_RESPONSE', 'Expected a list response');
   }
 
-  Future<Map<String, dynamic>> uploadSupportPhoto(XFile file) async {
-    final token = await storage.read(key: 'access_token');
+  Future<Map<String, dynamic>> uploadSupportPhoto(XFile file) =>
+      uploadPhoto('/support/attachments', file);
+
+  /// Sends one picture as multipart form data; retries once after the access
+  /// token is refreshed.
+  Future<Map<String, dynamic>> uploadPhoto(String path, XFile file) async {
     final bytes = await file.readAsBytes();
     final lower = file.name.toLowerCase();
     final contentType = lower.endsWith('.png')
@@ -139,32 +144,63 @@ class ApiClient {
         : lower.endsWith('.webp')
         ? 'image/webp'
         : 'image/jpeg';
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('$baseUrl/support/attachments'),
-    );
-    if (token != null) request.headers['authorization'] = 'Bearer $token';
-    request.files.add(
-      http.MultipartFile.fromBytes(
-        'file',
-        bytes,
-        filename: file.name,
-        contentType: MediaType.parse(contentType),
-      ),
-    );
-    final streamed = await request.send().timeout(const Duration(seconds: 30));
-    final response = await http.Response.fromStream(streamed);
-    final decoded = response.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(response.body) as Map<String, dynamic>;
+    Future<http.Response> send() async {
+      final request = http.MultipartRequest('POST', Uri.parse('$baseUrl$path'));
+      final token = await storage.read(key: 'access_token');
+      if (token != null) request.headers['authorization'] = 'Bearer $token';
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'file',
+          bytes,
+          filename: file.name,
+          contentType: MediaType.parse(contentType),
+        ),
+      );
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 30),
+      );
+      return http.Response.fromStream(streamed);
+    }
+
+    var response = await send();
+    if (response.statusCode == 401 && await refresh()) response = await send();
+    final Object? decoded;
+    try {
+      decoded = response.body.isEmpty ? null : jsonDecode(response.body);
+    } on FormatException {
+      throw ApiException(
+        response.statusCode == 413 ? 'FILE_TOO_LARGE' : 'SERVICE_UNAVAILABLE',
+        'Photo upload failed',
+      );
+    }
+    final data = decoded is Map<String, dynamic>
+        ? decoded
+        : <String, dynamic>{};
     if (response.statusCode >= 400) {
-      final error = decoded['error'] as Map<String, dynamic>?;
+      final error = data['error'] as Map<String, dynamic>?;
       throw ApiException(
         '${error?['code'] ?? 'UPLOAD_FAILED'}',
         '${error?['message'] ?? 'Photo upload failed'}',
       );
     }
-    return decoded;
+    return data;
+  }
+
+  /// Reads a private picture; null when there is none.
+  Future<Uint8List?> bytes(String path) async {
+    Future<http.Response> read() async {
+      final token = await storage.read(key: 'access_token');
+      return http
+          .get(
+            Uri.parse('$baseUrl$path'),
+            headers: {if (token != null) 'authorization': 'Bearer $token'},
+          )
+          .timeout(const Duration(seconds: 25));
+    }
+
+    var response = await read();
+    if (response.statusCode == 401 && await refresh()) response = await read();
+    return response.statusCode == 200 ? response.bodyBytes : null;
   }
 
   Future<void> saveTokens(Map<String, dynamic> data) async {

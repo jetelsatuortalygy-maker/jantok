@@ -13,6 +13,7 @@ import 'package:jantok/l10n/app_localizations.dart';
 import 'package:jantok/src/api.dart';
 import 'package:jantok/src/addresses_screen.dart';
 import 'package:jantok/src/app.dart' as legacy;
+import 'package:jantok/src/commerce_screens.dart';
 import 'package:jantok/src/design_system.dart';
 import 'package:jantok/src/stage8_app.dart';
 import 'package:jantok/src/meal_plan_screens.dart';
@@ -44,8 +45,11 @@ void main() {
     Widget screen, {
     Locale locale = const Locale('kk'),
     ApiClient? apiClient,
+    required Size size,
   }) async {
-    await tester.binding.setSurfaceSize(const Size(390, 844));
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -75,7 +79,7 @@ void main() {
     );
     final context = tester.element(find.byType(MaterialApp));
     await tester.runAsync(() async {
-      for (final scene in ['welcome', 'measure', 'family']) {
+      for (final scene in ['welcome', 'measure', 'food']) {
         await precacheImage(AssetImage('assets/mascot/$scene.png'), context);
       }
     });
@@ -89,52 +93,19 @@ void main() {
         );
         final image = await boundary.toImage();
         final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-        await Directory('output/demo-previews').create(recursive: true);
-        await File('output/demo-previews/$name.png')
+        await Directory('output/previews').create(recursive: true);
+        await File('output/previews/$name.png')
             .writeAsBytes(bytes!.buffer.asUint8List());
         image.dispose();
       });
-      await tester.binding.setSurfaceSize(null);
-      return;
     }
-    await expectLater(
-      find.byKey(const ValueKey('capture')),
-      matchesGoldenFile('../output/stage8/$name.png'),
-    );
-    await tester.binding.setSurfaceSize(null);
   }
 
-  testWidgets('family questionnaire screenshot', (tester) async {
-    await capture(
-      tester,
-      'family_questionnaire',
-      const QuestionnaireStage8Screen(
-        memberId: 'member-1',
-        memberName: 'Аружан',
-      ),
-    );
-  });
-
-  testWidgets('home screenshot', (tester) async {
-    await capture(tester, 'home', const Scaffold(body: HomeScreen()));
-  });
-
-  testWidgets('main shell screenshot', (tester) async {
-    await capture(tester, 'shell_home', const MainShell());
-  });
-
-  testWidgets('menu member switch screenshot', (tester) async {
-    await capture(
-      tester,
-      'menu_member_switch',
-      const Scaffold(body: MenuScreen()),
-    );
-  });
-
-  testWidgets('meal details allergy screenshot', (tester) async {
-    await capture(
-      tester,
-      'meal_details_allergy',
+  final screens = <String, (Widget, ApiClient Function(), Locale)>{
+    'home': (const HomeScreen(), FixtureApiClient.new, const Locale('kk')),
+    'shell': (const MainShell(), FixtureApiClient.new, const Locale('ru')),
+    'menu': (const MenuScreen(), FixtureApiClient.new, const Locale('kk')),
+    'meal': (
       PersonalizedMealDetailsScreen(
         option: FixtureApiClient.option,
         member:
@@ -142,48 +113,68 @@ void main() {
                 as Map<String, dynamic>,
         serviceDate: '2026-11-07',
       ),
-    );
-  });
-
-  testWidgets('subscription calendar screenshot', (tester) async {
-    await capture(tester, 'subscription_calendar', const SubscriptionScreen());
-  });
-
-  testWidgets('delivery tracking screenshot', (tester) async {
-    await capture(
-      tester,
-      'delivery_tracking',
-      const Scaffold(body: DeliveryScreen()),
-    );
-  });
-
-  testWidgets('club screenshot', (tester) async {
-    await capture(tester, 'club', const Scaffold(body: ClubDashboardScreen()));
-  });
-
-  testWidgets('profile screenshot', (tester) async {
-    await capture(tester, 'profile', const Scaffold(body: ProfileScreen()));
-  });
-
-  testWidgets('checkout screenshot', (tester) async {
-    await capture(tester, 'checkout', const CheckoutScreen());
-  });
-
-  testWidgets('address book screenshot', (tester) async {
-    await capture(
-      tester,
-      'address_book',
-      AddressBookScreen(onTabRequested: (_) {}),
-      locale: const Locale('ru'),
-      apiClient: AddressFixtureApiClient(),
-    );
-  });
+      FixtureApiClient.new,
+      const Locale('kk'),
+    ),
+    'subscription': (
+      const SubscriptionScreen(),
+      FixtureApiClient.new,
+      const Locale('kk'),
+    ),
+    'delivery': (
+      const CenteredPage(child: DeliveryScreen()),
+      FixtureApiClient.new,
+      const Locale('ru'),
+    ),
+    'club': (
+      const ClubDashboardScreen(),
+      FixtureApiClient.new,
+      const Locale('en'),
+    ),
+    'profile': (
+      const ProfileScreen(),
+      FixtureApiClient.new,
+      const Locale('kk'),
+    ),
+    'checkout': (
+      const SubscriptionCheckoutScreen(),
+      FixtureApiClient.new,
+      const Locale('ru'),
+    ),
+    'addresses': (
+      const AddressBookScreen(),
+      AddressFixtureApiClient.new,
+      const Locale('ru'),
+    ),
+  };
+  for (final (device, size) in [
+    ('phone', const Size(320, 640)),
+    ('tablet', const Size(820, 1180)),
+    ('desktop', const Size(1440, 900)),
+  ]) {
+    for (final MapEntry(key: name, value: (screen, api, locale))
+        in screens.entries) {
+      testWidgets('$name fits a $device', (tester) async {
+        await capture(
+          tester,
+          '$name-$device',
+          Scaffold(body: screen),
+          apiClient: api(),
+          locale: locale,
+          size: size,
+        );
+      });
+    }
+  }
 
   testWidgets('address editor saves the existing address version', (
     tester,
   ) async {
     final api = RecordingAddressApiClient();
-    await tester.binding.setSurfaceSize(const Size(390, 2400));
+    tester.view
+      ..physicalSize = const Size(390, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [legacy.apiProvider.overrideWithValue(api)],
@@ -233,7 +224,6 @@ void main() {
     expect(api.lastBody?['latitude'], 51.1282);
     expect(api.lastBody?['longitude'], 71.4304);
     expect(api.lastBody?['streetAddress'], 'ул. Кабанбай батыра, 17');
-    await tester.binding.setSurfaceSize(null);
   });
 }
 

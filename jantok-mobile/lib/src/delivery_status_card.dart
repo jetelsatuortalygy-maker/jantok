@@ -225,7 +225,7 @@ class _DeliveryStatusCardState extends ConsumerState<DeliveryStatusCard> {
                             _tr(
                               context,
                               'Будет около $eta',
-                              'Шамамен $eta-де келеді',
+                              'Келу уақыты: шамамен $eta',
                               'Arriving around $eta',
                             ),
                             style: const TextStyle(

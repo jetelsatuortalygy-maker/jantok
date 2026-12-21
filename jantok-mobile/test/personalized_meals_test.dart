@@ -140,7 +140,10 @@ void main() {
     double textScale = 1,
     _Api? api,
   }) async {
-    await tester.binding.setSurfaceSize(Size(width, 844));
+    tester.view
+      ..physicalSize = Size(width, 844)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [legacy.apiProvider.overrideWithValue(api ?? _Api())],
@@ -155,8 +158,10 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
           ],
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context)
-                .copyWith(textScaler: TextScaler.linear(textScale)),
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: true,
+            ),
             child: child!,
           ),
           home: Scaffold(body: screen),
@@ -166,22 +171,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('the plan shows the chosen meals, not the first menu option', (
+    tester,
+  ) async {
+    await pump(tester, const PersonalizedMenuScreen());
+    expect(find.text('Гречка с грушей'), findsWidgets);
+    expect(find.text('Запрещённое блюдо'), findsNothing);
+    expect(find.text('Каша с бананом'), findsNothing);
+    // One account is one person.
+    expect(find.text('Амир'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
-    'selected member controls the actual meals, not the first menu option',
-    (tester) async {
-      await pump(tester, const PersonalizedMenuScreen());
-      expect(tester.takeException(), isNull);
-      expect(find.text('Гречка с грушей'), findsWidgets);
-      await tester.tap(find.text('Амир'));
-      await tester.pumpAndSettle();
-      expect(find.text('Каша с бананом'), findsWidgets);
-      expect(find.text('Гречка с грушей'), findsNothing);
-      expect(tester.takeException(), isNull);
-      await tester.binding.setSurfaceSize(null);
-    },
-  );
-  testWidgets(
-    'replacement filters unsafe meals and submits the chosen member and date',
+    'replacement filters unsafe meals and submits the member and date',
     (tester) async {
       final api = _Api();
       await pump(tester, const PersonalizedMenuScreen(), api: api, width: 390);
@@ -206,7 +208,6 @@ void main() {
       expect(api.selectionBody, containsPair('mealType', 'BREAKFAST'));
       expect(api.selectionBody, containsPair('portion', 'STANDARD'));
       expect(tester.takeException(), isNull);
-      await tester.binding.setSurfaceSize(null);
     },
   );
   for (final language in ['ru', 'kk', 'en']) {
@@ -237,7 +238,6 @@ void main() {
       await tester.drag(find.byType(ListView).first, const Offset(0, -800));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.binding.setSurfaceSize(null);
     });
   }
 }

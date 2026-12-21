@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api.dart';
 import 'app.dart' as legacy;
 import 'design_system.dart';
-import 'onboarding_flow.dart';
+import 'texts.dart';
 
 class SmsLoginButton extends StatelessWidget {
   const SmsLoginButton({super.key, required this.enabled, required this.phone});
@@ -139,12 +139,9 @@ class _SmsLoginScreenState extends ConsumerState<SmsLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final sent = challengeId != null;
-    return Theme(
-      data: onboardingTheme(context),
+    return JantokBackdrop(
       child: Scaffold(
-        backgroundColor: JantokColors.ivory,
         appBar: AppBar(
-          backgroundColor: JantokColors.ivory,
           title: Text(
             flowText(context, 'Вход по СМС', 'СМС арқылы кіру', 'SMS sign-in'),
           ),

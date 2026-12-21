@@ -13,8 +13,13 @@ import {
   Min,
 } from 'class-validator';
 import { MealType } from '@prisma/client';
+import { QuestionnaireDto } from '../households/household.dto.js';
 export class RecommendationDto {
   @IsDateString() serviceStartDate!: string;
+}
+/** Questionnaire answers of a visitor who has not registered yet. */
+export class GuestPlanDto extends QuestionnaireDto {
+  @IsDateString() birthDate!: string;
 }
 export class ConfirmRecommendationDto {
   @IsUUID() recommendationId!: string;

@@ -10,6 +10,26 @@ function service(options: { mealId: string }[] = []) {
     fatGrams: '10',
     carbGrams: '50',
     photoUrl: null,
+    servingWeightGrams: 250,
+    ingredients: [
+      {
+        ingredient: {
+          nameRu: 'Молоко',
+          nameKk: 'Сүт',
+          nameEn: 'Milk',
+          allergens: [
+            {
+              allergen: {
+                code: 'MILK',
+                nameRu: 'Молоко',
+                nameKk: 'Сүт',
+                nameEn: 'Milk',
+              },
+            },
+          ],
+        },
+      },
+    ],
     ratingAverage: '4.5',
     ratingCount: 0,
     translations: locales.map((locale) => ({
@@ -74,7 +94,13 @@ describe('PublicCatalogService', () => {
       'b1-kk',
       'd1-ru',
     ]);
-    expect(result.meals[0]).toMatchObject({ proteinGrams: 20.5, rating: null });
+    expect(result.meals[0]).toMatchObject({
+      proteinGrams: 20.5,
+      rating: null,
+      ingredients: ['Сүт'],
+      allergens: [{ code: 'MILK', name: 'Сүт' }],
+    });
+    expect(result.payment).toEqual({ online: true, linkUrl: null });
   });
 
   it('falls back to ru for unknown locales and limits to published meals', async () => {

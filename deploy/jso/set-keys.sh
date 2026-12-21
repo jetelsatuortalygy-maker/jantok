@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Puts the Mobizon and Yandex Delivery keys into /opt/jantok/.env, restarts the
+# API and checks both keys. Run on the server as root. Safe to run again:
+# Enter keeps the current value.
+set -euo pipefail
+
+APP_DIR="${APP_DIR:-/opt/jantok}"
+cd "$APP_DIR"
+COMPOSE=(docker compose -f compose.yaml -f deploy/jso/compose.jso.yaml)
+[[ -f .env ]] || { echo "Сначала запустите deploy/jso/install.sh"; exit 1; }
+
+current() { sed -n "s/^$1=//p" .env | tail -1 | sed "s/^'\(.*\)'$/\1/"; }
+declare -A NEW
+
+# ask NAME "question" [secret]
+ask() {
+  local name="$1" question="$2" secret="${3:-}" old value shown
+  old="$(current "$name")"
+  shown="$old"
+  [[ -n $secret && -n $old ]] && shown="уже введён"
+  while true; do
+    if [[ -n $secret ]]; then
+      read -rsp "$question${shown:+ [$shown]}: " value </dev/tty; echo
+    else
+      read -rp "$question${shown:+ [$shown]}: " value </dev/tty
+    fi
+    value="${value:-$old}"
+    [[ $value != *"'"* ]] && break
+    echo "Апостроф использовать нельзя."
+  done
+  NEW[$name]="$value"
+}
+
+yes_no() {
+  local answer
+  read -rp "$1 [y/n]: " answer </dev/tty
+  [[ $answer =~ ^([yY]|[дД]) ]]
+}
+
+phone_ok() { [[ $1 =~ ^\+7[0-9]{10}$ ]]; }
+
+if yes_no "Настроить СМС через Mobizon?"; then
+  ask MOBIZON_API_KEY "Ключ API Mobizon (ввод не виден)" secret
+  if yes_no "Отправитель Zhantok уже одобрен модерацией Mobizon?"; then
+    NEW[MOBIZON_SENDER]=Zhantok
+  else
+    NEW[MOBIZON_SENDER]=""
+  fi
+  while true; do
+    ask LOCAL_DEMO_ADMIN_PHONES "Телефон владельца админки, вида +77011234567"
+    phone_ok "${NEW[LOCAL_DEMO_ADMIN_PHONES]%%,*}" && break
+    echo "Нужен номер вида +77011234567."
+  done
+  NEW[OTP_PROVIDER_MODE]=mobizon
+  NEW[DEMO_STAFF_PASSWORD]=""
+fi
+
+if yes_no "Настроить Яндекс Доставку?"; then
+  ask YANDEX_DELIVERY_API_TOKEN "Токен Яндекс Доставки (ввод не виден)" secret
+  ask DELIVERY_PICKUP_ADDRESS "Адрес кухни, например Астана, улица Кенесары, 40"
+  echo "Точка кухни: в Яндекс Картах нажмите на дом, первая цифра широта (около 51), вторая долгота (около 71)."
+  ask DELIVERY_PICKUP_LATITUDE "Широта"
+  ask DELIVERY_PICKUP_LONGITUDE "Долгота"
+  ask YANDEX_DELIVERY_SOURCE_NAME "Имя сотрудника кухни для курьера"
+  while true; do
+    ask YANDEX_DELIVERY_SOURCE_PHONE "Телефон кухни, вида +77011234567"
+    phone_ok "${NEW[YANDEX_DELIVERY_SOURCE_PHONE]}" && break
+    echo "Нужен номер вида +77011234567."
+  done
+  ask YANDEX_DELIVERY_SOURCE_EMAIL "Email кухни"
+  NEW[DELIVERY_PROVIDER_MODE]=yandex
+fi
+
+((${#NEW[@]})) || { echo "Ничего не изменено."; exit 0; }
+
+umask 077
+cp .env .env.before-keys
+for name in "${!NEW[@]}"; do
+  grep -v "^$name=" .env > .env.new || true
+  # Single quotes: Docker Compose must not expand "$" or cut at "#".
+  printf "%s='%s'\n" "$name" "${NEW[$name]}" >> .env.new
+  mv .env.new .env
+done
+
+echo "Перезапускаю сервер..."
+"${COMPOSE[@]}" up -d backend worker || true
+started=""
+for _ in $(seq 1 40); do
+  if curl -fsS http://127.0.0.1:8080/api/v1/health/live >/dev/null 2>&1; then started=1; break; fi
+  sleep 3
+done
+if [[ -z $started ]]; then
+  echo "Сервер не запустился с новыми значениями. Причина:"
+  "${COMPOSE[@]}" logs --tail 200 backend 2>&1 | grep -E 'Error:' | tail -3 || true
+  mv .env.before-keys .env
+  "${COMPOSE[@]}" up -d backend worker
+  echo "Прежние настройки возвращены. Запустите скрипт ещё раз."
+  exit 1
+fi
+rm -f .env.before-keys
+
+check() { "${COMPOSE[@]}" exec -T backend node dist/check-integrations.js "$@" </dev/null || true; }
+if [[ -n ${NEW[OTP_PROVIDER_MODE]:-} ]] && yes_no "Отправить тестовую СМС на ${NEW[LOCAL_DEMO_ADMIN_PHONES]%%,*}?"; then
+  check sms "${NEW[LOCAL_DEMO_ADMIN_PHONES]%%,*}"
+fi
+if [[ -n ${NEW[DELIVERY_PROVIDER_MODE]:-} ]]; then
+  echo "Считаю цену от кухни до Байтерека (бесплатно, курьер не вызывается):"
+  check price
+fi
+echo "Готово."

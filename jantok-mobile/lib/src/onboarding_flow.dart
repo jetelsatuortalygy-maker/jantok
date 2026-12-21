@@ -9,6 +9,7 @@ import 'package:intl/intl.dart';
 import 'app.dart' as legacy;
 import 'api.dart';
 import 'design_system.dart';
+import 'sms_login_screen.dart';
 import 'cooking_mascot.dart';
 import 'stage8_app.dart' as stage;
 import 'public_catalog_screen.dart';
@@ -66,6 +67,29 @@ String flowError(BuildContext context, Object e) {
           'Срок сессии истёк. Получите новый тестовый номер.',
           'Сессия мерзімі аяқталды. Жаңа сынақ нөмірін алыңыз.',
           'The session expired. Get a new test number.',
+        );
+      case 'INVALID_PHONE':
+      case 'PHONE_COUNTRY_NOT_SUPPORTED':
+        return flowText(
+          context,
+          'Нужен казахстанский мобильный номер, например +77001234567.',
+          'Қазақстандық ұялы нөмір керек, мысалы +77001234567.',
+          'Enter a Kazakhstan mobile number, for example +77001234567.',
+        );
+      case 'SMS_SEND_FAILED':
+      case 'OTP_PROVIDER_NOT_CONFIGURED':
+        return flowText(
+          context,
+          'Не получилось отправить СМС. Попробуйте ещё раз через минуту.',
+          'СМС жіберілмеді. Бір минуттан кейін қайталап көріңіз.',
+          'We could not send the SMS. Try again in a minute.',
+        );
+      case 'OTP_RATE_LIMITED':
+        return flowText(
+          context,
+          'Слишком много запросов кода. Попробуйте через час.',
+          'Код тым көп сұралды. Бір сағаттан кейін қайталаңыз.',
+          'Too many code requests. Try again in an hour.',
         );
       case 'OTP_RESEND_DELAY':
         return flowText(
@@ -898,6 +922,8 @@ class _NewAuthScreenState extends ConsumerState<NewAuthScreen> {
                               : flowText(context, 'Войти', 'Кіру', 'Sign in'),
                         ),
                 ),
+                if (!register)
+                  SmsLoginButton(enabled: !busy, phone: () => phone.text),
                 const SizedBox(height: 8),
                 TextButton(
                   onPressed: busy

@@ -18,10 +18,8 @@ import {
 } from '../../common/auth-context.js';
 import { AuthService } from './auth.service.js';
 import { AccountService } from './account.service.js';
-import { DemoRegistrationService } from './demo-registration.service.js';
 import {
   DeviceTokenDto,
-  DemoSessionDto,
   PasswordLoginDto,
   RefreshDto,
   RequestOtpDto,
@@ -32,15 +30,8 @@ import {
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
-    private readonly demo: DemoRegistrationService,
     private readonly account: AccountService,
   ) {}
-  @Public() @Post('demo/session') demoSession(
-    @Body() dto: DemoSessionDto,
-    @Ip() ip: string,
-  ) {
-    return this.demo.allocate(dto.deviceId, ip);
-  }
   @Public() @Post('otp/request') request(
     @Body() dto: RequestOtpDto,
     @Ip() ip: string,

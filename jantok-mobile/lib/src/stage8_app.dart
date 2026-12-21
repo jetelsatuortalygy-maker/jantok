@@ -15,6 +15,7 @@ import 'addresses_screen.dart';
 import 'design_system.dart';
 import 'onboarding_flow.dart';
 import 'commerce_screens.dart';
+import 'delivery_status_card.dart';
 import 'meal_plan_screens.dart';
 import 'family_sharing_screen.dart';
 
@@ -666,12 +667,8 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
     try {
       final api = ref.read(legacy.apiProvider);
       final subscription = await api.call('GET', '/subscriptions/current');
-      final days = subscription['serviceDays'] as List<dynamic>? ?? [];
-      final withDelivery = days
-          .cast<Map<String, dynamic>>()
-          .where((d) => d['dailyFulfillment'] != null)
-          .toList();
-      if (withDelivery.isEmpty) {
+      final fulfillment = currentFulfillment(subscription);
+      if (fulfillment == null) {
         if (mounted) {
           setState(() {
             noDelivery = true;
@@ -680,8 +677,6 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
         }
         return;
       }
-      final fulfillment =
-          withDelivery.first['dailyFulfillment'] as Map<String, dynamic>;
       final value = await api.call(
         'GET',
         '/deliveries/daily-orders/${fulfillment['id']}/tracking',
@@ -713,22 +708,12 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
     final slotLabel = deliveryWindowLabel(rawSlot, l);
     final trackingUrl = point?['url']?.toString();
     final whatsapp = ref.watch(supportWhatsappProvider).value;
-    // Nine operational statuses are shown to the family as four steps.
-    const stageGroups = [
-      ['PLANNED', 'PREPARING', 'PACKING'],
-      ['READY', 'COURIER_ASSIGNED', 'PICKED_UP'],
-      ['ON_THE_WAY', 'ARRIVED'],
-      ['DELIVERED'],
-    ];
-    final currentStage = stageGroups.indexWhere(
-      (group) => group.contains(status),
-    );
-    final activeStage = currentStage < 0 ? 0 : currentStage;
-    final stages = stageGroups;
+    final etaText = etaClock(eta?['eta']);
+    final stage = deliveryStage(status);
     final labels = switch (locale) {
-      'ru' => ['Готовится', 'Передан курьеру', 'Курьер в пути', 'Доставлено'],
-      'en' => ['Preparing', 'With the courier', 'On the way', 'Delivered'],
-      _ => ['Дайындалуда', 'Курьерге берілді', 'Курьер жолда', 'Жеткізілді'],
+      'ru' => ['Готовится', 'Курьер вызван', 'Курьер в пути', 'Доставлено'],
+      'en' => ['Preparing', 'Courier called', 'On the way', 'Delivered'],
+      _ => ['Дайындалуда', 'Курьер шақырылды', 'Курьер жолда', 'Жеткізілді'],
     };
     return JantokBackdrop(
       child: SafeArea(
@@ -809,9 +794,9 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Text(
-                              eta?['eta'] == null
-                                  ? l.etaUnavailable
-                                  : '${l.nextDelivery}: ${eta?['eta']}',
+                              etaText == null
+                                  ? deliveryStatusText(context, status)
+                                  : '${deliveryStatusText(context, status)} · $etaText',
                               maxLines: 3,
                               style: const TextStyle(
                                 color: Colors.white,
@@ -925,13 +910,16 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
                     padding: const EdgeInsets.all(16),
                     child: Column(
                       children: [
-                        for (var i = 0; i < stages.length; i++)
-                          _DeliveryStep(
-                            label: labels[i],
-                            complete: i <= activeStage,
-                            current: i == activeStage,
-                            last: i == stages.length - 1,
-                          ),
+                        if (stage == null)
+                          Text(deliveryStatusText(context, status))
+                        else
+                          for (var i = 0; i < labels.length; i++)
+                            _DeliveryStep(
+                              label: labels[i],
+                              complete: i <= stage,
+                              current: i == stage,
+                              last: i == labels.length - 1,
+                            ),
                         const Divider(height: 18),
                         Row(
                           children: [
@@ -1567,6 +1555,7 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
                   ],
                 ),
               ),
+              DeliveryStatusCard(onOpen: () => widget.onTabRequested?.call(2)),
               if (!isCoAdult) ...[
                 const SizedBox(height: 16),
                 Text(switch (locale) {

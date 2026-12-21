@@ -4,7 +4,7 @@
 - `https://jso.kz/app/` — веб-версия мобильного приложения.
 - `https://admin.jso.kz` — админка.
 
-Режим демо: `APP_ENV=local`, SMS/оплата/доставка/push работают на симуляторах, регистрация с автоподстановкой кода.
+Демо-входа и имитации курьера нет: СМС идут через Mobizon, курьеры через Яндекс Доставку. Пока ключи не введены, регистрация и вход по коду недоступны.
 
 ## Установка и обновление
 
@@ -14,10 +14,44 @@
 curl -fsSL https://raw.githubusercontent.com/jetelsatuortalygy-maker/jantok/product-family-ux/deploy/jso/install.sh | bash
 ```
 
-Повторный запуск обновляет код и веб-сборку, сохраняя `.env`, базу и сертификаты. Данные для входа в админку: `/root/jantok-admin-login.txt`.
+Повторный запуск обновляет код и веб-сборку, сохраняя `.env`, базу и сертификаты.
 
 DNS: A-записи `jso.kz` и `admin.jso.kz` (по желанию `www.jso.kz`) на IP сервера.
 
 ## Веб-сборка
 
 Статика (лендинг, Flutter web, фото блюд) собирается `deploy/jso/build-web.sh` и хранится в ветке `web-build`; `install.sh` разворачивает её в `/var/www/jso`.
+
+## Ключи Mobizon и Яндекс Доставки
+
+Ключи хранятся только на сервере, в `/opt/jantok/.env` (права `0600`). Их не нужно присылать в чат и нельзя класть в репозиторий. На сервере от root:
+
+```bash
+bash /opt/jantok/deploy/jso/set-keys.sh
+```
+
+Скрипт спрашивает значения (ввод ключей не виден), перезапускает сервер, отправляет тестовую СМС и считает цену доставки. Enter оставляет текущее значение, поэтому его можно запускать повторно, например после одобрения отправителя.
+
+| Переменная | Что это |
+| --- | --- |
+| `OTP_PROVIDER_MODE` | `mobizon`, когда ключ введён |
+| `MOBIZON_API_KEY` | ключ API из кабинета Mobizon |
+| `MOBIZON_SENDER` | `Zhantok` после модерации, до неё пусто |
+| `LOCAL_DEMO_ADMIN_PHONES` | телефоны владельцев админки через запятую |
+| `DELIVERY_PROVIDER_MODE` | `yandex`, когда токен введён |
+| `YANDEX_DELIVERY_API_TOKEN` | токен из кабинета, вкладка «Интеграция» |
+| `YANDEX_DELIVERY_SOURCE_NAME`, `_PHONE`, `_EMAIL` | контакт на кухне для курьера |
+| `DELIVERY_PICKUP_ADDRESS`, `_LATITUDE`, `_LONGITUDE` | адрес и точка кухни |
+| `YANDEX_DELIVERY_TAXI_CLASS` | `courier`, `express` или `cargo` |
+| `DELIVERY_AUTO_DISPATCH` | `false`: курьера вызывают из админки; `true`: сам перед интервалом |
+
+Проверить ключи отдельно (расчёт цены бесплатный и ничего не заказывает):
+
+```bash
+cd /opt/jantok
+docker compose exec backend node dist/check-integrations.js sms +77011234567
+docker compose exec backend node dist/check-integrations.js price
+docker compose exec backend node dist/check-integrations.js price 51.09 71.41 "Астана, проспект Мангилик Ел, 55"
+```
+
+Первый вход в админку: телефон из `LOCAL_DEMO_ADMIN_PHONES`, галочка «Первичная установка пароля», код из СМС. Затем запросить новый код и войти с паролем.

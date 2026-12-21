@@ -4,6 +4,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "re
 import Image from "next/image";
 import styles from "./page.module.css";
 import { slotWindowLabel, staffColumns, staffFormat, staffRowStatus, staffTitle, staffValue, type StaffColumn } from "./staff-view";
+import { CourierPanel, type CourierPanelContext } from "./delivery-courier";
 
 const api =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
@@ -669,17 +670,14 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
   </section>;
 }
 
-function DeliveryDetail({ delivery, onClose }: { delivery: Record<string, unknown>; onClose: () => void }) {
+function DeliveryDetail({ delivery, onClose, call, onChanged }: { delivery: Record<string, unknown>; onClose: () => void } & CourierPanelContext) {
   const events = (Array.isArray(delivery.events) ? delivery.events : []) as Array<Record<string, unknown>>;
   const attempt = (Array.isArray(delivery.deliveryAttempts) ? delivery.deliveryAttempts[0] : undefined) as Record<string, unknown> | undefined;
   const courier = attempt?.courierSnapshot as Record<string, unknown> | undefined;
-  const tracking = attempt?.trackingSnapshot as Record<string, unknown> | undefined;
-  const eta = attempt?.etaSnapshot as Record<string, unknown> | undefined;
   const owner = (delivery.household as Record<string, unknown> | undefined)?.owner as Record<string, unknown> | undefined;
   const address = delivery.addressSnapshot as Record<string, unknown> | undefined;
   const phone = String(owner?.phone ?? "");
   const [showPhone, setShowPhone] = useState(false);
-  const trackingUrl = tracking?.url ?? tracking?.trackingUrl;
   return <aside className={styles.deliveryDetail}>
     <header><small>Доставка по заказу</small><button onClick={onClose} aria-label="Закрыть">×</button></header>
     <h2>Заказ № {String(delivery.id ?? "").slice(0, 8)}</h2>
@@ -690,12 +688,12 @@ function DeliveryDetail({ delivery, onClose }: { delivery: Record<string, unknow
       <div><span>Курьер</span><strong>{String(courier?.name ?? courier?.displayName ?? "Пока не назначен")}</strong></div>
     </div>
     <div className={styles.deliveryTimeline}><h3>История статусов</h3><p>Записывается автоматически, правке не подлежит.</p>{events.length ? events.map((event) => <div key={String(event.id)}><time>{staffFormat(event.createdAt, { key: "createdAt", label: "Время", kind: "date" })}</time><span><strong>{staffFormat(event.toStatus ?? event.type, { key: "status", label: "Статус", kind: "status" })}</strong><small>{String(event.reason ?? event.actorType ?? "Система")}</small></span></div>) : <p>Событий пока нет.</p>}</div>
-    <div className={styles.deliveryTracking}><h3>Отслеживание партнёра</h3>{trackingUrl ? <a href={String(trackingUrl)} target="_blank" rel="noopener noreferrer">Открыть отслеживание</a> : <p>Партнёр не передал ссылку отслеживания.</p>}{eta?.eta ? <p>Прибытие по данным партнёра: {String(eta.eta)}</p> : <p>Время прибытия недоступно: партнёр пока не передал данные.</p>}</div>
+    <div className={styles.deliveryTracking}><CourierPanel deliveryId={String(delivery.id)} refreshKey={`${delivery.status}:${delivery.version}`} call={call} onChanged={onChanged} /></div>
     <div className={styles.deliveryContact}><h3>Контакты клиента</h3><strong>{[owner?.firstName, owner?.lastName].filter(Boolean).join(" ") || "—"}</strong><span>{showPhone ? phone : phone ? `${phone.slice(0, 5)} ••• ••-${phone.slice(-2)}` : "—"}</span><p>{String(address?.deliveryInstructions ?? address?.landmarks ?? "Комментарий к доставке отсутствует.")}</p><div><button onClick={() => setShowPhone((value) => !value)}>{showPhone ? "Скрыть номер" : "Показать номер"}</button>{phone && <a href={`tel:${phone}`}>Позвонить</a>}</div></div>
   </aside>;
 }
 
-function DeliveryBoard({ rows, selected, onSelect, loading, date, onDateChange }: { rows: Record<string, unknown>[]; selected?: Record<string, unknown>; onSelect: (row?: Record<string, unknown>) => void; loading: boolean; date: string; onDateChange: (date: string) => void }) {
+function DeliveryBoard({ rows, selected, onSelect, loading, date, onDateChange, call, onChanged }: CourierPanelContext & { rows: Record<string, unknown>[]; selected?: Record<string, unknown>; onSelect: (row?: Record<string, unknown>) => void; loading: boolean; date: string; onDateChange: (date: string) => void }) {
   const lanes = [
     { label: "Упаковывается", statuses: ["SCHEDULED", "LOCKED", "IN_PRODUCTION", "COOKED", "PACKING"] },
     { label: "Готов к передаче", statuses: ["READY"] },
@@ -704,10 +702,10 @@ function DeliveryBoard({ rows, selected, onSelect, loading, date, onDateChange }
     { label: "Доставлен", statuses: ["DELIVERED"] },
   ];
   const problems = rows.filter((row) => ["DELIVERY_FAILED", "NO_ANSWER"].includes(String(row.status)));
-  if (selected) return <section className={styles.deliverySelected}><button className={styles.deliveryBack} onClick={() => onSelect(undefined)}>← План на день</button><DeliveryDetail key={String(selected.id)} delivery={selected} onClose={() => onSelect(undefined)} /></section>;
+  if (selected) return <section className={styles.deliverySelected}><button className={styles.deliveryBack} onClick={() => onSelect(undefined)}>← План на день</button><DeliveryDetail key={String(selected.id)} delivery={selected} onClose={() => onSelect(undefined)} call={call} onChanged={onChanged} /></section>;
   return <section className={styles.deliveryBoard}>
     <div className={styles.deliverySummary}><strong>{rows.length} доставок в текущей выборке</strong><label>Дата <input type="date" value={date} onChange={(event) => onDateChange(event.target.value)} /></label><span>Проблемные заказы · {problems.length}</span></div>
-    <p className={styles.deliveryNote}>Упаковка не вызывает курьера сразу. Передача партнёру начинается отдельно после состояния «Готов к передаче».</p>
+    <p className={styles.deliveryNote}>Упаковка не вызывает курьера сразу. Откройте заказ в колонке «Готов к передаче», чтобы узнать цену и вызвать курьера.</p>
     {loading ? <div className={styles.state}>Загружаем доставки…</div> : <div className={styles.deliveryLanes}>
       {lanes.map((lane) => {
         const items = rows.filter((row) => lane.statuses.includes(String(row.status)));
@@ -1870,7 +1868,7 @@ export default function Home() {
             onSelect={setSelected}
           />
         )}
-        {sectionId === "notifications" ? <NotificationBoard rows={rows} selected={selected} onSelect={setSelected} call={call} onSaved={load} onError={setMessage} loading={loading} /> : sectionId === "deliveries" ? <DeliveryBoard rows={rows} selected={selected} onSelect={setSelected} loading={loading} date={deliveryDate} onDateChange={(date) => { setDeliveryDate(date); setPage(1); }} /> : summary && sectionId === "analytics" ? <AnalyticsBoard summary={summary} /> : summary ? (
+        {sectionId === "notifications" ? <NotificationBoard rows={rows} selected={selected} onSelect={setSelected} call={call} onSaved={load} onError={setMessage} loading={loading} /> : sectionId === "deliveries" ? <DeliveryBoard rows={rows} selected={selected} onSelect={setSelected} loading={loading} date={deliveryDate} onDateChange={(date) => { setDeliveryDate(date); setPage(1); }} call={call} onChanged={() => load(true)} /> : summary && sectionId === "analytics" ? <AnalyticsBoard summary={summary} /> : summary ? (
           <>
             <div className={styles.summaryMeta}>
               {summary.generatedAt != null && <span>{columnLabel("generatedAt", locale)}: {summaryValue("generatedAt", summary.generatedAt, locale)}</span>}

@@ -35,10 +35,17 @@ FIELDS = {
     "phone": ("Телефон", "Телефон"),
     "email": ("Эл. почта", "Эл. пошта"),
     "hours": ("Режим работы", "Жұмыс режимі"),
-    "bank": ("Банк", "Банк"),
-    "iban": ("ИИК", "ЖСК"),
-    "bik": ("БИК", "БСК"),
-    "kbe": ("Кбе", "Кбе"),
+}
+# The company that takes payments on the seller's behalf (acquiring contract).
+PAYEE_FIELDS = {
+    "payee_name": ("Получатель платежа", "Төлем алушы"),
+    "payee_bin": ("БИН/ИИН", "БСН/ЖСН"),
+    "payee_registration": ("Государственная регистрация", "Мемлекеттік тіркеу"),
+    "payee_address": ("Юридический адрес", "Заңды мекенжайы"),
+    "payee_bank": ("Банк", "Банк"),
+    "payee_iban": ("ИИК", "ЖСК"),
+    "payee_bik": ("БИК", "БСК"),
+    "payee_kbe": ("Кбе", "Кбе"),
 }
 EXTRA_PLACEHOLDERS = {
     "whatsapp": ("номер WhatsApp", "WhatsApp нөмірі"),
@@ -64,7 +71,7 @@ def values(seller, lang):
     """HTML-safe value of every token, or a highlighted placeholder."""
     index = 0 if lang == "ru" else 1
     result = {"site": SITE}
-    for field, labels in {**FIELDS, **EXTRA_PLACEHOLDERS}.items():
+    for field, labels in {**FIELDS, **PAYEE_FIELDS, **EXTRA_PLACEHOLDERS}.items():
         value = str(seller.get(f"{field}_{lang}") or seller.get(field) or "").strip()
         result[field] = (
             html.escape(value) if value else f"<mark>[{labels[index]}]</mark>"
@@ -76,11 +83,11 @@ def fill(template, tokens):
     return re.sub(r"\{\{(\w+)\}\}", lambda match: tokens[match.group(1)], template)
 
 
-def requisites(tokens, lang):
+def requisites(tokens, lang, fields):
     index = 0 if lang == "ru" else 1
     rows = "".join(
         f"<tr><th>{labels[index]}</th><td>{tokens[field]}</td></tr>\n"
-        for field, labels in FIELDS.items()
+        for field, labels in fields.items()
     )
     return f'<table class="requisites">\n{rows}</table>'
 
@@ -132,6 +139,7 @@ def landing_block(tokens):
     return f"""<!-- legal:start -->
   <footer>
     <p><b>{tokens['name']}</b><br>БИН/ИИН {tokens['bin']}<br>{tokens['actual_address']}<br>{tokens['phone']} · {tokens['email']}</p>
+    <p>Оплату по поручению продавца принимает {tokens['payee_name']}, БИН/ИИН {tokens['payee_bin']}</p>
     <nav>
     {links}
     <a href="/kk/contacts/" lang="kk">Қазақша</a>
@@ -154,7 +162,8 @@ def main():
 
     for lang in TEXT:
         tokens = values(seller, lang)
-        tokens["requisites"] = requisites(tokens, lang)
+        tokens["requisites"] = requisites(tokens, lang, FIELDS)
+        tokens["payee_requisites"] = requisites(tokens, lang, PAYEE_FIELDS)
         draft = any("<mark>" in value for value in tokens.values())
         for slug in PAGES:
             template = (HERE / f"legal/{lang}/{slug}.html").read_text(encoding="utf-8")
@@ -168,7 +177,7 @@ def main():
     landing.write_text(MARKER.sub(lambda _: block, source), encoding="utf-8")
     missing = [
         key
-        for key in {**FIELDS, **EXTRA_PLACEHOLDERS}
+        for key in {**FIELDS, **PAYEE_FIELDS, **EXTRA_PLACEHOLDERS}
         if "<mark>" in values(seller, "ru")[key] or "<mark>" in values(seller, "kk")[key]
     ]
     print("Legal pages rendered" + (f"; still empty: {', '.join(missing)}" if missing else ""))

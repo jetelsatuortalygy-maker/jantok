@@ -47,12 +47,16 @@ class JantokGrid extends StatelessWidget {
     super.key,
     required this.children,
     this.spacing = 16,
+    this.runSpacing,
     this.minTileWidth = 230,
     this.minColumns = 1,
     this.maxColumns = 4,
   });
   final List<Widget> children;
   final double spacing, minTileWidth;
+
+  /// Space between rows; the same as [spacing] when null.
+  final double? runSpacing;
   final int minColumns, maxColumns;
 
   @override
@@ -65,7 +69,9 @@ class JantokGrid extends StatelessWidget {
         children: [
           for (var row = 0; row < children.length; row += columns)
             Padding(
-              padding: EdgeInsets.only(top: row == 0 ? 0 : spacing),
+              padding: EdgeInsets.only(
+                top: row == 0 ? 0 : runSpacing ?? spacing,
+              ),
               child: IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

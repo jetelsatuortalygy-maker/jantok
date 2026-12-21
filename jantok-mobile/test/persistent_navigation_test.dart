@@ -11,8 +11,10 @@ void main() {
     testWidgets(
       'bottom navigation survives nested routes and back at320 $locale',
       (tester) async {
-        await tester.binding.setSurfaceSize(const Size(320, 720));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+        tester.view
+          ..physicalSize = const Size(320, 720)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
         await tester.pumpWidget(
           ProviderScope(
             child: MaterialApp(
@@ -64,12 +66,12 @@ void main() {
           (tester.getCenter(icon).dx - before.center.dx).abs(),
           lessThanOrEqualTo(.5),
         );
-        expect(find.byKey(const ValueKey('main-nav-4')), findsOneWidget);
+        expect(find.byKey(const ValueKey('main-nav-3')), findsOneWidget);
         await tester.tap(find.text('Open details'));
         await tester.pumpAndSettle();
         expect(find.text('Details'), findsOneWidget);
         expect(tester.getRect(bar), before);
-        expect(find.byKey(const ValueKey('main-nav-4')), findsOneWidget);
+        expect(find.byKey(const ValueKey('main-nav-3')), findsOneWidget);
         await tester.tap(find.text('Back'));
         await tester.pumpAndSettle();
         expect(find.text('Open details'), findsOneWidget);
@@ -77,5 +79,53 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+
+  for (final (width, side) in [(820.0, 104.0), (1440.0, 248.0)]) {
+    testWidgets('navigation moves to the left side at $width', (tester) async {
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      late Size page;
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            theme: JantokTheme.light(),
+            locale: const Locale('ru'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              GlobalMaterialLocalizations.delegate,
+              GlobalWidgetsLocalizations.delegate,
+              GlobalCupertinoLocalizations.delegate,
+            ],
+            home: MainShell(
+              initialScreen: Builder(
+                builder: (context) {
+                  page = MediaQuery.sizeOf(context);
+                  return const SizedBox.expand();
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final items = [
+        for (var i = 0; i < 4; i++)
+          tester.getRect(find.byKey(ValueKey('main-nav-$i'))),
+      ];
+      expect(page.width, width - side);
+      for (final (index, item) in items.indexed) {
+        expect(item.right, lessThanOrEqualTo(side));
+        if (index > 0) expect(item.top, greaterThan(items[index - 1].bottom));
+      }
+      // Screen readers must still reach the side bar next to the page route.
+      expect(
+        find.semantics.byPredicate((node) => node.label.contains('Доставка')),
+        findsOne,
+      );
+      expect(tester.takeException(), isNull);
+    });
   }
 }

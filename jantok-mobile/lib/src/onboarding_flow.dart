@@ -476,247 +476,251 @@ class _NewAuthScreenState extends ConsumerState<NewAuthScreen> {
         };
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: IconButton(
-        onPressed: busy
-            ? null
-            : () {
-                if (register && step > 0) {
-                  setState(() {
-                    step--;
-                    error = null;
-                  });
-                } else {
-                  Navigator.of(context).maybePop();
-                }
-              },
-        tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        icon: const JantokIcon(Icons.chevron_left_rounded),
+  Widget build(BuildContext context) {
+    // Loads the draft that [minor] looks at.
+    ref.watch(rationProvider);
+    return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          onPressed: busy
+              ? null
+              : () {
+                  if (register && step > 0) {
+                    setState(() {
+                      step--;
+                      error = null;
+                    });
+                  } else {
+                    Navigator.of(context).maybePop();
+                  }
+                },
+          tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+          icon: const JantokIcon(Icons.chevron_left_rounded),
+        ),
+        actions: const [stage.CompactLanguagePicker(), SizedBox(width: 8)],
       ),
-      actions: const [stage.CompactLanguagePicker(), SizedBox(width: 8)],
-    ),
-    body: SafeArea(
-      child: AutofillGroup(
-        child: ListView(
-          padding: pagePadding(context, maxWidth: 480, top: 4),
-          children: [
-            JantokMascot(height: 130, scene: step == 2 ? 'care' : 'welcome'),
-            const SizedBox(height: 12),
-            Text(
-              title(),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subtitle(),
-              textAlign: TextAlign.center,
-              style: JantokType.body.copyWith(color: JantokColors.muted),
-            ),
-            const SizedBox(height: 24),
-            if (step == 0)
-              field(
-                phone,
-                flowText(context, 'Телефон', 'Телефон', 'Phone'),
-                keyboard: TextInputType.phone,
-                autofill: AutofillHints.telephoneNumber,
-              ),
-            if (!register)
-              field(
-                password,
-                flowText(context, 'Пароль', 'Құпиясөз', 'Password'),
-                secret: true,
-                autofill: AutofillHints.password,
-              ),
-            if (register && step == 1) ...[
-              field(
-                first,
-                flowText(context, 'Имя', 'Аты', 'First name'),
-                autofill: AutofillHints.givenName,
-              ),
-              field(
-                last,
-                flowText(context, 'Фамилия', 'Тегі', 'Last name'),
-                autofill: AutofillHints.familyName,
-              ),
-              field(
-                password,
-                flowText(
-                  context,
-                  'Пароль · от 8 символов',
-                  'Құпиясөз · кемінде 8 таңба',
-                  'Password · at least 8 characters',
-                ),
-                secret: true,
-                autofill: AutofillHints.newPassword,
-              ),
-              field(
-                confirm,
-                flowText(
-                  context,
-                  'Повторите пароль',
-                  'Құпиясөзді қайталаңыз',
-                  'Repeat the password',
-                ),
-                secret: true,
-                autofill: AutofillHints.newPassword,
-              ),
-              ExpansionTile(
-                title: Text(
-                  flowText(
-                    context,
-                    'Есть код приглашения?',
-                    'Шақыру коды бар ма?',
-                    'Have an invitation code?',
-                  ),
-                ),
-                childrenPadding: const EdgeInsets.only(top: 8),
-                children: [
-                  field(
-                    referral,
-                    flowText(
-                      context,
-                      'Код приглашения',
-                      'Шақыру коды',
-                      'Invitation code',
-                    ),
-                  ),
-                ],
+      body: SafeArea(
+        child: AutofillGroup(
+          child: ListView(
+            padding: pagePadding(context, maxWidth: 480, top: 4),
+            children: [
+              JantokMascot(height: 130, scene: step == 2 ? 'care' : 'welcome'),
+              const SizedBox(height: 12),
+              Text(
+                title(),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
-              ConsentTile(
-                value: consent,
-                onChanged: (value) => setState(() => consent = value),
-                parts: [
-                  (
-                    const UiText(
-                      'Даю согласие на ',
-                      'Дербес деректерімді ',
-                      'I agree to the ',
-                    ),
-                    null,
-                  ),
-                  (
-                    const UiText(
-                      'обработку персональных данных',
-                      'өңдеуге келісім беремін',
-                      'processing of my personal data',
-                    ),
-                    '/consent/',
-                  ),
-                  (
-                    const UiText(
-                      ', в том числе данных о здоровье, по ',
-                      ', соның ішінде денсаулық туралы деректерді, ',
-                      ', including health data, under the ',
-                    ),
-                    null,
-                  ),
-                  (
-                    const UiText(
-                      'политике конфиденциальности',
-                      'құпиялық саясатына сәйкес',
-                      'privacy policy',
-                    ),
-                    '/privacy/',
-                  ),
-                ],
+              Text(
+                subtitle(),
+                textAlign: TextAlign.center,
+                style: JantokType.body.copyWith(color: JantokColors.muted),
               ),
-              if (minor)
+              const SizedBox(height: 24),
+              if (step == 0)
+                field(
+                  phone,
+                  flowText(context, 'Телефон', 'Телефон', 'Phone'),
+                  keyboard: TextInputType.phone,
+                  autofill: AutofillHints.telephoneNumber,
+                ),
+              if (!register)
+                field(
+                  password,
+                  flowText(context, 'Пароль', 'Құпиясөз', 'Password'),
+                  secret: true,
+                  autofill: AutofillHints.password,
+                ),
+              if (register && step == 1) ...[
+                field(
+                  first,
+                  flowText(context, 'Имя', 'Аты', 'First name'),
+                  autofill: AutofillHints.givenName,
+                ),
+                field(
+                  last,
+                  flowText(context, 'Фамилия', 'Тегі', 'Last name'),
+                  autofill: AutofillHints.familyName,
+                ),
+                field(
+                  password,
+                  flowText(
+                    context,
+                    'Пароль · от 8 символов',
+                    'Құпиясөз · кемінде 8 таңба',
+                    'Password · at least 8 characters',
+                  ),
+                  secret: true,
+                  autofill: AutofillHints.newPassword,
+                ),
+                field(
+                  confirm,
+                  flowText(
+                    context,
+                    'Повторите пароль',
+                    'Құпиясөзді қайталаңыз',
+                    'Repeat the password',
+                  ),
+                  secret: true,
+                  autofill: AutofillHints.newPassword,
+                ),
+                ExpansionTile(
+                  title: Text(
+                    flowText(
+                      context,
+                      'Есть код приглашения?',
+                      'Шақыру коды бар ма?',
+                      'Have an invitation code?',
+                    ),
+                  ),
+                  childrenPadding: const EdgeInsets.only(top: 8),
+                  children: [
+                    field(
+                      referral,
+                      flowText(
+                        context,
+                        'Код приглашения',
+                        'Шақыру коды',
+                        'Invitation code',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 ConsentTile(
-                  value: guardian,
-                  onChanged: (value) => setState(() => guardian = value),
-                  parts: const [
+                  value: consent,
+                  onChanged: (value) => setState(() => consent = value),
+                  parts: [
                     (
-                      UiText(
-                        'Я родитель или законный представитель и ',
-                        'Мен ата-анасымын немесе заңды өкілімін және ',
-                        'I am a parent or legal guardian and ',
+                      const UiText(
+                        'Даю согласие на ',
+                        'Дербес деректерімді ',
+                        'I agree to the ',
                       ),
                       null,
                     ),
                     (
-                      UiText(
-                        'даю согласие от имени ребёнка',
-                        'баланың атынан келісім беремін',
-                        'consent on behalf of the child',
+                      const UiText(
+                        'обработку персональных данных',
+                        'өңдеуге келісім беремін',
+                        'processing of my personal data',
                       ),
-                      '/consent/#minors',
+                      '/consent/',
+                    ),
+                    (
+                      const UiText(
+                        ', в том числе данных о здоровье, по ',
+                        ', соның ішінде денсаулық туралы деректерді, ',
+                        ', including health data, under the ',
+                      ),
+                      null,
+                    ),
+                    (
+                      const UiText(
+                        'политике конфиденциальности',
+                        'құпиялық саясатына сәйкес',
+                        'privacy policy',
+                      ),
+                      '/privacy/',
                     ),
                   ],
                 ),
-              const SizedBox(height: 8),
-            ],
-            if (register && step == 2) ...[
-              field(
-                code,
-                flowText(context, 'Код', 'Код', 'Code'),
-                keyboard: TextInputType.number,
-                autofill: AutofillHints.oneTimeCode,
-                autofocus: true,
+                if (minor)
+                  ConsentTile(
+                    value: guardian,
+                    onChanged: (value) => setState(() => guardian = value),
+                    parts: const [
+                      (
+                        UiText(
+                          'Я родитель или законный представитель и ',
+                          'Мен ата-анасымын немесе заңды өкілімін және ',
+                          'I am a parent or legal guardian and ',
+                        ),
+                        null,
+                      ),
+                      (
+                        UiText(
+                          'даю согласие от имени ребёнка',
+                          'баланың атынан келісім беремін',
+                          'consent on behalf of the child',
+                        ),
+                        '/consent/#minors',
+                      ),
+                    ],
+                  ),
+                const SizedBox(height: 8),
+              ],
+              if (register && step == 2) ...[
+                field(
+                  code,
+                  flowText(context, 'Код', 'Код', 'Code'),
+                  keyboard: TextInputType.number,
+                  autofill: AutofillHints.oneTimeCode,
+                  autofocus: true,
+                ),
+                TextButton(
+                  onPressed: busy || seconds > 0
+                      ? null
+                      : () => requestCode(resend: true),
+                  child: Text(
+                    seconds > 0
+                        ? flowText(
+                            context,
+                            'Новый код через $seconds с',
+                            'Жаңа код $seconds с кейін',
+                            'New code in $seconds s',
+                          )
+                        : flowText(
+                            context,
+                            'Отправить код ещё раз',
+                            'Кодты қайта жіберу',
+                            'Send the code again',
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              if (error != null) ...[
+                ErrorNote(error!),
+                const SizedBox(height: 12),
+              ],
+              FilledButton(
+                onPressed: busy ? null : proceed,
+                child: busy
+                    ? const SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.4),
+                      )
+                    : Text(action()),
               ),
+              const SizedBox(height: 8),
+              if (!register)
+                SmsLoginButton(enabled: !busy, phone: () => phone.text),
               TextButton(
-                onPressed: busy || seconds > 0
-                    ? null
-                    : () => requestCode(resend: true),
+                onPressed: busy ? null : switchMode,
                 child: Text(
-                  seconds > 0
+                  register
                       ? flowText(
                           context,
-                          'Новый код через $seconds с',
-                          'Жаңа код $seconds с кейін',
-                          'New code in $seconds s',
+                          'У меня есть аккаунт',
+                          'Аккаунтым бар',
+                          'I have an account',
                         )
                       : flowText(
                           context,
-                          'Отправить код ещё раз',
-                          'Кодты қайта жіберу',
-                          'Send the code again',
+                          'Создать аккаунт',
+                          'Аккаунт ашу',
+                          'Create an account',
                         ),
                 ),
               ),
-              const SizedBox(height: 8),
             ],
-            if (error != null) ...[
-              ErrorNote(error!),
-              const SizedBox(height: 12),
-            ],
-            FilledButton(
-              onPressed: busy ? null : proceed,
-              child: busy
-                  ? const SizedBox.square(
-                      dimension: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2.4),
-                    )
-                  : Text(action()),
-            ),
-            const SizedBox(height: 8),
-            if (!register)
-              SmsLoginButton(enabled: !busy, phone: () => phone.text),
-            TextButton(
-              onPressed: busy ? null : switchMode,
-              child: Text(
-                register
-                    ? flowText(
-                        context,
-                        'У меня есть аккаунт',
-                        'Аккаунтым бар',
-                        'I have an account',
-                      )
-                    : flowText(
-                        context,
-                        'Создать аккаунт',
-                        'Аккаунт ашу',
-                        'Create an account',
-                      ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// Checkbox with links to the legal pages inside its text.

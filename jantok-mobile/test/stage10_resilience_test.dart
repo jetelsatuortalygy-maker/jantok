@@ -16,8 +16,10 @@ void main() {
     Locale locale = const Locale('kk'),
     Size size = const Size(320, 568),
   }) async {
-    await tester.binding.setSurfaceSize(size);
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -53,11 +55,22 @@ void main() {
     });
   }
 
+  Future<void> scrollTo(WidgetTester tester, Finder target) async {
+    await tester.scrollUntilVisible(
+      target,
+      80,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(target);
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
   testWidgets('keyboard does not overflow the small-screen login flow', (
     tester,
   ) async {
     await pumpLogin(tester);
-    final phone = find.byType(TextField).first;
+    final phone = find.widgetWithText(TextField, 'Телефон');
+    await scrollTo(tester, phone);
     await tester.tap(phone);
     await tester.showKeyboard(phone);
     await tester.enterText(phone, '+77000000001');
@@ -68,8 +81,8 @@ void main() {
   testWidgets('offline OTP failure is visible and keeps the form usable', (
     tester,
   ) async {
-    await pumpLogin(tester);
-    final registerButton = find.text('Аккаунт құру');
+    await pumpLogin(tester, size: const Size(320, 1300));
+    final registerButton = find.text('Аккаунт ашу');
     await tester.scrollUntilVisible(
       registerButton,
       200,
@@ -95,7 +108,10 @@ void main() {
       find.widgetWithText(TextField, 'Құпиясөзді қайталаңыз'),
       'Jantok123!',
     );
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    final consent = find.byType(Checkbox);
+    await tester.ensureVisible(consent);
+    await tester.tap(consent);
+    await tester.pump();
     final sendCode = find.text('Код алу');
     await tester.scrollUntilVisible(
       sendCode,

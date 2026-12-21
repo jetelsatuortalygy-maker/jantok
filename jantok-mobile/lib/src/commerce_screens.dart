@@ -1297,6 +1297,7 @@ class _AddonsState extends ConsumerState<AddonsCatalogScreen> {
       'Рационыңызға қосымша',
       'A little extra',
     ),
+    maxWidth: JantokWidth.page,
     loading: loading,
     error: error,
     onRetry: load,
@@ -1340,77 +1341,84 @@ class _AddonsState extends ConsumerState<AddonsCatalogScreen> {
             ),
           ).then((_) => load()),
         ),
-      ...items.map(
-        (item) => _Box(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (item['photoUrl'] != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    '${item['photoUrl']}',
-                    height: 170,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, e, st) => Container(
-                      height: 120,
-                      color: _peach,
-                      child: const Center(
-                        child: JantokIcon(
-                          Icons.restaurant_rounded,
-                          size: 42,
-                          color: _green,
+      JantokGrid(
+        minTileWidth: 280,
+        maxColumns: 3,
+        runSpacing: 0,
+        children: [
+          for (final item in items)
+            _Box(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (item['photoUrl'] != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.network(
+                        '${item['photoUrl']}',
+                        height: 170,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, e, st) => Container(
+                          height: 120,
+                          color: _peach,
+                          child: const Center(
+                            child: JantokIcon(
+                              Icons.restaurant_rounded,
+                              size: 42,
+                              color: _green,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              _gap(),
-              _heading(_localized(context, item, 'name')),
-              if (_localized(context, item, 'description').isNotEmpty)
-                Text(_localized(context, item, 'description')),
-              _gap(),
-              if (_localized(context, item, 'composition').isNotEmpty)
-                Text(
-                  '${_t(context, 'Состав', 'Құрамы', 'Ingredients')}: ${_localized(context, item, 'composition')}',
-                  style: const TextStyle(
-                    color: JantokColors.muted,
-                    fontSize: 14,
-                  ),
-                ),
-              _gap(),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      formatKzt(item['priceKzt']),
+                  _gap(),
+                  _heading(_localized(context, item, 'name')),
+                  if (_localized(context, item, 'description').isNotEmpty)
+                    Text(_localized(context, item, 'description')),
+                  _gap(),
+                  if (_localized(context, item, 'composition').isNotEmpty)
+                    Text(
+                      '${_t(context, 'Состав', 'Құрамы', 'Ingredients')}: ${_localized(context, item, 'composition')}',
                       style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
+                        color: JantokColors.muted,
+                        fontSize: 14,
                       ),
                     ),
-                  ),
-                  FilledButton(
-                    onPressed: loading || (item['stockUnits'] as num? ?? 0) <= 0
-                        ? null
-                        : () => select(item),
-                    child: Text(
-                      (item['stockUnits'] as num? ?? 0) > 0
-                          ? _t(context, 'Добавить', 'Қосу', 'Add')
-                          : _t(
-                              context,
-                              'Нет в наличии',
-                              'Қолда жоқ',
-                              'Out of stock',
-                            ),
-                    ),
+                  _gap(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          formatKzt(item['priceKzt']),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed:
+                            loading || (item['stockUnits'] as num? ?? 0) <= 0
+                            ? null
+                            : () => select(item),
+                        child: Text(
+                          (item['stockUnits'] as num? ?? 0) > 0
+                              ? _t(context, 'Добавить', 'Қосу', 'Add')
+                              : _t(
+                                  context,
+                                  'Нет в наличии',
+                                  'Қолда жоқ',
+                                  'Out of stock',
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
       if (items.isEmpty && !loading)
         _Box(
@@ -1902,6 +1910,7 @@ class _SubscriptionState extends ConsumerState<SubscriptionCalendarScreen>
     );
     return _CommercePage(
       title: _t(context, 'Моя подписка', 'Менің жазылымым', 'My subscription'),
+      maxWidth: JantokWidth.page,
       loading: loading || busy,
       error: error,
       onRetry: () => load(),
@@ -1976,7 +1985,7 @@ class _SubscriptionState extends ConsumerState<SubscriptionCalendarScreen>
                   _t(
                     context,
                     'До ${shortDate(context, summary['currentEndDate'] ?? subscription['currentEndDate'])}',
-                    '${shortDate(context, summary['currentEndDate'] ?? subscription['currentEndDate'])} дейін',
+                    'Соңғы күні: ${shortDate(context, summary['currentEndDate'] ?? subscription['currentEndDate'])}',
                     'Until ${shortDate(context, summary['currentEndDate'] ?? subscription['currentEndDate'])}',
                   ),
                 ),
@@ -2113,64 +2122,70 @@ class _SubscriptionState extends ConsumerState<SubscriptionCalendarScreen>
               'Meal calendar',
             ),
           ),
-          ...days.map(
-            (day) => _Box(
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: day['status'] == 'DELIVERED'
-                          ? JantokColors.sageLight
-                          : _blue,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: JantokIcon(
-                      day['status'] == 'DELIVERED'
-                          ? Icons.check_rounded
-                          : Icons.restaurant_rounded,
-                      color: _green,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          toBeginningOfSentenceCase(
-                            shortDate(
-                              context,
-                              day['serviceDate'],
-                              'EEEE, d MMMM',
-                            ),
-                          ),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 16,
-                          ),
+          JantokGrid(
+            minTileWidth: 320,
+            maxColumns: 3,
+            runSpacing: 0,
+            children: [
+              for (final day in days)
+                _Box(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: day['status'] == 'DELIVERED'
+                              ? JantokColors.sageLight
+                              : _blue,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        Text(
-                          status('${day['status']}'),
-                          style: const TextStyle(color: JantokColors.muted),
+                        child: JantokIcon(
+                          day['status'] == 'DELIVERED'
+                              ? Icons.check_rounded
+                              : Icons.restaurant_rounded,
+                          color: _green,
                         ),
-                      ],
-                    ),
-                  ),
-                  if (day['status'] == 'PLANNED')
-                    IconButton(
-                      onPressed: busy ? null : () => skip(day),
-                      icon: const JantokIcon(Icons.event_busy_rounded),
-                      tooltip: _t(
-                        context,
-                        'Пропустить день',
-                        'Күнді өткізу',
-                        'Skip day',
                       ),
-                    ),
-                ],
-              ),
-            ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              toBeginningOfSentenceCase(
+                                shortDate(
+                                  context,
+                                  day['serviceDate'],
+                                  'EEEE, d MMMM',
+                                ),
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                              ),
+                            ),
+                            Text(
+                              status('${day['status']}'),
+                              style: const TextStyle(color: JantokColors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (day['status'] == 'PLANNED')
+                        IconButton(
+                          onPressed: busy ? null : () => skip(day),
+                          icon: const JantokIcon(Icons.event_busy_rounded),
+                          tooltip: _t(
+                            context,
+                            'Пропустить день',
+                            'Күнді өткізу',
+                            'Skip day',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ],
       ],

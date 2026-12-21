@@ -708,9 +708,9 @@ class _DeliveryScreenState extends ApiPageState<DeliveryScreen> {
                     icon: Icons.local_shipping_rounded,
                     text: flowText(
                       context,
-                      'Здесь появится курьер, когда начнётся подписка. Каждый вечер привозим еду на завтра.',
-                      'Жазылым басталғанда курьер осы жерде көрінеді. Күн сайын кешке ертеңгі асты жеткіземіз.',
-                      'Your courier will show up here once the subscription starts. We bring tomorrow’s food every evening.',
+                      'В день доставки здесь появится курьер. Еду на завтра привозим каждый вечер.',
+                      'Жеткізу күні курьер осы жерде көрінеді. Ертеңгі асты күн сайын кешке әкелеміз.',
+                      'Your courier shows up here on delivery day. We bring tomorrow’s food every evening.',
                     ),
                   )
                 else ...[

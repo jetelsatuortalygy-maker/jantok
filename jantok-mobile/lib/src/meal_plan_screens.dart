@@ -46,7 +46,7 @@ String _mealText(BuildContext c, Map<String, dynamic> meal, String field) {
 String _number(Object? value) {
   final n = num.tryParse('$value');
   if (n == null) return '—';
-  return n == n.round() ? '${n.round()}' : n.toStringAsFixed(1);
+  return '${n.round()}';
 }
 
 class PersonalizedHomeScreen extends StatelessWidget {
@@ -450,7 +450,7 @@ class _PlanViewState extends ConsumerState<_PlanView>
         _DailyTotals(selections: selections),
         const SizedBox(height: 16),
         JantokGrid(
-          minTileWidth: 250,
+          minTileWidth: 200,
           maxColumns: 3,
           children: [
             for (final type in ['BREAKFAST', 'LUNCH', 'DINNER'])
@@ -1129,7 +1129,7 @@ String _deadlineText(BuildContext context, Map<String, dynamic> day) {
   return _text(
     context,
     'Можно изменить до $time · осталось $remaining',
-    '$time дейін өзгертуге болады · $remaining қалды',
+    'Өзгертудің соңғы уақыты: $time · $remaining қалды',
     'You can change it until $time · $remaining left',
   );
 }

@@ -342,7 +342,7 @@ class JantokWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'JANTOK — С заботой каждый день',
+    label: 'JANTOK',
     header: true,
     child: compact
         ? Row(
@@ -350,11 +350,16 @@ class JantokWordmark extends StatelessWidget {
             children: [
               const JantokLogoMark(size: 36),
               const SizedBox(width: JantokSpace.xs),
-              Text(
-                'JANTOK',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  letterSpacing: 2.2,
-                  color: JantokColors.forestDeep,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'JANTOK',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      letterSpacing: 2.2,
+                      color: JantokColors.forestDeep,
+                    ),
+                  ),
                 ),
               ),
             ],

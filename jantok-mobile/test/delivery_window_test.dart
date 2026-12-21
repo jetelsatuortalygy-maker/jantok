@@ -5,10 +5,10 @@ import 'package:jantok/src/stage8_app.dart';
 void main() {
   final l = AppLocalizationsRu();
 
-  test('evening-before slot is labelled with the previous evening', () {
+  test('evening-before slot is labelled as an evening', () {
     expect(
       deliveryWindowLabel({'startMinutes': -360, 'endMinutes': -240}, l),
-      'накануне 18:00–20:00',
+      'вечером 18:00–20:00',
     );
   });
 

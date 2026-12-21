@@ -7,7 +7,7 @@ import 'package:jantok/l10n/app_localizations.dart';
 import 'package:jantok/src/api.dart';
 import 'package:jantok/src/app.dart' as legacy;
 import 'package:jantok/src/design_system.dart';
-import 'package:jantok/src/public_catalog_screen.dart';
+import 'package:jantok/src/stage8_app.dart';
 
 class _Api extends ApiClient {
   _Api() : super(const FlutterSecureStorage());
@@ -23,12 +23,12 @@ class _Api extends ApiClient {
     return {
       'serviceDays': 30,
       'prices': {
-        'adultMonthlyKzt': 150000,
-        'teenMonthlyKzt': 120000,
-        'childMonthlyKzt': 90000,
-        'infantMonthlyKzt': 60000,
-        'secondMemberDiscountBps': 500,
-        'thirdPlusDiscountBps': 1000,
+        'adultMonthlyKzt': 70000,
+        'teenMonthlyKzt': 45000,
+        'childMonthlyKzt': 45000,
+        'infantMonthlyKzt': 45000,
+        'secondMemberDiscountBps': 0,
+        'thirdPlusDiscountBps': 0,
       },
       'programs': [
         {'code': 'BALANCED', 'title': 'Сбалансированное', 'description': 'd1'},
@@ -42,6 +42,15 @@ class _Api extends ApiClient {
           'description': null,
           'caloriesKcal': 295,
           'photoUrl': null,
+          'ingredients': ['Гречка', 'Груша'],
+          'allergens': <String>[],
+        },
+        {
+          'mealType': 'DINNER',
+          'name': 'Треска с картофелем',
+          'description': null,
+          'caloriesKcal': 420,
+          'photoUrl': null,
         },
       ],
     };
@@ -49,11 +58,16 @@ class _Api extends ApiClient {
 }
 
 void main() {
-  testWidgets('shows programs, prices and meals without signing in', (
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  testWidgets('a guest sees prices and the menu without signing in', (
     tester,
   ) async {
     final api = _Api();
-    var started = false;
+    tester.view
+      ..physicalSize = const Size(1440, 1400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [legacy.apiProvider.overrideWithValue(api)],
@@ -67,20 +81,29 @@ void main() {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: PublicCatalogScreen(onStart: () => started = true),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: const MainShell(guest: true),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    expect(api.calls.single, ('/public/catalog?locale=ru', false));
-    expect(find.text('Сбалансированное'), findsOneWidget);
-    expect(find.text('Лёгкое'), findsOneWidget);
-    expect(find.text('Сытное'), findsOneWidget);
-    expect(find.text('Цена за 30 дней'), findsOneWidget);
-    expect(find.text('150\u00a0000\u00a0₸'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Гречка с грушей'), 200);
-    await tester.scrollUntilVisible(find.text('Подобрать меню для семьи'), 200);
-    await tester.tap(find.text('Подобрать меню для семьи'));
-    expect(started, isTrue);
+    expect(api.calls, contains(('/public/catalog?locale=ru', false)));
+    expect(find.text(formatKzt(70000)), findsOneWidget);
+    expect(find.text(formatKzt(45000)), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('main-nav-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Гречка с грушей'), findsOneWidget);
+    expect(find.text('Треска с картофелем'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Ужины'));
+    await tester.pumpAndSettle();
+    expect(find.text('Гречка с грушей'), findsNothing);
+    await tester.tap(find.text('Треска с картофелем'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('420'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 }

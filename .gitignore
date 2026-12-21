@@ -77,3 +77,4 @@ output/
 AUDIT_REPORT_*.md
 docs/TEST_REPORT.md
 *.tsbuildinfo
+dump.rdb

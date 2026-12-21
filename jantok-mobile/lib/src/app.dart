@@ -75,6 +75,31 @@ class AuthController extends AsyncNotifier<bool> {
     });
   }
 
+  /// Throws on failure, so the SMS screen can show the reason itself.
+  Future<void> smsLogin({
+    required String phone,
+    required String code,
+    required String challengeId,
+    String? newPassword,
+  }) async {
+    final api = ref.read(apiProvider);
+    final data = await api.call(
+      'POST',
+      '/auth/otp/verify',
+      authenticated: false,
+      body: {
+        'phone': phone,
+        'code': code,
+        'challengeId': challengeId,
+        'deviceId': await api.deviceId(),
+        'deviceName': 'JANTOK mobile',
+        'password': ?newPassword,
+      },
+    );
+    await api.saveTokens(data);
+    state = const AsyncData(true);
+  }
+
   Future<void> logout() async {
     final api = ref.read(apiProvider);
     try {

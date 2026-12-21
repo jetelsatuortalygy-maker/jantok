@@ -25,6 +25,7 @@ import type {
 } from './kitchen.dto.js';
 import { normalizeQuantity } from './inventory-policy.js';
 import { productionVariantKey, stableJson } from './production-policy.js';
+import { restrictionNames } from './restriction-names.js';
 import { OrderSafetyService } from '../nutrition/order-safety.service.js';
 
 type JsonMap = Record<string, unknown>;
@@ -58,7 +59,7 @@ export class KitchenService {
   ) {}
 
   async list(serviceDate: string) {
-    return this.prisma.productionRevision.findMany({
+    const revisions = await this.prisma.productionRevision.findMany({
       where: { serviceDate: this.date(serviceDate) },
       include: {
         lines: { orderBy: [{ lineKind: 'asc' }, { itemCode: 'asc' }] },
@@ -73,6 +74,28 @@ export class KitchenService {
       },
       orderBy: { revision: 'desc' },
     });
+    return this.withRestrictionNames(revisions);
+  }
+
+  /** Cooks need names, not codes and ids, for allergens and changed products. */
+  private async withRestrictionNames<
+    T extends { lines: Array<{ restrictionSnapshot: Prisma.JsonValue }> },
+  >(revisions: T[]) {
+    const [allergens, ingredients] = await Promise.all([
+      this.prisma.allergen.findMany({ select: { code: true, nameRu: true } }),
+      this.prisma.ingredient.findMany({ select: { id: true, nameRu: true } }),
+    ]);
+    const names = {
+      allergens: new Map(allergens.map((item) => [item.code, item.nameRu])),
+      ingredients: new Map(ingredients.map((item) => [item.id, item.nameRu])),
+    };
+    return revisions.map((revision) => ({
+      ...revision,
+      lines: revision.lines.map((line) => ({
+        ...line,
+        restrictions: restrictionNames(line.restrictionSnapshot, names),
+      })),
+    }));
   }
 
   async generate(actorUserId: string, dto: GenerateProductionDto) {

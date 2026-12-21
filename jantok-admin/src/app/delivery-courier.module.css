@@ -1,0 +1,21 @@
+.panel { display: grid; gap: 10px; padding: 16px; border: 1px solid #e5dece; border-radius: 10px; background: #fffdf8; color: #2b2f22; font-size: 13px; line-height: 1.45; }
+.panel h3 { margin: 0; color: #434d30; font-size: 14px; }
+.panel p { margin: 0; color: #2b2f22; font-size: 13px; }
+.panel a { color: #434d30; font-size: 13px; font-weight: 700; }
+.panel .status { font-weight: 700; }
+.panel .muted { color: #6f6d5d; }
+.panel .error { color: #a33a28; }
+.panel button { min-height: 36px; padding: 0 14px; border: 1px solid #cfc7b2; border-radius: 8px; background: #fffdf8; color: #434d30; font-size: 13px; font-weight: 700; cursor: pointer; }
+.panel button:hover:not(:disabled) { background: #f8f4e9; }
+.panel button:disabled { opacity: .55; cursor: default; }
+.panel .primary { border-color: #434d30; background: #434d30; color: #fffdf8; }
+.panel .primary:hover:not(:disabled) { background: #363f26; }
+.panel .danger { border-color: #d9b3a9; color: #a33a28; }
+.panel .link { justify-self: start; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.linkForm { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid #e5dece; }
+.linkForm label { font-weight: 700; }
+.linkForm > div { display: flex; gap: 8px; }
+.linkForm input { flex: 1; min-width: 0; min-height: 36px; padding: 0 10px; border: 1px solid #cfc7b2; border-radius: 8px; background: #fff; color: #2b2f22; font: inherit; }
+.linkForm small { color: #6f6d5d; font-size: 12px; }
+.confirm { display: grid; gap: 8px; padding: 10px; border-radius: 8px; background: #f8f4e9; }

@@ -9,8 +9,7 @@ OUT="$ROOT/deploy/jso/dist"
 cd "$ROOT/jantok-mobile"
 flutter build web --release --base-href /app/ --no-web-resources-cdn --pwa-strategy=none \
   --dart-define=APP_ENV=staging \
-  --dart-define=API_BASE_URL="https://$DOMAIN/api/v1" \
-  --dart-define=DEMO_REGISTRATION_ENABLED="${DEMO_REGISTRATION_ENABLED:-true}"
+  --dart-define=API_BASE_URL="https://$DOMAIN/api/v1"
 
 rm -rf "$OUT" && mkdir -p "$OUT"
 cp -r "$ROOT/deploy/jso/site/." "$OUT/"

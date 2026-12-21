@@ -12,6 +12,7 @@ import 'legal_links.dart';
 import 'mascot.dart';
 import 'ration.dart';
 import 'ration_flow.dart' show ErrorNote;
+import 'sms_login_screen.dart';
 import 'stage8_app.dart' as stage;
 import 'texts.dart';
 
@@ -676,6 +677,8 @@ class _NewAuthScreenState extends ConsumerState<NewAuthScreen> {
                   : Text(action()),
             ),
             const SizedBox(height: 8),
+            if (!register)
+              SmsLoginButton(enabled: !busy, phone: () => phone.text),
             TextButton(
               onPressed: busy ? null : switchMode,
               child: Text(

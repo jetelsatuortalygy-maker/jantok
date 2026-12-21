@@ -11,11 +11,6 @@ import {
 export class RequestOtpDto {
   @IsString() @MaxLength(24) phone!: string;
   @IsString() @Length(1, 128) deviceId!: string;
-  @IsOptional() @IsString() @Length(64, 64) demoSessionToken?: string;
-}
-
-export class DemoSessionDto {
-  @IsString() @Length(1, 128) deviceId!: string;
 }
 
 export class VerifyOtpDto extends RequestOtpDto {

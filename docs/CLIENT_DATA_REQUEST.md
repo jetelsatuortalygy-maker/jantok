@@ -112,7 +112,7 @@
 - **Зачем:** отправлять реальные коды входа.
 - **Где получают:** в кабинете/у менеджера выбранного SMS provider после регистрации бизнеса и согласования sender/template.
 - **Когда:** до первого staging теста реальной SMS-отправки; обязательно до live login.
-- **Поле:** сейчас `OTP_PROVIDER_MODE=unconfigured`. В production-шаблоне зарезервированы `SMS_PROVIDER_NAME` и `SMS_API_KEY`; названия и формат будут уточнены после выбора поставщика и adapter.
+- **Поле:** `OTP_PROVIDER_MODE=mobizon`, `MOBIZON_API_KEY`, `MOBIZON_SENDER` (вводятся на сервере скриптом `deploy/jso/set-keys.sh`).
 
 Дополнительно нужны: тестовый recipient, rate/price limits, delivery status API и контакт поддержки provider. Локальный OTP уже проверен, но он не отправляет SMS.
 

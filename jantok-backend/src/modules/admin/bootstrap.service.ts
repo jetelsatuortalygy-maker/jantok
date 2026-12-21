@@ -10,6 +10,12 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { hashPassword } from '../auth/password.js';
 import { seedPresentationFood } from '../nutrition/demo-food-seed.js';
 
+const demoStaffPhones = [
+  '+77000000003',
+  '+77000000004',
+  ...Array.from({ length: 8 }, (_, index) => `+7700000010${index + 1}`),
+];
+
 @Injectable()
 export class BootstrapService implements OnApplicationBootstrap {
   constructor(private readonly prisma: PrismaService) {}
@@ -169,6 +175,17 @@ export class BootstrapService implements OnApplicationBootstrap {
         update: {},
       });
     }
+    // Demo staff numbers belong to nobody here, so with real SMS they must not
+    // keep access to the admin.
+    if ((process.env.OTP_PROVIDER_MODE ?? 'local') !== 'local')
+      await this.prisma.employee.updateMany({
+        where: {
+          phone: {
+            in: demoStaffPhones.filter((phone) => !phones.includes(phone)),
+          },
+        },
+        data: { status: 'SUSPENDED' },
+      });
     if (
       isLocal &&
       String(process.env.DEMO_SEED_ENABLED ?? 'false').toLowerCase() === 'true'
@@ -184,6 +201,7 @@ export class BootstrapService implements OnApplicationBootstrap {
         { phone: '+77000000108', role: 'ANALYST' },
       ];
       for (const fixture of fixtureEmployees) {
+        if ((process.env.OTP_PROVIDER_MODE ?? 'local') !== 'local') break;
         const employee = await this.prisma.employee.upsert({
           where: { phone: fixture.phone },
           create: { phone: fixture.phone, status: 'ACTIVE' },

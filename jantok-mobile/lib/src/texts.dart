@@ -63,6 +63,29 @@ String flowError(BuildContext context, Object e) {
           'Код қате немесе ескірген. Жаңасын сұраңыз.',
           'Invalid or expired code. Request a new one.',
         );
+      case 'INVALID_PHONE':
+      case 'PHONE_COUNTRY_NOT_SUPPORTED':
+        return flowText(
+          context,
+          'Нужен казахстанский мобильный номер, например +77001234567.',
+          'Қазақстандық ұялы нөмір керек, мысалы +77001234567.',
+          'Enter a Kazakhstan mobile number, for example +77001234567.',
+        );
+      case 'SMS_SEND_FAILED':
+      case 'OTP_PROVIDER_NOT_CONFIGURED':
+        return flowText(
+          context,
+          'Не получилось отправить СМС. Попробуйте ещё раз через минуту.',
+          'СМС жіберілмеді. Бір минуттан кейін қайталап көріңіз.',
+          'We could not send the SMS. Try again in a minute.',
+        );
+      case 'OTP_RATE_LIMITED':
+        return flowText(
+          context,
+          'Слишком много запросов кода. Попробуйте через час.',
+          'Код тым көп сұралды. Бір сағаттан кейін қайталаңыз.',
+          'Too many code requests. Try again in an hour.',
+        );
       case 'OTP_RESEND_DELAY':
         return flowText(
           context,

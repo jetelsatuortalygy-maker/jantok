@@ -11,29 +11,40 @@ import {
   LocalDeliveryProvider,
   UnconfiguredDeliveryProvider,
 } from './local-delivery-provider.js';
+import { YandexDeliveryProvider } from './yandex-delivery-provider.js';
+import { CourierController } from './courier.controller.js';
+import { CourierService } from './courier.service.js';
 import { DeliveryService } from './delivery.service.js';
 import { DeliveryZoneService } from './delivery-zone.service.js';
 
 @Global()
 @Module({
   imports: [DatabaseModule, NutritionModule],
-  controllers: [DeliveryController, StaffDeliveryController],
+  controllers: [DeliveryController, StaffDeliveryController, CourierController],
   providers: [
     LocalDeliveryProvider,
+    YandexDeliveryProvider,
     UnconfiguredDeliveryProvider,
     PermissionsGuard,
     DeliveryZoneService,
     DeliveryService,
+    CourierService,
     {
       provide: DELIVERY_PROVIDER,
-      inject: [LocalDeliveryProvider, UnconfiguredDeliveryProvider],
+      inject: [
+        LocalDeliveryProvider,
+        YandexDeliveryProvider,
+        UnconfiguredDeliveryProvider,
+      ],
       useFactory: (
         local: LocalDeliveryProvider,
+        yandex: YandexDeliveryProvider,
         unavailable: UnconfiguredDeliveryProvider,
-      ) =>
-        (process.env.DELIVERY_PROVIDER_MODE ?? 'local') === 'local'
-          ? local
-          : unavailable,
+      ) => {
+        const mode = process.env.DELIVERY_PROVIDER_MODE ?? 'local';
+        if (mode === 'local') return local;
+        return mode === 'yandex' ? yandex : unavailable;
+      },
     },
   ],
   exports: [DeliveryService, DeliveryZoneService, DELIVERY_PROVIDER],

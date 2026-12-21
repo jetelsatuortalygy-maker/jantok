@@ -59,12 +59,9 @@ cd "$APP_DIR"
 if [[ ! -f .env ]]; then
   log "Generating .env with new secrets"
   rnd() { openssl rand -hex "${1:-32}"; }
-  ADMIN_OTP=$(( 100000 + $(od -An -N3 -tu4 /dev/urandom | tr -d ' ') % 900000 ))
-  STAFF_PASSWORD="Jt-$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | head -c 16)"
-  POOL=$(python3 -c "print(','.join(f'+7700000{n:04d}' for n in range(300,500)))")
   PG_PASSWORD=$(rnd 24)
   cp .env.example .env
-  export DOMAIN ADMIN_DOMAIN ADMIN_OTP STAFF_PASSWORD POOL PG_PASSWORD
+  export DOMAIN ADMIN_DOMAIN PG_PASSWORD
   export JWT_A="$(rnd)" JWT_R="$(rnd)" SESS="$(rnd)" OTPH="$(rnd)" INBOX="$(rnd)" PII="$(rnd 32)" PAYW="$(rnd)" DELW="$(rnd)"
   python3 - <<'PY'
 import os, re
@@ -90,10 +87,8 @@ values = {
   'NEXT_PUBLIC_API_BASE_URL': f"https://{e['DOMAIN']}/api/v1",
   'PUBLIC_BASE_URL': f"https://{e['DOMAIN']}",
   'DEMO_SEED_ENABLED': 'true',
-  'DEMO_REGISTRATION_ENABLED': 'true',
-  'DEMO_STAFF_PASSWORD': e['STAFF_PASSWORD'],
-  'DEMO_STATIC_OTP_CODES': f"+77000000003:{e['ADMIN_OTP']}",
-  'OTP_LOCAL_ALLOWED_PHONES': '+77000000003,+77000000004,+77000000101,+77000000102,+77000000103,+77000000104,+77000000105,+77000000106,+77000000107,+77000000108,' + e['POOL'],
+  'OTP_PROVIDER_MODE': 'unconfigured',
+  'DELIVERY_PROVIDER_MODE': 'unconfigured',
   'SWAGGER_ENABLED': 'false',
 }
 text = open('.env').read()
@@ -104,18 +99,17 @@ for key, value in values.items():
 open('.env', 'w').write(text + '\n')
 PY
   chmod 600 .env
-  cat > /root/jantok-admin-login.txt <<TXT
-Jantok admin: https://$ADMIN_DOMAIN
-Телефон:  +7 700 000 00 03
-Код:      $ADMIN_OTP
-Пароль:   $STAFF_PASSWORD
-TXT
-  chmod 600 /root/jantok-admin-login.txt
 fi
 
 # Payments are real or absent: the simulator never runs on the public server.
 sed -i 's/^PAYMENT_PROVIDER_MODE=.*/PAYMENT_PROVIDER_MODE=unconfigured/' .env
 grep -q '^PAYMENT_LINK_URL=' .env || echo 'PAYMENT_LINK_URL=' >> .env
+# Demo sign-in and the courier simulator are gone: real providers or nothing.
+sed -i -e '/^DEMO_REGISTRATION_ENABLED=/d' -e '/^DEMO_STATIC_OTP_CODES=/d' \
+  -e '/^DEMO_STAFF_PASSWORD=/d' -e '/^OTP_LOCAL_ALLOWED_PHONES=/d' \
+  -e 's/^OTP_PROVIDER_MODE=local$/OTP_PROVIDER_MODE=unconfigured/' \
+  -e 's/^DELIVERY_PROVIDER_MODE=local$/DELIVERY_PROVIDER_MODE=unconfigured/' .env
+rm -f /root/jantok-admin-login.txt
 
 log "Building and starting containers (first run takes 5-15 minutes)"
 "${COMPOSE[@]}" up -d --build
@@ -164,5 +158,8 @@ log "Status"
 echo
 echo "Сайт и приложение: https://$DOMAIN  (приложение: https://$DOMAIN/app/)"
 echo "Админка:           https://$ADMIN_DOMAIN"
-echo "Вход в админку сохранён в /root/jantok-admin-login.txt:"
-cat /root/jantok-admin-login.txt 2>/dev/null || true
+if ! grep -Eq "^OTP_PROVIDER_MODE='?mobizon" .env; then
+  echo
+  echo "Вход по СМС ещё не подключён. Чтобы ввести ключи Mobizon и Яндекс Доставки, запустите:"
+  echo "  bash $APP_DIR/deploy/jso/set-keys.sh"
+fi

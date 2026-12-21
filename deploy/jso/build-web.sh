@@ -17,6 +17,7 @@ cp -r build/web "$OUT/app"
 find "$OUT/app" -name '*.symbols' -delete
 rm -f "$OUT/app/manifest.json"
 cp -r "$ROOT/deploy/jso/media" "$OUT/media"
+python3 "$ROOT/deploy/jso/render-legal.py" "$OUT"
 
 # One app identity for the landing page and the app itself.
 python3 - "$OUT/app/index.html" <<'PY'

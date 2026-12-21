@@ -54,6 +54,10 @@ rm -rf /opt/jantok-web
 git clone --depth 1 -b "$WEB_BRANCH" "$REPO" /opt/jantok-web
 mkdir -p "$WEB_DIR"
 rsync -a --delete --exclude .git /opt/jantok-web/ "$WEB_DIR/"
+# Landing and legal pages come from the code branch, so text and seller details
+# are updated without rebuilding the Flutter app.
+cp -r "$APP_DIR/deploy/jso/site/." "$WEB_DIR/"
+python3 "$APP_DIR/deploy/jso/render-legal.py" "$WEB_DIR"
 
 cd "$APP_DIR"
 if [[ ! -f .env ]]; then

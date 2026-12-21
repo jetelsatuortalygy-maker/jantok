@@ -1,5 +1,6 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { randomInt } from 'node:crypto';
+import { deletePhoto } from '../../common/photo-storage.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthContext } from '../../common/auth-context.js';
@@ -17,6 +18,7 @@ const OPEN_SUBSCRIPTION_STATUSES = [
  */
 @Injectable()
 export class AccountService {
+  private readonly logger = new Logger(AccountService.name);
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -141,6 +143,7 @@ export class AccountService {
           lastName: 'пользователь',
           passwordHash: null,
           referralCode: null,
+          avatarKey: null,
           status: 'DELETED',
           deletedAt: now,
         },
@@ -157,6 +160,10 @@ export class AccountService {
         tx,
       );
     });
+    if (user.avatarKey)
+      await deletePhoto(user.avatarKey).catch((error: Error) =>
+        this.logger.warn(`Profile photo was not deleted: ${error.message}`),
+      );
     return { deleted: true };
   }
 }

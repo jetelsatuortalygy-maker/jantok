@@ -4,25 +4,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart' as legacy;
 import 'design_system.dart';
 import 'api.dart';
-
-String _tr(BuildContext context, String ru, String kk, String en) =>
-    switch (Localizations.localeOf(context).languageCode) {
-      'en' => en,
-      'kk' => kk,
-      _ => ru,
-    };
+import 'texts.dart';
 
 String _addressError(BuildContext context, Object error) {
+  if (error is UiText) return error.of(context);
   final code = error is ApiException ? error.code : '';
   if (code == 'ADDRESS_OUTSIDE_DELIVERY_ZONE') {
-    return _tr(
+    return flowText(
       context,
       'Пока не доставляем в эту точку. Выберите адрес в зоне доставки.',
       'Бұл нүктеге әзірге жеткізбейміз. Жеткізу аймағынан мекенжай таңдаңыз.',
       'This point is outside our delivery area. Choose another address.',
     );
   }
-  return _tr(
+  return flowText(
     context,
     'Не удалось сохранить изменения. Проверьте соединение и заполненные поля, затем повторите.',
     'Өзгерістер сақталмады. Байланыс пен толтырылған өрістерді тексеріп, қайталаңыз.',
@@ -31,8 +26,7 @@ String _addressError(BuildContext context, Object error) {
 }
 
 class AddressBookScreen extends ConsumerStatefulWidget {
-  const AddressBookScreen({super.key, this.onTabRequested});
-  final ValueChanged<int>? onTabRequested;
+  const AddressBookScreen({super.key});
 
   @override
   ConsumerState<AddressBookScreen> createState() => _AddressBookScreenState();
@@ -42,7 +36,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
   List<Map<String, dynamic>> addresses = [];
   Map<String, dynamic>? config;
   bool loading = true;
-  String? error;
+  Object? error;
 
   @override
   void initState() {
@@ -72,7 +66,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
     } catch (caught) {
       if (mounted) {
         setState(() {
-          error = _addressError(context, caught);
+          error = caught;
           loading = false;
         });
       }
@@ -98,7 +92,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
           children: [
             SafeArea(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+                padding: pagePadding(context, maxWidth: JantokWidth.form),
                 children: [
                   Row(
                     children: [
@@ -109,7 +103,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _tr(
+                              flowText(
                                 context,
                                 'Адреса доставки',
                                 'Жеткізу мекенжайлары',
@@ -122,7 +116,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                               ),
                             ),
                             Text(
-                              _tr(
+                              flowText(
                                 context,
                                 'До $limit адресов',
                                 '$limit мекенжайға дейін',
@@ -147,7 +141,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          '${addresses.length} ${_tr(context, 'из', '/', 'of')} $limit',
+                          '${addresses.length} ${flowText(context, 'из', '/', 'of')} $limit',
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
@@ -170,13 +164,18 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                       child: Column(
                         children: [
                           Text(
-                            error!,
+                            _addressError(context, error!),
                             style: const TextStyle(color: JantokColors.danger),
                           ),
                           TextButton(
                             onPressed: load,
                             child: Text(
-                              _tr(context, 'Повторить', 'Қайталау', 'Retry'),
+                              flowText(
+                                context,
+                                'Повторить',
+                                'Қайталау',
+                                'Retry',
+                              ),
                             ),
                           ),
                         ],
@@ -216,7 +215,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                                       spacing: 6,
                                       children: [
                                         Text(
-                                          '${address['label'] ?? _tr(context, 'Адрес', 'Мекенжай', 'Address')}',
+                                          '${address['label'] ?? flowText(context, 'Адрес', 'Мекенжай', 'Address')}',
                                           style: const TextStyle(
                                             fontSize: 14,
                                             fontWeight: FontWeight.w600,
@@ -234,7 +233,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                                                   BorderRadius.circular(12),
                                             ),
                                             child: Text(
-                                              _tr(
+                                              flowText(
                                                 context,
                                                 'Основной',
                                                 'Негізгі',
@@ -251,7 +250,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      '${address['streetAddress'] ?? ''}${address['apartment'] == null || '${address['apartment']}'.isEmpty ? '' : ', ${_tr(context, 'кв.', 'пәт.', 'apt.')} ${address['apartment']}'}',
+                                      '${address['streetAddress'] ?? ''}${address['apartment'] == null || '${address['apartment']}'.isEmpty ? '' : ', ${flowText(context, 'кв.', 'пәт.', 'apt.')} ${address['apartment']}'}',
                                       style: const TextStyle(
                                         fontSize: 12,
                                         fontWeight: FontWeight.w500,
@@ -263,15 +262,15 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                                         if ('${address['entrance'] ?? ''}'
                                             .trim()
                                             .isNotEmpty)
-                                          '${_tr(context, 'Подъезд', 'Кіреберіс', 'Entrance')} ${address['entrance']}',
+                                          '${flowText(context, 'Подъезд', 'Кіреберіс', 'Entrance')} ${address['entrance']}',
                                         if ('${address['floor'] ?? ''}'
                                             .trim()
                                             .isNotEmpty)
-                                          '${_tr(context, 'этаж', 'қабат', 'floor')} ${address['floor']}',
+                                          '${flowText(context, 'этаж', 'қабат', 'floor')} ${address['floor']}',
                                         if ('${address['intercom'] ?? ''}'
                                             .trim()
                                             .isNotEmpty)
-                                          '${_tr(context, 'домофон', 'домофон', 'intercom')} ${address['intercom']}',
+                                          '${flowText(context, 'домофон', 'домофон коды', 'intercom')} ${address['intercom']}',
                                         if ('${address['landmarks'] ?? ''}'
                                             .trim()
                                             .isNotEmpty)
@@ -298,7 +297,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                         onPressed: () => edit(),
                         icon: const JantokIcon(Icons.add),
                         label: Text(
-                          _tr(
+                          flowText(
                             context,
                             'Добавить адрес',
                             'Мекенжай қосу',
@@ -314,7 +313,7 @@ class _AddressBookScreenState extends ConsumerState<AddressBookScreen> {
                       ),
                     const SizedBox(height: 8),
                     Text(
-                      _tr(
+                      flowText(
                         context,
                         'Изменение адреса не меняет историю прошедших доставок.',
                         'Мекенжайды өзгерту өткен жеткізулер тарихын өзгертпейді.',
@@ -360,7 +359,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
   double? longitude;
   bool isDefault = false;
   bool busy = false;
-  String? error;
+  Object? error;
 
   @override
   void initState() {
@@ -406,8 +405,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
   Future<void> save() async {
     if (street.text.trim().isEmpty) {
       setState(
-        () => error = _tr(
-          context,
+        () => error = const UiText(
           'Укажите улицу и номер дома.',
           'Көше мен үй нөмірін көрсетіңіз.',
           'Enter the street and building number.',
@@ -417,8 +415,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
     }
     if (latitude == null || longitude == null) {
       setState(
-        () => error = _tr(
-          context,
+        () => error = const UiText(
           'Не удалось проверить доставку по Астане. Попробуйте ещё раз.',
           'Астана бойынша жеткізуді тексеру мүмкін болмады. Қайталаңыз.',
           'Could not check delivery in Astana. Please retry.',
@@ -434,7 +431,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
       final address = widget.address;
       final payload = {
         'label': label.text.trim().isEmpty
-            ? _tr(context, 'Дом', 'Үй', 'Home')
+            ? flowText(context, 'Дом', 'Үй', 'Home')
             : label.text.trim(),
         'streetAddress': street.text.trim(),
         'apartment': apartment.text.trim(),
@@ -461,7 +458,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
     } catch (caught) {
       if (mounted) {
         setState(() {
-          error = _addressError(context, caught);
+          error = caught;
           busy = false;
         });
       }
@@ -476,15 +473,15 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
       context: context,
       builder: (dialog) => AlertDialog(
         title: Text(
-          _tr(
+          flowText(
             dialog,
             'Удалить адрес?',
-            'Мекенжайды өшіру керек пе?',
+            'Мекенжайды жою керек пе?',
             'Delete address?',
           ),
         ),
         content: Text(
-          _tr(
+          flowText(
             dialog,
             'Прошедшие доставки сохранят этот адрес в истории.',
             'Өткен жеткізулер осы мекенжаймен тарихта қалады.',
@@ -494,11 +491,11 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: Text(_tr(dialog, 'Отмена', 'Болдырмау', 'Cancel')),
+            child: Text(flowText(dialog, 'Отмена', 'Бас тарту', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialog, true),
-            child: Text(_tr(dialog, 'Удалить', 'Өшіру', 'Delete')),
+            child: Text(flowText(dialog, 'Удалить', 'Жою', 'Delete')),
           ),
         ],
       ),
@@ -519,7 +516,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
     } catch (caught) {
       if (mounted) {
         setState(() {
-          error = _addressError(context, caught);
+          error = caught;
           busy = false;
         });
       }
@@ -536,7 +533,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
   }) => TextField(
     controller: controller,
     keyboardType: keyboardType,
-    decoration: InputDecoration(labelText: _tr(context, ru, kk, en)),
+    decoration: InputDecoration(labelText: flowText(context, ru, kk, en)),
   );
 
   @override
@@ -546,7 +543,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
       body: JantokBackdrop(
         child: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
+            padding: pagePadding(context, maxWidth: JantokWidth.form),
             children: [
               Row(
                 children: [
@@ -557,7 +554,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _tr(context, 'Адрес', 'Мекенжай', 'Address'),
+                          flowText(context, 'Адрес', 'Мекенжай', 'Address'),
                           style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
@@ -565,8 +562,13 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
                         ),
                         Text(
                           editing
-                              ? _tr(context, 'Редактирование', 'Өңдеу', 'Edit')
-                              : _tr(
+                              ? flowText(
+                                  context,
+                                  'Редактирование',
+                                  'Өңдеу',
+                                  'Edit',
+                                )
+                              : flowText(
                                   context,
                                   'Новый адрес',
                                   'Жаңа мекенжай',
@@ -592,7 +594,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        _tr(
+                        flowText(
                           context,
                           'Город доставки — Астана',
                           'Жеткізу қаласы — Астана',
@@ -650,7 +652,13 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    field(context, 'Домофон', 'Домофон', 'Intercom', intercom),
+                    field(
+                      context,
+                      'Домофон',
+                      'Домофон коды',
+                      'Intercom',
+                      intercom,
+                    ),
                     const SizedBox(height: 8),
                     field(context, 'Ориентир', 'Бағдар', 'Landmark', landmarks),
                   ],
@@ -664,7 +672,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
                       children: [
                         Expanded(
                           child: Text(
-                            _tr(
+                            flowText(
                               context,
                               'Сделать основным',
                               'Негізгі мекенжай ету',
@@ -686,10 +694,10 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
                         onPressed: busy ? null : delete,
                         icon: const JantokIcon(Icons.delete_rounded),
                         label: Text(
-                          _tr(
+                          flowText(
                             context,
                             'Удалить адрес',
-                            'Мекенжайды өшіру',
+                            'Мекенжайды жою',
                             'Delete address',
                           ),
                         ),
@@ -703,7 +711,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    error!,
+                    _addressError(context, error!),
                     style: const TextStyle(color: JantokColors.danger),
                   ),
                 ),
@@ -716,7 +724,7 @@ class _AddressEditScreenState extends ConsumerState<AddressEditScreen> {
                     borderRadius: BorderRadius.circular(24),
                   ),
                 ),
-                child: Text(_tr(context, 'Сохранить', 'Сақтау', 'Save')),
+                child: Text(flowText(context, 'Сохранить', 'Сақтау', 'Save')),
               ),
             ],
           ),

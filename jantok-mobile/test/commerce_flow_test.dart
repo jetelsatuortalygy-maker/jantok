@@ -10,7 +10,9 @@ import 'package:jantok/src/commerce_screens.dart';
 import 'package:jantok/src/design_system.dart';
 
 class CommerceApi extends ApiClient {
-  CommerceApi() : super(const FlutterSecureStorage());
+  CommerceApi({this.online = true}) : super(const FlutterSecureStorage());
+  final bool online;
+  final requests = <Map<String, dynamic>>[];
   final payments = <Map<String, dynamic>>[];
   @override
   Future<Map<String, dynamic>> call(
@@ -33,6 +35,15 @@ class CommerceApi extends ApiClient {
           },
         ],
       };
+    }
+    if (path.startsWith('/public/catalog')) {
+      return {
+        'payment': {'online': online, 'linkUrl': null},
+      };
+    }
+    if (path == '/support/threads') {
+      requests.add(Map<String, dynamic>.from(body as Map));
+      return {'id': 'thread'};
     }
     if (path == '/subscriptions/options') {
       return {'earliestStartDate': '2026-11-10', 'serviceDaysPerCycle': 30};
@@ -75,8 +86,10 @@ class CommerceApi extends ApiClient {
 
 void main() {
   Future<void> pump(WidgetTester tester, CommerceApi api, Locale locale) async {
-    await tester.binding.setSurfaceSize(const Size(320, 640));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.view
+      ..physicalSize = const Size(320, 640)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [legacy.apiProvider.overrideWithValue(api)],
@@ -90,7 +103,11 @@ void main() {
             GlobalCupertinoLocalizations.delegate,
             GlobalWidgetsLocalizations.delegate,
           ],
-          home: const DemoCheckoutScreen(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: const SubscriptionCheckoutScreen(),
         ),
       ),
     );
@@ -107,44 +124,48 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  testWidgets(
-    'payment failure keeps the frozen quote and retry key, success shows persisted days',
-    (tester) async {
-      final api = CommerceApi();
-      await pump(tester, api, const Locale('ru'));
-      await tester.scrollUntilVisible(
-        find.text('Рассчитать стоимость'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Рассчитать стоимость'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Рассчитать стоимость'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Перейти к оплате'),
-        300,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Перейти к оплате'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Перейти к оплате'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Оплатить'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Оплатить'));
-      await tester.pumpAndSettle();
-      expect(find.text('Оплатить'), findsOneWidget);
-      await tester.ensureVisible(find.text('Оплатить'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Оплатить'));
-      await tester.pumpAndSettle();
-      expect(api.payments.length, 2);
-      expect(api.payments[0], api.payments[1]);
-      expect(find.text('Осталось 30 дней питания'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  Future<void> tap(WidgetTester tester, Finder target) async {
+    await tester.scrollUntilVisible(
+      target,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.ensureVisible(target);
+    await tester.pumpAndSettle();
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+  }
+
+  final pay = find.textContaining('Оплатить 70');
+
+  testWidgets('a failed payment is retried with the same quote and key', (
+    tester,
+  ) async {
+    final api = CommerceApi();
+    await pump(tester, api, const Locale('ru'));
+    await tap(tester, pay);
+    expect(api.payments, isEmpty, reason: 'the offer is not accepted yet');
+    await tap(tester, find.byType(Checkbox));
+    await tap(tester, pay);
+    expect(api.payments, hasLength(1));
+    await tap(tester, pay);
+    expect(api.payments, hasLength(2));
+    expect(api.payments[0], api.payments[1]);
+    expect(find.text('Подписка оформлена'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('without online payment staff get a request instead', (
+    tester,
+  ) async {
+    final api = CommerceApi(online: false);
+    await pump(tester, api, const Locale('ru'));
+    await tap(tester, find.byType(Checkbox));
+    await tap(tester, pay);
+    expect(api.payments, isEmpty);
+    expect(api.requests.single['clientMessageId'], 'payment-quote');
+    expect(api.requests.single['body'], contains('2026-11-10'));
+    expect(find.text('Заявка принята'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

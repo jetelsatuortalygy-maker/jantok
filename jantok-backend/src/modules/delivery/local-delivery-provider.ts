@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { DeliveryProviderError } from './delivery-provider.js';
 import type {
   CourierInfo,
+  DeliveryCancellation,
   DeliveryCreateRequest,
   DeliveryProvider,
   DeliveryQuote,
@@ -13,6 +15,7 @@ import type {
 @Injectable()
 export class LocalDeliveryProvider implements DeliveryProvider {
   readonly name = 'LOCAL_SIMULATOR';
+  readonly manualDispatchByDefault = false;
   private readonly operations = new Map<string, ProviderDeliveryStatus>();
 
   private reference(key: string) {
@@ -20,18 +23,9 @@ export class LocalDeliveryProvider implements DeliveryProvider {
   }
 
   async calculateDelivery(
-    request: DeliveryCreateRequest,
+    _request: DeliveryCreateRequest,
   ): Promise<DeliveryQuote> {
-    return {
-      currency: 'KZT',
-      priceKzt: 0,
-      expiresAt: new Date(Date.now() + 10 * 60_000).toISOString(),
-      providerSnapshot: {
-        simulator: true,
-        note: 'TEST DELIVERY QUOTE — delivery is included in subscription',
-        requestId: request.idempotencyKey,
-      },
-    };
+    return { currency: 'KZT', price: 0 };
   }
 
   async createDelivery(
@@ -53,6 +47,10 @@ export class LocalDeliveryProvider implements DeliveryProvider {
     };
     this.operations.set(providerReference, created);
     return created;
+  }
+
+  async getCancellation(): Promise<DeliveryCancellation> {
+    return { state: 'free' };
   }
 
   async cancelDelivery(providerReference: string) {
@@ -95,13 +93,21 @@ export class LocalDeliveryProvider implements DeliveryProvider {
 @Injectable()
 export class UnconfiguredDeliveryProvider implements DeliveryProvider {
   readonly name = 'UNCONFIGURED';
+  readonly manualDispatchByDefault = true;
   private unavailable(): never {
-    throw new Error('DELIVERY_PROVIDER_NOT_CONFIGURED');
+    throw new DeliveryProviderError(
+      'Служба доставки не подключена.',
+      'DELIVERY_PROVIDER_NOT_CONFIGURED',
+      true,
+    );
   }
   async calculateDelivery(): Promise<DeliveryQuote> {
     return this.unavailable();
   }
   async createDelivery(): Promise<ProviderDeliveryStatus> {
+    return this.unavailable();
+  }
+  async getCancellation(): Promise<DeliveryCancellation> {
     return this.unavailable();
   }
   async cancelDelivery(): Promise<ProviderDeliveryStatus> {

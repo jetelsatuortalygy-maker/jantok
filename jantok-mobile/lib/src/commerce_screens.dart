@@ -1,24 +1,24 @@
-import 'design_system.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
-import 'app.dart' as legacy;
-import 'api.dart';
+import 'package:jantok/l10n/app_localizations.dart';
+import 'package:url_launcher/url_launcher.dart';
+
 import 'addresses_screen.dart';
+import 'api.dart';
+import 'app.dart' as legacy;
+import 'design_system.dart';
+import 'mascot.dart';
+import 'onboarding_flow.dart' show ConsentTile;
+import 'ration_flow.dart';
 import 'stage8_app.dart' as stage;
+import 'texts.dart';
 
 String _t(BuildContext c, String ru, String kk, String en) =>
-    switch (Localizations.localeOf(c).languageCode) {
-      'kk' => kk,
-      'en' => en,
-      _ => ru,
-    };
-String _money(dynamic n) =>
-    '${NumberFormat('#,##0', 'ru').format(num.tryParse('$n') ?? 0)} ₸';
+    flowText(c, ru, kk, en);
 String _date(dynamic value) => '$value'.split('T').first;
 List<Map<String, dynamic>> _rows(dynamic v) =>
     (v is List ? v : <dynamic>[]).whereType<Map<String, dynamic>>().toList();
@@ -32,7 +32,16 @@ String _localized(BuildContext c, Map<String, dynamic> value, String base) {
 }
 
 String _friendly(BuildContext c, Object error) {
-  final code = error is ApiException ? error.code : '';
+  if (error is! ApiException) return flowError(c, error);
+  final code = error.code;
+  if (code == 'PAYMENT_PROVIDER_NOT_CONFIGURED') {
+    return _t(
+      c,
+      'Онлайн-оплата скоро заработает. Напишите в поддержку, и мы поможем оплатить.',
+      'Онлайн төлем жақында іске қосылады. Қолдауға жазыңыз, төлеуге көмектесеміз.',
+      'Online payment is coming soon. Write to support and we will help you pay.',
+    );
+  }
   if (code.contains('UNSAFE') ||
       code.contains('ALLERG') ||
       code.contains('REVIEW')) {
@@ -62,32 +71,26 @@ String _friendly(BuildContext c, Object error) {
   if (code.contains('STOCK')) {
     return _t(
       c,
-      'Недостаточно товара. Уменьшите количество.',
-      'Тауар жеткіліксіз. Саны азайтыңыз.',
+      'Столько сейчас нет. Уменьшите количество.',
+      'Мұндай мөлшер қазір жоқ. Санын азайтыңыз.',
       'Insufficient stock. Reduce the quantity.',
     );
   }
   if (code.contains('PLAN') || code.contains('MENU')) {
     return _t(
       c,
-      'Рацион требует обновления. Проверьте анкеты и подберите меню снова.',
-      'Рационды жаңарту қажет. Сауалнамаларды тексеріп, мәзірді қайта таңдаңыз.',
-      'The plan needs updating. Check the profiles and rebuild the menu.',
+      'Рацион пора обновить. Проверьте анкету и соберите его заново.',
+      'Рационды жаңарту қажет. Сауалнаманы тексеріп, рационды қайта құрастырыңыз.',
+      'The plan needs updating. Check your answers and build it again.',
     );
   }
-  return _t(
-    c,
-    'Не удалось завершить действие. Проверьте подключение и повторите. Сохранённые данные остаются на месте.',
-    'Әрекетті аяқтау мүмкін болмады. Байланысты тексеріп, қайталаңыз. Сақталған деректер жоғалмайды.',
-    'The action could not be completed. Check your connection and retry. Saved data is preserved.',
-  );
+  return flowError(c, error);
 }
 
 const _ink = JantokColors.forest;
 const _green = JantokColors.forestSoft;
 const _peach = JantokColors.peach;
 const _blue = JantokColors.sky;
-const _lavender = JantokColors.lavender;
 
 class _Box extends StatelessWidget {
   const _Box({required this.child, this.color = Colors.white});
@@ -137,18 +140,18 @@ class _CommercePage extends StatelessWidget {
     this.loading = false,
     this.error,
     this.onRetry,
+    this.maxWidth = JantokWidth.form,
   });
+  final double maxWidth;
   final String title;
   final List<Widget> children;
   final bool loading;
-  final String? error;
+  final Object? error;
   final VoidCallback? onRetry;
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: JantokColors.ivory,
     appBar: AppBar(
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
-      backgroundColor: JantokColors.ivory,
+      title: Text(title),
       actions: [
         if (onRetry != null)
           IconButton(
@@ -160,7 +163,7 @@ class _CommercePage extends StatelessWidget {
     ),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 32),
+        padding: pagePadding(context, maxWidth: maxWidth, top: 8),
         children: [
           if (loading) const LinearProgressIndicator(minHeight: 2),
           if (error != null)
@@ -169,7 +172,7 @@ class _CommercePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(error!),
+                  Text(_friendly(context, error!)),
                   if (onRetry != null)
                     TextButton(
                       onPressed: loading ? null : onRetry,
@@ -187,23 +190,26 @@ class _CommercePage extends StatelessWidget {
   );
 }
 
-class DemoCheckoutScreen extends ConsumerStatefulWidget {
-  const DemoCheckoutScreen({super.key, this.memberIds, this.startDate});
-  final List<String>? memberIds;
-  final String? startDate;
+/// Address, start date and total, then the Pay button.
+class SubscriptionCheckoutScreen extends ConsumerStatefulWidget {
+  const SubscriptionCheckoutScreen({super.key});
   @override
-  ConsumerState<DemoCheckoutScreen> createState() => _CheckoutState();
+  ConsumerState<SubscriptionCheckoutScreen> createState() => _CheckoutState();
 }
 
-class _CheckoutState extends ConsumerState<DemoCheckoutScreen> {
-  Map<String, dynamic> household = {}, options = {}, config = {}, wallet = {};
+class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
+  Map<String, dynamic> household = {},
+      options = {},
+      config = {},
+      wallet = {},
+      payment = {};
   Map<String, dynamic>? quote, paid;
   final bonuses = TextEditingController(text: '0');
   final promo = TextEditingController();
-  Set<String> selected = {};
-  String? addressId, slotId, startDate, error;
-  bool loading = true;
-  bool initialized = false;
+  String? addressId, slotId, startDate, checkoutUrl;
+  Object? error;
+  bool loading = true, agreed = false, requested = false;
+
   @override
   void initState() {
     super.initState();
@@ -215,6 +221,13 @@ class _CheckoutState extends ConsumerState<DemoCheckoutScreen> {
     bonuses.dispose();
     promo.dispose();
     super.dispose();
+  }
+
+  Map<String, dynamic>? get member => _rows(household['members']).firstOrNull;
+
+  String? get paymentLink {
+    final link = '${payment['linkUrl'] ?? ''}';
+    return link.startsWith('https://') ? link : null;
   }
 
   Future<void> load() async {
@@ -231,6 +244,7 @@ class _CheckoutState extends ConsumerState<DemoCheckoutScreen> {
         api.call('GET', '/subscriptions/options'),
         api.call('GET', '/deliveries/config'),
         api.call('GET', '/loyalty/club'),
+        api.call('GET', '/public/catalog?locale=ru', authenticated: false),
       ]);
       if (!mounted) return;
       setState(() {
@@ -238,82 +252,75 @@ class _CheckoutState extends ConsumerState<DemoCheckoutScreen> {
         options = data[1];
         config = data[2];
         wallet = (data[3]['wallet'] as Map<String, dynamic>?) ?? {};
-        final members = _rows(household['members']);
-        if (!initialized) {
-          selected =
-              (widget.memberIds ?? members.map((m) => '${m['id']}').toList())
-                  .toSet();
-          final earliest = '${options['earliestStartDate']}';
-          startDate =
-              widget.startDate != null &&
-                  widget.startDate!.compareTo(earliest) >= 0
-              ? widget.startDate!
-              : earliest;
-          initialized = true;
+        payment = (data[4]['payment'] as Map<String, dynamic>?) ?? {};
+        final earliest = '${options['earliestStartDate']}';
+        if (startDate == null || startDate!.compareTo(earliest) < 0) {
+          startDate = earliest;
         }
         final addresses = _rows(household['addresses']);
         if (!addresses.any((a) => a['id'] == addressId)) {
-          addressId =
-              addresses
-                  .where((a) => a['isDefault'] == true)
-                  .firstOrNull?['id']
-                  ?.toString() ??
-              addresses.firstOrNull?['id']?.toString();
+          final address =
+              addresses.where((a) => a['isDefault'] == true).firstOrNull ??
+              addresses.firstOrNull;
+          addressId = address?['id']?.toString();
+          slotId = address?['deliverySlotId']?.toString();
         }
-        final address = addresses
-            .where((a) => a['id'] == addressId)
-            .firstOrNull;
-        slotId ??=
-            address?['deliverySlotId']?.toString() ??
-            _rows(config['slots']).firstOrNull?['id']?.toString();
+        final slots = _rows(config['slots']);
+        if (!slots.any((slot) => slot['id'] == slotId)) {
+          slotId = slots.firstOrNull?['id']?.toString();
+        }
         loading = false;
       });
-    } catch (e) {
+      if (member != null && addressId != null && slotId != null) {
+        await calculate();
+      }
+    } catch (caught) {
       if (mounted) {
         setState(() {
           loading = false;
-          error = _friendly(context, e);
+          error = caught;
         });
       }
     }
   }
 
-  void invalidate(VoidCallback mutation) => setState(() {
-    mutation();
-    quote = null;
-    error = null;
-  });
+  void change(VoidCallback mutation, {bool recalculate = true}) {
+    setState(() {
+      mutation();
+      quote = null;
+      error = null;
+    });
+    if (recalculate && addressId != null && slotId != null) calculate();
+  }
+
   Future<void> chooseDate() async {
     final first = DateTime.parse('${options['earliestStartDate']}');
     final picked = await showDatePicker(
       useRootNavigator: false,
       context: context,
-      initialDate: DateTime.parse(startDate ?? _date(first)).isBefore(first)
-          ? first
-          : DateTime.parse(startDate!),
+      initialDate: DateTime.parse(startDate!),
       firstDate: first,
       lastDate: first.add(const Duration(days: 60)),
     );
     if (picked != null) {
-      invalidate(() => startDate = DateFormat('yyyy-MM-dd').format(picked));
+      change(() => startDate = DateFormat('yyyy-MM-dd').format(picked));
     }
   }
 
+  Future<void> openAddresses() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        // The first address needs no list to pick from.
+        builder: (_) => _rows(household['addresses']).isEmpty
+            ? AddressEditScreen(config: config)
+            : const AddressBookScreen(),
+      ),
+    );
+    if (mounted) await load();
+  }
+
   Future<void> calculate() async {
-    if (selected.isEmpty ||
-        addressId == null ||
-        startDate == null ||
-        slotId == null) {
-      setState(
-        () => error = _t(
-          context,
-          'Выберите участников, адрес, дату и время доставки.',
-          'Қатысушыларды, мекенжайды, күн мен уақытты таңдаңыз.',
-          'Choose participants, address, start date and delivery time.',
-        ),
-      );
-      return;
-    }
     setState(() {
       loading = true;
       error = null;
@@ -323,29 +330,30 @@ class _CheckoutState extends ConsumerState<DemoCheckoutScreen> {
       final address = _rows(household['addresses'])
           .firstWhere((a) => a['id'] == addressId);
       if (address['deliverySlotId'] != slotId) {
-        final updated = await api.call(
-          'PATCH',
-          '/household/addresses/$addressId',
-          body: {
-            for (final key in [
-              'label',
-              'streetAddress',
-              'apartment',
-              'entrance',
-              'floor',
-              'intercom',
-              'deliveryInstructions',
-              'landmarks',
-              'isDefault',
-            ])
-              if (address[key] != null) key: address[key],
-            'latitude': num.parse('${address['latitude']}'),
-            'longitude': num.parse('${address['longitude']}'),
-            'version': address['version'] ?? 0,
-            'deliverySlotId': slotId,
-          },
+        address.addAll(
+          await api.call(
+            'PATCH',
+            '/household/addresses/$addressId',
+            body: {
+              for (final key in [
+                'label',
+                'streetAddress',
+                'apartment',
+                'entrance',
+                'floor',
+                'intercom',
+                'deliveryInstructions',
+                'landmarks',
+                'isDefault',
+              ])
+                if (address[key] != null) key: address[key],
+              'latitude': num.parse('${address['latitude']}'),
+              'longitude': num.parse('${address['longitude']}'),
+              'version': address['version'] ?? 0,
+              'deliverySlotId': slotId,
+            },
+          ),
         );
-        address.addAll(updated);
       }
       final result = await api.call(
         'POST',
@@ -353,7 +361,7 @@ class _CheckoutState extends ConsumerState<DemoCheckoutScreen> {
         body: {
           'addressId': addressId,
           'startDate': startDate,
-          'memberIds': selected.toList(),
+          'memberIds': [member!['id']],
           'bonusKzt': int.tryParse(bonuses.text) ?? 0,
           if (promo.text.trim().isNotEmpty) 'promoCode': promo.text.trim(),
         },
@@ -364,231 +372,257 @@ class _CheckoutState extends ConsumerState<DemoCheckoutScreen> {
           loading = false;
         });
       }
-    } catch (e) {
+    } catch (caught) {
       if (mounted) {
         setState(() {
           loading = false;
-          error = _friendly(context, e);
+          error = caught;
         });
       }
     }
   }
 
   Future<void> pay() async {
-    final frozen = quote!;
-    final response = await Navigator.of(context).push<Map<String, dynamic>>(
-      MaterialPageRoute(
-        builder: (_) => _PaymentScreen(
-          amount: frozen['cashKzt'] as num,
-          subtitle: _t(
-            context,
-            'Участников: ${selected.length} · 30 дней',
-            '${selected.length} қатысушы · 30 күн',
-            '${selected.length} participants · 30 days',
-          ),
-          execute: () => ref
-              .read(legacy.apiProvider)
-              .call(
-                'POST',
-                '/subscriptions/checkout',
-                body: {
-                  'quoteId': frozen['id'],
-                  'idempotencyKey': 'mobile-checkout-${frozen['id']}',
-                  'autoRenew': false,
-                },
-              ),
+    if (!agreed) {
+      setState(
+        () => error = const UiText(
+          'Чтобы оплатить, примите условия оферты.',
+          'Төлеу үшін оферта шарттарын қабылдаңыз.',
+          'Accept the offer terms to pay.',
         ),
-      ),
-    );
-    if (response != null && mounted) setState(() => paid = response);
+      );
+      return;
+    }
+    final link = paymentLink;
+    final online = payment['online'] == true;
+    // Browsers block a new tab that opens after waiting for the server.
+    if (!online && link != null) {
+      unawaited(
+        launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication),
+      );
+    }
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      if (online) {
+        await checkout();
+      } else {
+        await request();
+      }
+    } catch (caught) {
+      if (mounted) setState(() => error = caught);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> checkout() async {
+    final result = await ref
+        .read(legacy.apiProvider)
+        .call(
+          'POST',
+          '/subscriptions/checkout',
+          body: {
+            'quoteId': quote!['id'],
+            'idempotencyKey': 'mobile-checkout-${quote!['id']}',
+            'autoRenew': false,
+          },
+        );
+    if (!mounted) return;
+    if (_isPaid(result)) {
+      setState(() => paid = result);
+      return;
+    }
+    final url = '${result['checkoutUrl'] ?? ''}';
+    if (!url.startsWith('https://')) {
+      throw const UiText(
+        'Банк ещё обрабатывает оплату. Проверьте её через минуту.',
+        'Банк төлемді өңдеп жатыр. Бір минуттан кейін тексеріңіз.',
+        'The bank is still processing the payment. Check again in a minute.',
+      );
+    }
+    setState(() => checkoutUrl = url);
+    await openCheckout();
+  }
+
+  Future<void> openCheckout() => launchUrl(
+    Uri.parse(checkoutUrl!),
+    mode: LaunchMode.externalApplication,
+    webOnlyWindowName: '_self',
+  );
+
+  /// Without an online provider staff confirm the payment, so they need to
+  /// know who is paying for what.
+  Future<void> request() async {
+    final address = _rows(household['addresses'])
+        .firstWhere((a) => a['id'] == addressId);
+    final amount = formatKzt(quote!['cashKzt']);
+    await ref
+        .read(legacy.apiProvider)
+        .call(
+          'POST',
+          '/support/threads',
+          body: {
+            'reason': 'OTHER',
+            'subject': _t(
+              context,
+              'Оплата подписки: $amount',
+              'Жазылымды төлеу: $amount',
+              'Subscription payment: $amount',
+            ),
+            'body': _t(
+              context,
+              'Хочу оплатить подписку. Сумма: $amount. Начало: $startDate. Адрес: ${address['streetAddress']}. Расчёт: ${quote!['id']}.',
+              'Жазылымды төлегім келеді. Сома: $amount. Басталуы: $startDate. Мекенжай: ${address['streetAddress']}. Есеп: ${quote!['id']}.',
+              'I want to pay for a subscription. Amount: $amount. Start: $startDate. Address: ${address['streetAddress']}. Quote: ${quote!['id']}.',
+            ),
+            'clientMessageId': 'payment-${quote!['id']}',
+          },
+        );
+    if (mounted) setState(() => requested = true);
+  }
+
+  Future<void> check() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final current = await ref
+          .read(legacy.apiProvider)
+          .callObject('GET', '/subscriptions/current');
+      if (!mounted) return;
+      if (current is Map<String, dynamic> && current.isNotEmpty) {
+        setState(() => paid = current);
+      } else {
+        throw const UiText(
+          'Оплата пока не пришла. Обычно это занимает до минуты.',
+          'Төлем әзірге түскен жоқ. Әдетте бір минутқа дейін созылады.',
+          'The payment has not arrived yet. It usually takes up to a minute.',
+        );
+      }
+    } catch (caught) {
+      if (mounted) setState(() => error = caught);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final addresses = _rows(household['addresses']);
-    final slots = _rows(config['slots']);
-    if (paid != null) {
-      return _CommercePage(
-        title: _t(context, 'Оплачено', 'Төленді', 'Paid'),
-        children: [
-          _Box(
-            color: _peach,
-            child: Column(
-              children: [
-                const JantokIcon(
-                  Icons.check_circle_rounded,
-                  color: _green,
-                  size: 72,
-                ),
-                _gap(),
-                _heading(
-                  _t(
-                    context,
-                    'Ваш рацион оформлен',
-                    'Рационыңыз рәсімделді',
-                    'Your plan is ready',
-                  ),
-                ),
-                Text(
-                  _t(
-                    context,
-                    'Осталось ${paid?['summary']?['remainingDays'] ?? 30} дней питания',
-                    '${paid?['summary']?['remainingDays'] ?? 30} тамақтану күні қалды',
-                    '${paid?['summary']?['remainingDays'] ?? 30} meal days remaining',
-                  ),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                _gap(),
-                Text(
-                  _t(
-                    context,
-                    'Первая доставка: $startDate',
-                    'Алғашқы жеткізу: $startDate',
-                    'First delivery: $startDate',
-                  ),
-                ),
-                _gap(),
-                Text(
-                  '+${_money(paid?['cashbackKzt'] ?? 0)} ${_t(context, 'бонусами', 'бонус', 'in bonuses')}',
-                ),
-              ],
-            ),
-          ),
-          _button(
-            _t(context, 'Открыть календарь', 'Күнтізбені ашу', 'Open calendar'),
-            () {
-              Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                MaterialPageRoute(
-                  builder: (_) => const stage.MainShell(
-                    initialScreen: DemoSubscriptionScreen(),
-                  ),
-                ),
-                (_) => false,
-              );
-            },
-            icon: Icons.calendar_month_rounded,
-          ),
-          _gap(),
-          TextButton(
-            onPressed: () =>
-                Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                  MaterialPageRoute(builder: (_) => const stage.MainShell()),
-                  (_) => false,
-                ),
-            child: Text(_t(context, 'На главную', 'Басты бетке', 'Go home')),
-          ),
-        ],
-      );
-    }
+    if (paid != null) return _paid();
+    if (checkoutUrl != null || requested) return _waiting();
+    final wide = MediaQuery.sizeOf(context).width >= 860;
     return _CommercePage(
-      title: _t(
-        context,
-        'Оформить питание',
-        'Тамақтануды рәсімдеу',
-        'Your meal plan',
-      ),
+      title: _t(context, 'Подписка', 'Жазылым', 'Subscription'),
+      maxWidth: wide ? 1000 : JantokWidth.form,
       loading: loading,
       error: error,
       onRetry: load,
       children: [
-        _Box(
-          color: _peach,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _heading(
-                _t(
-                  context,
-                  'Каждый день — с заботой',
-                  'Күн сайын қамқорлық',
-                  'Care in every meal',
-                ),
-              ),
-              Text(
-                _t(
-                  context,
-                  '30 дней · завтрак, обед и ужин\nОдна утренняя доставка для всей семьи',
-                  '30 күн · таңғы, түскі және кешкі ас\nБүкіл отбасына бір таңғы жеткізу',
-                  '30 days · breakfast, lunch and dinner\nOne morning delivery for the family',
-                ),
-              ),
-            ],
-          ),
-        ),
-        _Box(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _heading(
-                _t(
-                  context,
-                  'Кто будет питаться?',
-                  'Кім тамақтанады?',
-                  'Who is included?',
-                ),
-              ),
-              ..._rows(household['members']).map(
-                (m) => CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text('${m['firstName']}'),
-                  value: selected.contains('${m['id']}'),
-                  onChanged: loading
-                      ? null
-                      : (v) => invalidate(
-                          () => v == true
-                              ? selected.add('${m['id']}')
-                              : selected.remove('${m['id']}'),
-                        ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        _Box(
-          color: _blue,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _heading(_t(context, 'Доставка', 'Жеткізу', 'Delivery')),
-              if (addresses.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: addressId,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: _t(context, 'Адрес', 'Мекенжай', 'Address'),
+        if (household.isNotEmpty && member == null)
+          _Box(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _t(
+                    context,
+                    'Сначала соберите рацион: от возраста зависит цена, от ответов меню.',
+                    'Алдымен рацион құрастырыңыз: баға жасқа, мәзір жауаптарға байланысты.',
+                    'Build your plan first: the price depends on age and the menu on your answers.',
                   ),
-                  items: addresses
-                      .map(
-                        (a) => DropdownMenuItem(
-                          value: '${a['id']}',
-                          child: Text(
-                            '${a['streetAddress']}',
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: loading
-                      ? null
-                      : (v) => invalidate(() => addressId = v),
                 ),
-              TextButton.icon(
-                onPressed: loading
-                    ? null
-                    : () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => const AddressBookScreen(),
-                          ),
-                        );
-                        await load();
-                      },
-                icon: const JantokIcon(Icons.add_location_alt_rounded),
-                label: Text(
+                _gap(),
+                _button(
+                  _t(
+                    context,
+                    'Собрать рацион',
+                    'Рацион құрастыру',
+                    'Build my plan',
+                  ),
+                  () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<void>(builder: (_) => const RationFlow()),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (household.isNotEmpty && wide)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 6,
+                child: Column(children: [_delivery(), _discounts()]),
+              ),
+              const SizedBox(width: 20),
+              Expanded(flex: 5, child: _total()),
+            ],
+          )
+        else if (household.isNotEmpty) ...[
+          _delivery(),
+          _discounts(),
+          _total(),
+        ],
+      ],
+    );
+  }
+
+  Widget _delivery() {
+    final l = AppLocalizations.of(context);
+    final addresses = _rows(household['addresses']);
+    final slots = _rows(config['slots']);
+    return _Box(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading(_t(context, 'Доставка', 'Жеткізу', 'Delivery')),
+          if (addresses.isEmpty) ...[
+            Text(
+              _t(
+                context,
+                'Куда привозить еду? Добавьте адрес в Астане.',
+                'Асты қайда жеткіземіз? Астанадағы мекенжайды қосыңыз.',
+                'Where should we deliver? Add an address in Astana.',
+              ),
+            ),
+            _gap(),
+            _button(
+              _t(context, 'Добавить адрес', 'Мекенжай қосу', 'Add an address'),
+              loading ? null : openAddresses,
+              icon: Icons.add_location_alt_rounded,
+            ),
+          ] else ...[
+            DropdownButtonFormField<String>(
+              key: ValueKey('address-$addressId'),
+              initialValue: addressId,
+              isExpanded: true,
+              borderRadius: BorderRadius.circular(16),
+              decoration: InputDecoration(
+                labelText: _t(context, 'Адрес', 'Мекенжай', 'Address'),
+              ),
+              items: [
+                for (final address in addresses)
+                  DropdownMenuItem(
+                    value: '${address['id']}',
+                    child: Text(
+                      '${address['streetAddress']}',
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+              onChanged: loading
+                  ? null
+                  : (value) => change(() => addressId = value),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: loading ? null : openAddresses,
+                child: Text(
                   _t(
                     context,
                     'Добавить или изменить адрес',
@@ -597,168 +631,377 @@ class _CheckoutState extends ConsumerState<DemoCheckoutScreen> {
                   ),
                 ),
               ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const JantokIcon(Icons.calendar_today_rounded),
-                title: Text(startDate ?? '—'),
-                subtitle: Text(
-                  _t(
+            ),
+            if (slots.isNotEmpty)
+              DropdownButtonFormField<String>(
+                key: ValueKey('slot-$slotId'),
+                initialValue: slotId,
+                isExpanded: true,
+                borderRadius: BorderRadius.circular(16),
+                decoration: InputDecoration(
+                  labelText: _t(
                     context,
-                    'Начало питания',
-                    'Тамақтанудың басталуы',
-                    'Start date',
+                    'Когда привозить',
+                    'Қашан жеткізу керек',
+                    'When to deliver',
                   ),
                 ),
-                onTap: loading ? null : chooseDate,
-              ),
-              if (slots.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: slotId,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    labelText: _t(
-                      context,
-                      'Время доставки',
-                      'Жеткізу уақыты',
-                      'Delivery time',
-                    ),
-                  ),
-                  items: slots
-                      .map(
-                        (s) => DropdownMenuItem(
-                          value: '${s['id']}',
-                          child: Text('${s['name']}'),
+                items: [
+                  for (final slot in slots)
+                    DropdownMenuItem(
+                      value: '${slot['id']}',
+                      child: Text(
+                        toBeginningOfSentenceCase(
+                          stage.deliveryWindowLabel(slot, l),
                         ),
-                      )
-                      .toList(),
-                  onChanged: loading
-                      ? null
-                      : (v) => invalidate(() => slotId = v),
+                      ),
+                    ),
+                ],
+                onChanged: loading
+                    ? null
+                    : (value) => change(() => slotId = value),
+              ),
+            const SizedBox(height: 8),
+          ],
+          if (startDate != null)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              leading: const JantokIcon(Icons.calendar_month_rounded),
+              title: Text(
+                _t(
+                  context,
+                  'Начинаем ${shortDate(context, startDate)}',
+                  '${shortDate(context, startDate)} күні бастаймыз',
+                  'Starting ${shortDate(context, startDate)}',
                 ),
-            ],
+              ),
+              subtitle: Text(
+                _t(
+                  context,
+                  'Первая доставка ${deliveryEvening(context, startDate!)}',
+                  'Алғашқы жеткізу ${deliveryEvening(context, startDate!)}',
+                  'First delivery ${deliveryEvening(context, startDate!)}',
+                ),
+              ),
+              trailing: const JantokIcon(Icons.edit_rounded, size: 18),
+              onTap: loading ? null : chooseDate,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _discounts() => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Card(
+      margin: EdgeInsets.zero,
+      child: ExpansionTile(
+        title: Text(
+          _t(
+            context,
+            'Промокод и бонусы',
+            'Промокод пен бонустар',
+            'Promo code and bonuses',
           ),
+          style: JantokType.action,
         ),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        children: [
+          TextField(
+            controller: promo,
+            textCapitalization: TextCapitalization.characters,
+            decoration: InputDecoration(
+              labelText: _t(context, 'Промокод', 'Промокод', 'Promo code'),
+            ),
+            onChanged: (_) => change(() {}, recalculate: false),
+          ),
+          _gap(),
+          TextField(
+            controller: bonuses,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: _t(
+                context,
+                'Списать бонусы, доступно ${wallet['availableKzt'] ?? 0}',
+                'Бонус жұмсау, қолжетімді: ${wallet['availableKzt'] ?? 0}',
+                'Use bonuses, ${wallet['availableKzt'] ?? 0} available',
+              ),
+            ),
+            onChanged: (_) => change(() {}, recalculate: false),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _total() {
+    final cash = quote?['cashKzt'];
+    final days = options['serviceDaysPerCycle'] ?? 30;
+    final deductions = [
+      (_t(context, 'Скидка', 'Жеңілдік', 'Discount'), quote?['discountKzt']),
+      (_t(context, 'Бонусы', 'Бонустар', 'Bonuses'), quote?['bonusKzt']),
+    ];
+    return _Box(
+      color: JantokColors.goldLight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            _t(
+              context,
+              'Подписка на $days дней',
+              '$days күндік жазылым',
+              '$days-day subscription',
+            ),
+            style: JantokType.card,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _t(
+              context,
+              'Завтрак, обед и ужин каждый день, доставка включена.',
+              'Күн сайын таңғы, түскі және кешкі ас, жеткізу кіреді.',
+              'Breakfast, lunch and dinner every day, delivery included.',
+            ),
+            style: JantokType.body.copyWith(color: JantokColors.muted),
+          ),
+          for (final (label, value) in deductions)
+            if ((num.tryParse('$value') ?? 0) > 0) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(child: Text(label)),
+                  Text('−${formatKzt(value)}', style: JantokType.action),
+                ],
+              ),
+            ],
+          const SizedBox(height: 12),
+          if (cash != null) ...[
+            Text(
+              formatKzt(cash),
+              style: JantokType.screen.copyWith(fontSize: 32, color: _ink),
+            ),
+            const SizedBox(height: 12),
+            ConsentTile(
+              value: agreed,
+              onChanged: (value) => setState(() => agreed = value),
+              parts: const [
+                (UiText('Принимаю ', 'Мен ', 'I accept the '), null),
+                (
+                  UiText(
+                    'условия публичной оферты',
+                    'жария оферта шарттарын',
+                    'public offer terms',
+                  ),
+                  '/offer/',
+                ),
+                (UiText('', ' қабылдаймын', ''), null),
+              ],
+            ),
+            const SizedBox(height: 12),
+            _button(
+              _t(
+                context,
+                'Оплатить ${formatKzt(cash)}',
+                '${formatKzt(cash)} төлеу',
+                'Pay ${formatKzt(cash)}',
+              ),
+              loading ? null : pay,
+              icon: Icons.lock_rounded,
+            ),
+          ] else if (addressId != null && slotId != null)
+            _button(
+              _t(
+                context,
+                'Рассчитать стоимость',
+                'Бағасын есептеу',
+                'Calculate the total',
+              ),
+              loading ? null : calculate,
+            )
+          else
+            Text(
+              _t(
+                context,
+                'Сумма появится, когда вы укажете адрес.',
+                'Мекенжайды көрсеткенде сома шығады.',
+                'The total appears once you give an address.',
+              ),
+              style: JantokType.body.copyWith(color: JantokColors.muted),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _waiting() {
+    final whatsapp = ref.watch(stage.supportWhatsappProvider).value;
+    final link = paymentLink;
+    return _CommercePage(
+      title: _t(context, 'Оплата', 'Төлем', 'Payment'),
+      loading: loading,
+      error: error,
+      children: [
+        const JantokMascot(height: 170, scene: 'care'),
+        _gap(),
         _Box(
-          color: _lavender,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _heading(
-                _t(
-                  context,
-                  'Бонусы и промокод',
-                  'Бонустар мен промокод',
-                  'Bonuses and promo code',
-                ),
+                checkoutUrl != null
+                    ? _t(
+                        context,
+                        'Ждём оплату',
+                        'Төлемді күтеміз',
+                        'Waiting for the payment',
+                      )
+                    : _t(
+                        context,
+                        'Заявка принята',
+                        'Өтінім қабылданды',
+                        'Request received',
+                      ),
               ),
               Text(
-                _t(
-                  context,
-                  'Доступно: ${_money(wallet['availableKzt'])}',
-                  'Қолжетімді: ${_money(wallet['availableKzt'])}',
-                  'Available: ${_money(wallet['availableKzt'])}',
-                ),
+                checkoutUrl != null
+                    ? _t(
+                        context,
+                        'Завершите оплату на странице банка, затем проверьте её здесь.',
+                        'Төлемді банк бетінде аяқтап, осы жерден тексеріңіз.',
+                        'Finish the payment on the bank page, then check it here.',
+                      )
+                    : link != null
+                    ? _t(
+                        context,
+                        'Оплатите ${formatKzt(quote?['cashKzt'])} на открывшейся странице. Мы проверим платёж и включим подписку.',
+                        'Ашылған бетте ${formatKzt(quote?['cashKzt'])} төлеңіз. Төлемді тексеріп, жазылымды қосамыз.',
+                        'Pay ${formatKzt(quote?['cashKzt'])} on the page that opened. We will check the payment and start the subscription.',
+                      )
+                    : _t(
+                        context,
+                        'Онлайн-оплата скоро заработает. Менеджер напишет вам, как оплатить ${formatKzt(quote?['cashKzt'])}, и включит подписку.',
+                        'Онлайн төлем жақында іске қосылады. Менеджер ${formatKzt(quote?['cashKzt'])} қалай төлеу керегін жазып, жазылымды қосады.',
+                        'Online payment is coming soon. A manager will tell you how to pay ${formatKzt(quote?['cashKzt'])} and start the subscription.',
+                      ),
               ),
-              _gap(),
-              TextField(
-                controller: bonuses,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: _t(
-                    context,
-                    'Использовать бонусы',
-                    'Бонустарды пайдалану',
-                    'Use bonuses',
-                  ),
-                ),
-                onChanged: (_) => invalidate(() {}),
-              ),
-              _gap(),
-              TextField(
-                controller: promo,
-                textCapitalization: TextCapitalization.characters,
-                decoration: InputDecoration(
-                  labelText: _t(
-                    context,
-                    'Промокод, если есть',
-                    'Промокод, бар болса',
-                    'Promo code, if any',
-                  ),
-                ),
-                onChanged: (_) => invalidate(() {}),
-              ),
-            ],
-          ),
-        ),
-        if (quote != null)
-          _Box(
-            child: Column(
-              children: [
-                ..._rows(quote!['lines']).map(
-                  (line) => Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _rows(household['members'])
-                                    .where((m) => m['id'] == line['memberId'])
-                                    .firstOrNull?['firstName']
-                                    ?.toString() ??
-                                _t(
-                                  context,
-                                  'Корректировка стоимости',
-                                  'Бағаны түзету',
-                                  'Price adjustment',
-                                ),
-                          ),
-                        ),
-                        Text(_money(line['totalKzt'])),
-                      ],
-                    ),
-                  ),
-                ),
-                const Divider(),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: Text(
-                    _t(context, 'К оплате', 'Төлеуге', 'To pay'),
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  trailing: Text(
-                    _money(quote!['cashKzt']),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 24,
-                    ),
-                  ),
-                ),
+              _gap(16),
+              if (checkoutUrl != null) ...[
                 _button(
                   _t(
                     context,
-                    'Перейти к оплате',
-                    'Төлемге өту',
-                    'Continue to payment',
+                    'Проверить оплату',
+                    'Төлемді тексеру',
+                    'Check the payment',
                   ),
-                  loading ? null : pay,
+                  loading ? null : check,
+                  icon: Icons.refresh_rounded,
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: openCheckout,
+                  child: Text(
+                    _t(
+                      context,
+                      'Открыть страницу оплаты',
+                      'Төлем бетін ашу',
+                      'Open the payment page',
+                    ),
+                  ),
+                ),
+              ] else if (link != null)
+                _button(
+                  _t(
+                    context,
+                    'Открыть страницу оплаты',
+                    'Төлем бетін ашу',
+                    'Open the payment page',
+                  ),
+                  () => launchUrl(
+                    Uri.parse(link),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+              if (whatsapp != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: () => stage.openWhatsappSupport(whatsapp),
+                  icon: const JantokIcon(Icons.chat_rounded),
+                  label: Text(AppLocalizations.of(context).whatsappSupport),
                 ),
               ],
-            ),
-          )
-        else
-          _button(
+            ],
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(
             _t(
               context,
-              'Рассчитать стоимость',
-              'Бағасын есептеу',
-              'Calculate total',
+              'Вернуться в профиль',
+              'Профильге оралу',
+              'Back to the profile',
             ),
-            loading ? null : calculate,
           ),
+        ),
       ],
     );
   }
+
+  Widget _paid() => _CommercePage(
+    title: _t(context, 'Оплачено', 'Төленді', 'Paid'),
+    children: [
+      const JantokMascot(height: 190, scene: 'ready'),
+      _gap(),
+      _Box(
+        color: JantokColors.sageLight,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _heading(
+              _t(
+                context,
+                'Подписка оформлена',
+                'Жазылым рәсімделді',
+                'You are subscribed',
+              ),
+            ),
+            Text(
+              _t(
+                context,
+                'Дней питания: ${paid?['summary']?['remainingDays'] ?? 30}. Первая доставка ${deliveryEvening(context, startDate!)}.',
+                'Тамақтану күндері: ${paid?['summary']?['remainingDays'] ?? 30}. Алғашқы жеткізу ${deliveryEvening(context, startDate!)}.',
+                'Meal days: ${paid?['summary']?['remainingDays'] ?? 30}. First delivery ${deliveryEvening(context, startDate!)}.',
+              ),
+            ),
+            if ((num.tryParse('${paid?['cashbackKzt']}') ?? 0) > 0)
+              Text(
+                _t(
+                  context,
+                  'Начислили бонусов: ${paid?['cashbackKzt']}',
+                  'Есептелген бонус: ${paid?['cashbackKzt']}',
+                  'Bonuses earned: ${paid?['cashbackKzt']}',
+                ),
+              ),
+          ],
+        ),
+      ),
+      _button(
+        _t(context, 'Открыть календарь', 'Күнтізбені ашу', 'Open the calendar'),
+        () => Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => const SubscriptionCalendarScreen(),
+          ),
+        ),
+        icon: Icons.calendar_month_rounded,
+      ),
+    ],
+  );
 }
+
+bool _isPaid(Map<String, dynamic> result) =>
+    ['ACTIVE', 'PAID', 'CAPTURED'].contains('${result['status']}') ||
+    result['paymentStatus'] == 'CAPTURED';
 
 class _PaymentScreen extends StatefulWidget {
   const _PaymentScreen({
@@ -775,7 +1018,7 @@ class _PaymentScreen extends StatefulWidget {
 
 class _PaymentState extends State<_PaymentScreen> {
   bool busy = false;
-  String? error;
+  Object? error;
   Future<void> pay() async {
     setState(() {
       busy = true;
@@ -784,21 +1027,28 @@ class _PaymentState extends State<_PaymentScreen> {
     try {
       final result = await widget.execute();
       if (!mounted) return;
-      if (['ACTIVE', 'PAID', 'CAPTURED'].contains('${result['status']}') ||
-          result['paymentStatus'] == 'CAPTURED') {
+      final url = '${result['checkoutUrl'] ?? ''}';
+      if (_isPaid(result)) {
         Navigator.pop(context, result);
       } else {
+        if (url.startsWith('https://')) {
+          await launchUrl(
+            Uri.parse(url),
+            mode: LaunchMode.externalApplication,
+            webOnlyWindowName: '_self',
+          );
+          if (!mounted) return;
+        }
         setState(
-          () => error = _t(
-            context,
-            'Уточняем результат. Нажмите повторить: проверим ту же оплату.',
-            'Нәтижені тексеріп жатырмыз. Сол төлемді тексеру үшін қайталаңыз.',
-            'Confirmation is pending. Retry to check the same payment.',
+          () => error = const UiText(
+            'Ждём подтверждения оплаты. Нажмите «Оплатить» ещё раз: проверим тот же платёж, второй раз деньги не спишутся.',
+            'Төлемнің расталуын күтудеміз. «Төлеу» батырмасын қайта басыңыз: сол төлемді тексереміз, ақша екінші рет алынбайды.',
+            'Waiting for confirmation. Press Pay again to check the same payment; you will not be charged twice.',
           ),
         );
       }
     } catch (e) {
-      if (mounted) setState(() => error = _friendly(context, e));
+      if (mounted) setState(() => error = e);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -824,7 +1074,7 @@ class _PaymentState extends State<_PaymentScreen> {
               _gap(20),
               Text(_t(context, 'К оплате', 'Төлеуге', 'To pay')),
               Text(
-                _money(widget.amount),
+                formatKzt(widget.amount),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
@@ -841,37 +1091,22 @@ class _PaymentState extends State<_PaymentScreen> {
           busy ? null : pay,
           icon: Icons.lock_rounded,
         ),
-        _gap(),
-        Text(
-          _t(
-            context,
-            'Тестовая оплата. Деньги не списываются.',
-            'Сынақ төлемі. Ақша алынбайды.',
-            'Test payment. No money will be charged.',
-          ),
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 12,
-            color: JantokColors.muted,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
       ],
     ),
   );
 }
 
-class DemoAddonsScreen extends ConsumerStatefulWidget {
-  const DemoAddonsScreen({super.key});
+class AddonsCatalogScreen extends ConsumerStatefulWidget {
+  const AddonsCatalogScreen({super.key});
   @override
-  ConsumerState<DemoAddonsScreen> createState() => _AddonsState();
+  ConsumerState<AddonsCatalogScreen> createState() => _AddonsState();
 }
 
-class _AddonsState extends ConsumerState<DemoAddonsScreen> {
+class _AddonsState extends ConsumerState<AddonsCatalogScreen> {
   List<Map<String, dynamic>> items = [];
   Map<String, dynamic> subscription = {}, wallet = {};
   bool loading = true;
-  String? error;
+  Object? error;
   @override
   void initState() {
     super.initState();
@@ -908,7 +1143,7 @@ class _AddonsState extends ConsumerState<DemoAddonsScreen> {
       if (mounted) {
         setState(() {
           loading = false;
-          error = _friendly(context, e);
+          error = e;
         });
       }
     }
@@ -923,8 +1158,7 @@ class _AddonsState extends ConsumerState<DemoAddonsScreen> {
         .toList();
     if (participants.isEmpty || days.isEmpty) {
       setState(
-        () => error = _t(
-          context,
+        () => error = const UiText(
           'Сначала оформите подписку с доступными днями питания.',
           'Алдымен тамақтану күндері бар жазылымды рәсімдеңіз.',
           'First activate a subscription with available meal days.',
@@ -1001,7 +1235,7 @@ class _AddonsState extends ConsumerState<DemoAddonsScreen> {
           builder: (_) => _PaymentScreen(
             amount: cash,
             subtitle:
-                '${_localized(context, item, 'name')} × $quantity${recurring ? ' · ${chosenDates.length} ${_t(context, 'дней', 'күн', 'days')}' : ''}\n${participant['member']?['firstName'] ?? ''}',
+                '${_localized(context, item, 'name')} × $quantity${recurring ? ' · ${chosenDates.length} ${_t(context, 'дней', 'күн', 'days')}' : ''}',
             execute: () => recurring
                 ? api.call(
                     'POST',
@@ -1049,7 +1283,7 @@ class _AddonsState extends ConsumerState<DemoAddonsScreen> {
       if (mounted) {
         setState(() {
           loading = false;
-          error = _friendly(context, e);
+          error = e;
         });
       }
     }
@@ -1063,6 +1297,7 @@ class _AddonsState extends ConsumerState<DemoAddonsScreen> {
       'Рационыңызға қосымша',
       'A little extra',
     ),
+    maxWidth: JantokWidth.page,
     loading: loading,
     error: error,
     onRetry: load,
@@ -1083,9 +1318,9 @@ class _AddonsState extends ConsumerState<DemoAddonsScreen> {
             Text(
               _t(
                 context,
-                'Молоко, фрукты и перекусы вместе с вашей доставкой. Выберите получателя — мы проверим ограничения.',
-                'Сүт, жемістер және тіскебасарлар жеткізуіңізбен бірге. Алушыны таңдаңыз — шектеулерін тексереміз.',
-                'Milk, fruit and snacks with your delivery. Choose a recipient so we can check dietary restrictions.',
+                'Молоко, фрукты и перекусы вместе с вашей доставкой. Проверим их по вашим аллергиям.',
+                'Сүт, жемістер және тіскебасарлар жеткізуіңізбен бірге келеді. Аллергияңыз бойынша тексереміз.',
+                'Milk, fruit and snacks with your delivery. We check them against your allergies.',
               ),
             ),
           ],
@@ -1101,80 +1336,89 @@ class _AddonsState extends ConsumerState<DemoAddonsScreen> {
           ),
           () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (_) => const DemoCheckoutScreen()),
+            MaterialPageRoute(
+              builder: (_) => const SubscriptionCheckoutScreen(),
+            ),
           ).then((_) => load()),
         ),
-      ...items.map(
-        (item) => _Box(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (item['photoUrl'] != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    '${item['photoUrl']}',
-                    height: 170,
-                    width: double.infinity,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, e, st) => Container(
-                      height: 120,
-                      color: _peach,
-                      child: const Center(
-                        child: JantokIcon(
-                          Icons.restaurant_rounded,
-                          size: 42,
-                          color: _green,
+      JantokGrid(
+        minTileWidth: 280,
+        maxColumns: 3,
+        runSpacing: 0,
+        children: [
+          for (final item in items)
+            _Box(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (item['photoUrl'] != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Image.network(
+                        '${item['photoUrl']}',
+                        height: 170,
+                        width: double.infinity,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, e, st) => Container(
+                          height: 120,
+                          color: _peach,
+                          child: const Center(
+                            child: JantokIcon(
+                              Icons.restaurant_rounded,
+                              size: 42,
+                              color: _green,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ),
-              _gap(),
-              _heading(_localized(context, item, 'name')),
-              if (_localized(context, item, 'description').isNotEmpty)
-                Text(_localized(context, item, 'description')),
-              _gap(),
-              if (_localized(context, item, 'composition').isNotEmpty)
-                Text(
-                  '${_t(context, 'Состав', 'Құрамы', 'Ingredients')}: ${_localized(context, item, 'composition')}',
-                  style: const TextStyle(
-                    color: JantokColors.muted,
-                    fontSize: 14,
-                  ),
-                ),
-              _gap(),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _money(item['priceKzt']),
+                  _gap(),
+                  _heading(_localized(context, item, 'name')),
+                  if (_localized(context, item, 'description').isNotEmpty)
+                    Text(_localized(context, item, 'description')),
+                  _gap(),
+                  if (_localized(context, item, 'composition').isNotEmpty)
+                    Text(
+                      '${_t(context, 'Состав', 'Құрамы', 'Ingredients')}: ${_localized(context, item, 'composition')}',
                       style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w800,
+                        color: JantokColors.muted,
+                        fontSize: 14,
                       ),
                     ),
-                  ),
-                  FilledButton(
-                    onPressed: loading || (item['stockUnits'] as num? ?? 0) <= 0
-                        ? null
-                        : () => select(item),
-                    child: Text(
-                      (item['stockUnits'] as num? ?? 0) > 0
-                          ? _t(context, 'Добавить', 'Қосу', 'Add')
-                          : _t(
-                              context,
-                              'Нет в наличии',
-                              'Қолда жоқ',
-                              'Out of stock',
-                            ),
-                    ),
+                  _gap(),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          formatKzt(item['priceKzt']),
+                          style: const TextStyle(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed:
+                            loading || (item['stockUnits'] as num? ?? 0) <= 0
+                            ? null
+                            : () => select(item),
+                        child: Text(
+                          (item['stockUnits'] as num? ?? 0) > 0
+                              ? _t(context, 'Добавить', 'Қосу', 'Add')
+                              : _t(
+                                  context,
+                                  'Нет в наличии',
+                                  'Қолда жоқ',
+                                  'Out of stock',
+                                ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
       if (items.isEmpty && !loading)
         _Box(
@@ -1215,9 +1459,8 @@ class _AddonChoiceState extends State<_AddonChoice> {
   void initState() {
     super.initState();
     date = _date(widget.days.first['serviceDate']);
-    if (widget.participants.length == 1) {
-      participantId = '${widget.participants.first['id']}';
-    }
+    // One account is one person.
+    participantId = '${widget.participants.first['id']}';
   }
 
   @override
@@ -1254,39 +1497,21 @@ class _AddonChoiceState extends State<_AddonChoice> {
           children: [
             _heading(_localized(context, widget.item, 'name')),
             DropdownButtonFormField<String>(
-              initialValue: participantId,
-              isExpanded: true,
-              decoration: InputDecoration(
-                labelText: _t(context, 'Для кого', 'Кімге', 'Recipient'),
-              ),
-              items: widget.participants
-                  .map(
-                    (p) => DropdownMenuItem(
-                      value: '${p['id']}',
-                      child: Text(
-                        '${p['member']?['firstName'] ?? p['guest']?['displayName'] ?? ''}',
-                      ),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() => participantId = v),
-            ),
-            _gap(),
-            DropdownButtonFormField<String>(
               initialValue: date,
+              borderRadius: BorderRadius.circular(16),
               decoration: InputDecoration(
                 labelText: _t(
                   context,
-                  'Дата доставки',
-                  'Жеткізу күні',
-                  'Delivery date',
+                  'На какой день',
+                  'Қай күнге',
+                  'For which day',
                 ),
               ),
               items: widget.days
                   .map(
                     (d) => DropdownMenuItem(
                       value: _date(d['serviceDate']),
-                      child: Text(_date(d['serviceDate'])),
+                      child: Text(shortDate(context, d['serviceDate'])),
                     ),
                   )
                   .toList(),
@@ -1320,7 +1545,7 @@ class _AddonChoiceState extends State<_AddonChoice> {
               ],
             ),
             SwitchListTile(
-              contentPadding: EdgeInsets.zero,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               value: recurring,
               onChanged: (v) => setState(() => recurring = v),
               title: Text(
@@ -1352,15 +1577,15 @@ class _AddonChoiceState extends State<_AddonChoice> {
                 ),
                 helperText: _t(
                   context,
-                  'Доступно ${_money(widget.availableBonuses)}',
-                  'Қолжетімді ${_money(widget.availableBonuses)}',
-                  'Available ${_money(widget.availableBonuses)}',
+                  'Доступно ${formatKzt(widget.availableBonuses)}',
+                  'Қолжетімді ${formatKzt(widget.availableBonuses)}',
+                  'Available ${formatKzt(widget.availableBonuses)}',
                 ),
               ),
             ),
             _gap(),
             Text(
-              '${_t(context, 'Стоимость', 'Бағасы', 'Total')}: ${_money(total)} · $count ${_t(context, 'доставок', 'жеткізу', 'deliveries')}',
+              '${_t(context, 'Стоимость', 'Бағасы', 'Total')}: ${formatKzt(total)} · $count ${_t(context, 'доставок', 'жеткізу', 'deliveries')}',
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             _gap(),
@@ -1385,17 +1610,18 @@ class _AddonChoiceState extends State<_AddonChoice> {
   }
 }
 
-class DemoSubscriptionScreen extends ConsumerStatefulWidget {
-  const DemoSubscriptionScreen({super.key});
+class SubscriptionCalendarScreen extends ConsumerStatefulWidget {
+  const SubscriptionCalendarScreen({super.key});
   @override
-  ConsumerState<DemoSubscriptionScreen> createState() => _SubscriptionState();
+  ConsumerState<SubscriptionCalendarScreen> createState() =>
+      _SubscriptionState();
 }
 
-class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
+class _SubscriptionState extends ConsumerState<SubscriptionCalendarScreen>
     with WidgetsBindingObserver {
   Map<String, dynamic> subscription = {}, options = {};
   bool loading = true, busy = false;
-  String? error;
+  Object? error;
   Timer? timer;
   final Map<String, String> keys = {};
   @override
@@ -1452,7 +1678,7 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
       if (mounted && !quiet) {
         setState(() {
           loading = false;
-          error = _friendly(context, e);
+          error = e;
         });
       }
     }
@@ -1493,7 +1719,7 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
         );
       }
     } catch (e) {
-      if (mounted) setState(() => error = _friendly(context, e));
+      if (mounted) setState(() => error = e);
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -1606,7 +1832,7 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
               .map(
                 (d) => SimpleDialogOption(
                   onPressed: () => Navigator.pop(c, _date(d['serviceDate'])),
-                  child: Text(_date(d['serviceDate'])),
+                  child: Text(shortDate(c, d['serviceDate'])),
                 ),
               )
               .toList(),
@@ -1684,6 +1910,7 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
     );
     return _CommercePage(
       title: _t(context, 'Моя подписка', 'Менің жазылымым', 'My subscription'),
+      maxWidth: JantokWidth.page,
       loading: loading || busy,
       error: error,
       onRetry: () => load(),
@@ -1722,7 +1949,9 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
             ),
             () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const DemoCheckoutScreen()),
+              MaterialPageRoute(
+                builder: (_) => const SubscriptionCheckoutScreen(),
+              ),
             ).then((_) => load()),
           ),
         ],
@@ -1753,7 +1982,12 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
                 ),
                 _gap(),
                 Text(
-                  '${_t(context, 'До', 'Дейін', 'Through')} ${_date(summary['currentEndDate'] ?? subscription['currentEndDate'])}',
+                  _t(
+                    context,
+                    'До ${shortDate(context, summary['currentEndDate'] ?? subscription['currentEndDate'])}',
+                    'Соңғы күні: ${shortDate(context, summary['currentEndDate'] ?? subscription['currentEndDate'])}',
+                    'Until ${shortDate(context, summary['currentEndDate'] ?? subscription['currentEndDate'])}',
+                  ),
                 ),
               ],
             ),
@@ -1772,7 +2006,14 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
                   ),
                 ),
                 Text(
-                  '${summary['nextServiceDate'] ?? '—'}',
+                  summary['nextServiceDate'] == null
+                      ? '—'
+                      : toBeginningOfSentenceCase(
+                          deliveryEvening(
+                            context,
+                            _date(summary['nextServiceDate']),
+                          ),
+                        ),
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
@@ -1868,7 +2109,7 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
             ),
             () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const DemoAddonsScreen()),
+              MaterialPageRoute(builder: (_) => const AddonsCatalogScreen()),
             ).then((_) => load()),
             icon: Icons.add_shopping_cart_rounded,
           ),
@@ -1881,58 +2122,70 @@ class _SubscriptionState extends ConsumerState<DemoSubscriptionScreen>
               'Meal calendar',
             ),
           ),
-          ...days.map(
-            (day) => _Box(
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: day['status'] == 'DELIVERED'
-                          ? JantokColors.sageLight
-                          : _blue,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: JantokIcon(
-                      day['status'] == 'DELIVERED'
-                          ? Icons.check_rounded
-                          : Icons.restaurant_rounded,
-                      color: _green,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _date(day['serviceDate']),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 16,
+          JantokGrid(
+            minTileWidth: 320,
+            maxColumns: 3,
+            runSpacing: 0,
+            children: [
+              for (final day in days)
+                _Box(
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: day['status'] == 'DELIVERED'
+                              ? JantokColors.sageLight
+                              : _blue,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: JantokIcon(
+                          day['status'] == 'DELIVERED'
+                              ? Icons.check_rounded
+                              : Icons.restaurant_rounded,
+                          color: _green,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              toBeginningOfSentenceCase(
+                                shortDate(
+                                  context,
+                                  day['serviceDate'],
+                                  'EEEE, d MMMM',
+                                ),
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 16,
+                              ),
+                            ),
+                            Text(
+                              status('${day['status']}'),
+                              style: const TextStyle(color: JantokColors.muted),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (day['status'] == 'PLANNED')
+                        IconButton(
+                          onPressed: busy ? null : () => skip(day),
+                          icon: const JantokIcon(Icons.event_busy_rounded),
+                          tooltip: _t(
+                            context,
+                            'Пропустить день',
+                            'Күнді өткізу',
+                            'Skip day',
                           ),
                         ),
-                        Text(
-                          status('${day['status']}'),
-                          style: const TextStyle(color: JantokColors.muted),
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
-                  if (day['status'] == 'PLANNED')
-                    IconButton(
-                      onPressed: busy ? null : () => skip(day),
-                      icon: const JantokIcon(Icons.event_busy_rounded),
-                      tooltip: _t(
-                        context,
-                        'Пропустить день',
-                        'Күнді өткізу',
-                        'Skip day',
-                      ),
-                    ),
-                ],
-              ),
-            ),
+                ),
+            ],
           ),
         ],
       ],

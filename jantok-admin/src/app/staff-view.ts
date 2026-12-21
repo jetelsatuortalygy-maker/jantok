@@ -6,9 +6,10 @@ const col = (key: string, label: string, kind?: StaffColumn["kind"]): StaffColum
 // from the API; an unavailable field is shown as an em dash.
 export const staffColumns: Record<string, StaffColumn[]> = {
   meals: [col("photoUrl", "Фото", "image"), col("mealName", "Блюдо"), col("mealType", "Приём пищи"), col("active", "В меню", "status"), col("compositionVerified", "Состав проверен"), col("caloriesKcal", "ккал", "number"), col("nutritionSummary", "Б / Ж / У, г")],
+  customers: [col("customerFullName", "Клиент"), col("phone", "Телефон"), col("status", "Аккаунт", "status"), col("subscriptionStatus", "Подписка", "status"), col("allergySummary", "Аллергии"), col("createdAt", "Регистрация", "date")],
+  menus: [col("serviceDate", "День питания", "date"), col("status", "Статус", "status"), col("_count.options", "Блюд на выбор", "number"), col("publishedAt", "Опубликовано", "date")],
+  exports: [col("createdAt", "Создан", "date"), col("reportType", "Отчёт"), col("format", "Формат"), col("status", "Статус", "status"), col("rowCount", "Строк", "number"), col("expiresAt", "Хранится до", "date")],
   subscriptions: [col("household.owner.firstName", "Клиент"), col("status", "Статус", "status"), col("summary.paidDays", "Оплачено", "number"), col("summary.deliveredDays", "Доставлено", "number"), col("summary.remainingDays", "Осталось", "number"), col("currentEndDate", "До", "date")],
-  members: [col("firstName", "Участник"), col("household.owner.phone", "Аккаунт"), col("questionnaireState", "Анкета"), col("allergyNames", "Ограничения"), col("updatedAt", "Обновлено", "date")],
-  households: [col("owner.firstName", "Семья"), col("owner.phone", "Телефон"), col("onboardingStep", "Этап"), col("onboardingDraft.step", "Черновик"), col("onboardingDraft.updatedAt", "Сохранён", "date")],
   tasks: [col("member.firstName", "Участник"), col("type", "Задача"), col("status", "Статус", "status"), col("createdAt", "Создана", "date")],
   inventory: [col("ingredient.nameRu", "Ингредиент"), col("ingredient.inventoryUnit", "Ед."), col("storageLocation.name", "Хранение"), col("supplier.name", "Поставщик"), col("onHandQuantity", "Факт", "number"), col("availableQuantity", "Доступно", "number"), col("forecast", "Прогноз по плану")],
   purchases: [col("number", "Заявка"), col("supplier.name", "Поставщик"), col("status", "Статус", "status"), col("orderedAt", "Отправлена", "date"), col("receivedAt", "Принята", "date")],
@@ -18,22 +19,19 @@ export const staffColumns: Record<string, StaffColumn[]> = {
   reviews: [col("mealName", "Блюдо"), col("rating", "Оценка", "number"), col("comment", "Текст"), col("createdAt", "Дата", "date"), col("status", "Статус", "status")],
   addons: [col("nameRu", "Товар"), col("category.nameRu", "Категория"), col("priceKzt", "Цена, ₸", "money"), col("allergens", "Аллергены"), col("active", "Публикация", "status")],
   notifications: [col("eventCode", "Шаблон"), col("locale", "Язык"), col("version", "Версия"), col("status", "Статус", "status"), col("titleTemplate", "Заголовок")],
-  notificationLog: [col("createdAt", "Время", "date"), col("eventCode", "Шаблон"), col("serviceMessage", "Тип"), col("locale", "Язык"), col("status", "Статус", "status"), col("sentAt", "Отправлено", "date")],
   payments: [col("customerName", "Клиент"), col("amountKzt", "Сумма", "money"), col("paymentMethodName", "Способ"), col("status", "Статус", "status"), col("receiptStatus", "Чек"), col("createdAt", "Время", "date")],
   refunds: [col("createdAt", "Время", "date"), col("customerName", "Клиент"), col("refundTotal", "Сумма", "money"), col("status", "Статус", "status")],
   promocodes: [col("code", "Код"), col("discount", "Скидка"), col("validFrom", "Начало", "date"), col("validTo", "Конец", "date"), col("totalUseLimit", "Лимит", "number"), col("status", "Статус", "status")],
-  club: [col("nameRu", "Уровень"), col("thresholdPaidCycles", "Порог, циклы", "number"), col("bonusMultiplierBps", "Множитель"), col("status", "Статус", "status")],
   employees: [col("employeeName", "Сотрудник"), col("roleNames", "Роль"), col("status", "Статус", "status"), col("updatedAt", "Последнее изменение", "date")],
   audit: [col("occurredAt", "Время", "date"), col("actorName", "Сотрудник"), col("entityType", "Раздел"), col("action", "Действие"), col("reason", "Причина")],
   settings: [col("groupCode", "Раздел"), col("key", "Условие"), col("version", "Версия", "number"), col("status", "Статус", "status"), col("effectiveAt", "Действует с", "date")],
-  orders: [col("serviceDate", "Дата", "date"), col("status", "Статус", "status"), col("financialStatus", "Оплата", "status"), col("dispatchAt", "Передача", "date")],
 };
 
 const statusRu: Record<string, string> = {
   ACTIVE: "Активен", APPROVED: "Действует", PUBLISHED: "Опубликован",
   WARNING_STOCK: "С предупреждениями", LOW_STOCK: "Ниже порога",
-  DRAFT: "Черновик", PAID: "Оплачено", PENDING: "Ожидание",
-  PAUSED: "На паузе", CLOSED: "Закрыто", RESOLVED: "Решено",
+  DRAFT: "Черновик", DEMO: "Тестовый", RETIRED: "Завершён", HIDDEN: "Скрыт", EXPIRED: "Истёк", PAID: "Оплачено", PENDING: "Ожидание",
+  PAUSED: "На паузе", PENDING_PAYMENT: "Ждёт оплаты", BLOCKED: "Заблокирован", CLOSED: "Закрыто", RESOLVED: "Решено",
   ORDERED: "Заказана", PARTIALLY_RECEIVED: "Принята частично", RECEIVED: "Принята",
   OPEN: "Новое", WAITING_FOR_SUPPORT: "В работе", WAITING_FOR_CUSTOMER: "Ждёт клиента",
   IN_PROGRESS: "В работе", READY: "Готово", COMPLETED: "Завершено",
@@ -49,6 +47,10 @@ const statusRu: Record<string, string> = {
   DELIVERY_CREATED: "Курьер вызван", COURIER_ASSIGNED: "Курьер назначен",
   COURIER_PICKED_UP: "Курьер забрал заказ", ON_THE_WAY: "В пути", ARRIVED: "Курьер прибыл",
 };
+const reportRu: Record<string, string> = {
+  FINANCIAL: "Финансы", KITCHEN: "Кухня", INVENTORY: "Склад", CUSTOMERS: "Клиенты",
+  SUBSCRIPTIONS: "Подписки", DELIVERY: "Доставка", WASTE: "Списания", MEALS: "Блюда",
+};
 const reasonRu: Record<string, string> = {
   NOT_DELIVERED: "Доставка не состоялась", LATE: "Опоздание", DAMAGED: "Повреждено",
   TASTE: "Качество блюда", WRONG_MEAL: "Неверное блюдо", OTHER: "Другое",
@@ -61,6 +63,12 @@ const objectAt = (row: Record<string, unknown>, key: string): unknown =>
 export function staffValue(row: Record<string, unknown>, key: string, locale = "ru"): unknown {
   if (key === "nutritionSummary") return [row.proteinGrams, row.fatGrams, row.carbGrams].map(value => Number(value ?? 0).toLocaleString(locale, {maximumFractionDigits: 1})).join(" / ");
   if (key === "questionnaireState") return objectAt(row, "profile.questionnaireCompletedAt") ? "Заполнена" : "В процессе";
+  if (key === "customerFullName") return [row.firstName, row.lastName].filter(Boolean).join(" ") || row.phone;
+  if (key === "subscriptionStatus") return objectAt(row, "household.subscriptions.0.status");
+  if (key === "allergySummary") {
+    const members = (objectAt(row, "household.members") ?? []) as Array<Record<string, unknown>>;
+    return [...new Set(members.map((member) => String(staffValue(member, "allergyNames", locale))))].join("; ") || undefined;
+  }
   if (key === "allergyNames") {
     const allergies = row.allergies as Array<{ allergen?: { nameRu?: string }; freeText?: string; requiresReview?: boolean }> | undefined;
     return allergies?.length ? allergies.map((item) => `${item.allergen?.nameRu ?? item.freeText ?? "Ограничение"}${item.requiresReview ? " · на проверке" : ""}`).join(", ") : objectAt(row, "profile.allergyDeclarationStatus") === "NONE" ? "Нет известных аллергий" : "Не указано";
@@ -127,6 +135,7 @@ export function staffFormat(value: unknown, column: StaffColumn, locale = "ru"):
   if (column.key === "type") return ({ ALLERGY_REVIEW_REQUIRED: "Уточнить аллергию", ALLERGY_PROFILE_CHANGED: "Изменены ограничения", RECOMMENDATION_RECOMPUTE_FAILED: "Проверить подбор рациона" } as Record<string,string>)[String(value)] ?? String(value);
   if (column.key === "profile.goal") return ({ MAINTAIN: "Поддержание веса", LOSE_WEIGHT: "Снижение веса", GAIN_WEIGHT: "Набор веса", SPORT: "Спортивная цель" } as Record<string,string>)[String(value)] ?? String(value);
   if (column.key === "onboardingStep") return ({ FAMILY: "Состав семьи", MEMBERS: "Анкеты", ADDRESS: "Доставка", RECOMMENDATIONS: "Рацион", COMPLETED: "Готово" } as Record<string,string>)[String(value)] ?? String(value);
+  if (column.key === "reportType") return reportRu[String(value)] ?? String(value);
   if (column.key === "reason" && typeof value === "string") return reasonRu[value] ?? value;
   if (column.key === "bonusMultiplierBps") return `${Number(value) / 100}%`;
   if (column.key === "rating") return `${"★".repeat(Math.max(0, Math.min(5, Number(value))))}${"☆".repeat(Math.max(0, 5 - Math.min(5, Number(value))))}`;
@@ -135,7 +144,7 @@ export function staffFormat(value: unknown, column: StaffColumn, locale = "ru"):
   if (column.kind === "number") return Number(value).toLocaleString("ru-RU", { maximumFractionDigits: 2 });
   if (column.kind === "date") {
     const date = new Date(String(value));
-    return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat("ru-RU", column.key === "serviceDate" ? { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Almaty" }).format(date);
+    return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat("ru-RU", ["serviceDate", "birthDate", "currentEndDate"].includes(column.key) ? { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" } : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Almaty" }).format(date);
   }
   if (typeof value === "boolean") return value ? "Да" : "Нет";
   if (typeof value === "object") return "—";
@@ -144,7 +153,9 @@ export function staffFormat(value: unknown, column: StaffColumn, locale = "ru"):
 
 export function staffTitle(sectionId: string, row: Record<string, unknown>, locale = "ru"): string {
   if (sectionId === "meals") return String(staffValue(row, "mealName", locale) ?? "—");
-  const keys = sectionId === "inventory" ? ["ingredient.nameRu", "nameRu"] : sectionId === "support" ? ["subject", "ownerName"] : sectionId === "reviews" ? ["mealName"] : sectionId === "purchases" ? ["number"] : sectionId === "employees" ? ["employeeName"] : sectionId === "payments" ? ["customerName"] : sectionId === "refunds" ? ["customerName"] : ["nameRu", "name", "firstName", "code", "phone", "eventCode", "serviceDate"];
+  const keys = sectionId === "customers" ? ["customerFullName"] : sectionId === "subscriptions" ? ["household.owner.firstName", "household.owner.phone"] : sectionId === "tasks" ? ["member.firstName"] : sectionId === "inventory" ? ["ingredient.nameRu", "nameRu"] : sectionId === "support" ? ["subject", "ownerName"] : sectionId === "reviews" ? ["mealName"] : sectionId === "purchases" ? ["number"] : sectionId === "employees" ? ["employeeName"] : sectionId === "payments" ? ["customerName"] : sectionId === "refunds" ? ["customerName"] : ["nameRu", "name", "firstName", "code", "phone", "eventCode", "serviceDate"];
+  if (sectionId === "exports") return staffFormat(row.reportType, { key: "reportType", label: "" });
+  if (sectionId === "menus") return staffFormat(row.serviceDate, { key: "serviceDate", label: "", kind: "date" });
   return keys.map((key) => staffValue(row, key)).find((value) => typeof value === "string" && value.length > 0) as string ?? "Детали";
 }
 

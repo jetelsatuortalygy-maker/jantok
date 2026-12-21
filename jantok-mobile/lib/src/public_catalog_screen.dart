@@ -3,7 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart' as legacy;
 import 'design_system.dart';
-import 'onboarding_flow.dart' show flowText;
+import 'meal_card.dart';
+import 'texts.dart';
 
 /// Public catalog (prices, programs, sample meals), no sign-in required.
 final publicCatalogProvider =
@@ -15,271 +16,220 @@ final publicCatalogProvider =
             '/public/catalog?locale=${Uri.encodeQueryComponent(locale)}',
             authenticated: false,
           ),
+      // The page has its own Retry button.
+      retry: (_, _) => null,
     );
 
-String formatKzt(num value) {
-  final digits = value.round().abs().toString();
-  final grouped = digits.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => '\u00a0',
-  );
-  return '${value < 0 ? '-' : ''}$grouped\u00a0₸';
-}
+List<Map<String, dynamic>> catalogMeals(Map<String, dynamic> catalog) =>
+    (catalog['meals'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
 
-class PublicCatalogScreen extends ConsumerWidget {
-  const PublicCatalogScreen({super.key, this.onStart});
-  final VoidCallback? onStart;
+/// Loads the public catalog and shows loading and error states around [builder].
+class CatalogBuilder extends ConsumerWidget {
+  const CatalogBuilder({super.key, required this.builder});
+  final Widget Function(BuildContext context, Map<String, dynamic> catalog)
+  builder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final locale = Localizations.localeOf(context).languageCode;
-    final catalog = ref.watch(publicCatalogProvider(locale));
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          flowText(context, 'Меню и цены', 'Мәзір мен баға', 'Menu & prices'),
-        ),
-      ),
-      body: catalog.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  flowText(
-                    context,
-                    'Не удалось загрузить меню. Проверьте интернет.',
-                    'Мәзір жүктелмеді. Интернетті тексеріңіз.',
-                    'Could not load the menu. Check your connection.',
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                OutlinedButton(
-                  onPressed: () =>
-                      ref.invalidate(publicCatalogProvider(locale)),
-                  child: Text(
-                    flowText(context, 'Повторить', 'Қайталау', 'Retry'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        data: (data) => _CatalogBody(data: data, onStart: onStart),
-      ),
+    final provider = publicCatalogProvider(
+      Localizations.localeOf(context).languageCode,
+    );
+    final catalog = ref.watch(provider);
+    return AsyncStateView(
+      loading: catalog.isLoading && !catalog.hasValue,
+      error: catalog.hasValue ? null : catalog.error,
+      onRetry: () => ref.invalidate(provider),
+      child: catalog.hasValue
+          ? builder(context, catalog.requireValue)
+          : const SizedBox.shrink(),
     );
   }
 }
 
-class _CatalogBody extends StatelessWidget {
-  const _CatalogBody({required this.data, this.onStart});
-  final Map<String, dynamic> data;
-  final VoidCallback? onStart;
+/// All dishes by meal type, open to everyone.
+class PublicMenuScreen extends StatefulWidget {
+  const PublicMenuScreen({super.key});
+  @override
+  State<PublicMenuScreen> createState() => _PublicMenuScreenState();
+}
+
+class _PublicMenuScreenState extends State<PublicMenuScreen> {
+  String? type;
 
   @override
-  Widget build(BuildContext context) {
-    final prices = data['prices'] as Map<String, dynamic>?;
-    final programs = (data['programs'] as List? ?? const [])
-        .cast<Map<String, dynamic>>();
-    final meals = (data['meals'] as List? ?? const [])
-        .cast<Map<String, dynamic>>();
-    final days = data['serviceDays'];
-    final theme = Theme.of(context);
-    String mealTitle(String type) => switch (type) {
-      'BREAKFAST' => flowText(context, 'Завтраки', 'Таңғы ас', 'Breakfasts'),
-      'LUNCH' => flowText(context, 'Обеды', 'Түскі ас', 'Lunches'),
-      _ => flowText(context, 'Ужины', 'Кешкі ас', 'Dinners'),
-    };
-    final grouped = <String, List<Map<String, dynamic>>>{};
-    for (final meal in meals) {
-      grouped.putIfAbsent('${meal['mealType']}', () => []).add(meal);
-    }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      children: [
-        Text(
-          flowText(
-            context,
-            'Завтрак, обед и ужин на следующий день привозим вечером. Меню можно менять до 12:00 накануне.',
-            'Келесі күнгі таңғы, түскі және кешкі асты кешке жеткіземіз. Мәзірді алдыңғы күні 12:00-ге дейін өзгертуге болады.',
-            'Breakfast, lunch and dinner for the next day arrive in the evening. Change the menu until 12:00 the day before.',
-          ),
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: JantokColors.muted,
-          ),
-        ),
-        const SizedBox(height: 20),
-        Text(
-          flowText(
-            context,
-            'Варианты питания',
-            'Тамақтану түрлері',
-            'Programs',
-          ),
-          style: theme.textTheme.titleLarge,
-        ),
-        const SizedBox(height: 8),
-        for (final program in programs)
-          Card(
-            child: ListTile(
-              title: Text('${program['title']}'),
-              subtitle: Text('${program['description']}'),
+  Widget build(BuildContext context) => Scaffold(
+    body: SafeArea(
+      bottom: false,
+      child: CatalogBuilder(
+        builder: (context, catalog) {
+          final meals = catalogMeals(catalog);
+          final titles = {
+            'BREAKFAST': flowText(
+              context,
+              'Завтраки',
+              'Таңғы ас',
+              'Breakfasts',
             ),
-          ),
-        if (prices != null) ...[
-          const SizedBox(height: 20),
-          Text(
-            days is int
-                ? flowText(
-                    context,
-                    'Цена за $days дней',
-                    '$days күннің бағасы',
-                    'Price for $days days',
-                  )
-                : flowText(context, 'Цены', 'Баға', 'Prices'),
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
+            'LUNCH': flowText(context, 'Обеды', 'Түскі ас', 'Lunches'),
+            'DINNER': flowText(context, 'Ужины', 'Кешкі ас', 'Dinners'),
+          };
+          return ListView(
+            padding: pagePadding(context, top: 24),
+            children: [
+              Text(
+                flowText(context, 'Меню', 'Мәзір', 'Menu'),
+                style: Theme.of(context).textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                flowText(
+                  context,
+                  'Из этих блюд соберём ваш рацион на каждый день.',
+                  'Осы тағамдардан күн сайынғы рационыңызды құрастырамыз.',
+                  'Your daily plan is put together from these dishes.',
+                ),
+                style: JantokType.body.copyWith(color: JantokColors.muted),
+              ),
+              const SizedBox(height: 16),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  _PriceRow(
-                    flowText(
-                      context,
-                      'Взрослый (18+)',
-                      'Ересек (18+)',
-                      'Adult (18+)',
-                    ),
-                    prices['adultMonthlyKzt'],
+                  ChoiceChip(
+                    label: Text(flowText(context, 'Все', 'Барлығы', 'All')),
+                    selected: type == null,
+                    onSelected: (_) => setState(() => type = null),
                   ),
-                  _PriceRow(
-                    flowText(
-                      context,
-                      'Подросток 13–17',
-                      'Жасөспірім 13–17',
-                      'Teen 13–17',
-                    ),
-                    prices['teenMonthlyKzt'],
-                  ),
-                  _PriceRow(
-                    flowText(
-                      context,
-                      'Ребёнок 6–12',
-                      'Бала 6–12',
-                      'Child 6–12',
-                    ),
-                    prices['childMonthlyKzt'],
-                  ),
-                  _PriceRow(
-                    flowText(context, 'Малыш до 6', '6 жасқа дейін', 'Under 6'),
-                    prices['infantMonthlyKzt'],
-                  ),
-                  if ((prices['secondMemberDiscountBps'] ?? 0) is int &&
-                      (prices['secondMemberDiscountBps'] ?? 0) > 0)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                      child: Text(
-                        flowText(
-                          context,
-                          'Скидка на второго члена семьи ${(prices['secondMemberDiscountBps'] as int) / 100}%, на третьего и далее ${((prices['thirdPlusDiscountBps'] ?? 0) as int) / 100}%.',
-                          'Екінші мүшеге ${(prices['secondMemberDiscountBps'] as int) / 100}%, үшіншіден бастап ${((prices['thirdPlusDiscountBps'] ?? 0) as int) / 100}% жеңілдік.',
-                          '${(prices['secondMemberDiscountBps'] as int) / 100}% off the second member, ${((prices['thirdPlusDiscountBps'] ?? 0) as int) / 100}% off the third and more.',
-                        ),
-                        style: theme.textTheme.bodySmall,
-                      ),
+                  for (final entry in titles.entries)
+                    ChoiceChip(
+                      label: Text(entry.value),
+                      selected: type == entry.key,
+                      onSelected: (_) => setState(() => type = entry.key),
                     ),
                 ],
               ),
-            ),
-          ),
-        ],
-        for (final entry in grouped.entries) ...[
-          const SizedBox(height: 20),
-          Text(mealTitle(entry.key), style: theme.textTheme.titleLarge),
-          const SizedBox(height: 8),
-          for (final meal in entry.value) _MealTile(meal: meal),
-        ],
-        if (onStart != null) ...[
-          const SizedBox(height: 24),
-          FilledButton(
-            onPressed: onStart,
-            child: Text(
-              flowText(
-                context,
-                'Подобрать меню для семьи',
-                'Отбасыма мәзір таңдау',
-                'Plan meals for my family',
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _PriceRow extends StatelessWidget {
-  const _PriceRow(this.label, this.value);
-  final String label;
-  final Object? value;
-  @override
-  Widget build(BuildContext context) => ListTile(
-    dense: true,
-    title: Text(label),
-    trailing: Text(
-      value is num ? formatKzt(value as num) : '—',
-      style: const TextStyle(fontWeight: FontWeight.w700),
+              for (final entry in titles.entries)
+                if (type == null || type == entry.key) ...[
+                  const SizedBox(height: 24),
+                  Text(
+                    entry.value,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 12),
+                  MealGrid(
+                    meals: [
+                      for (final meal in meals)
+                        if (meal['mealType'] == entry.key) meal,
+                    ],
+                  ),
+                ],
+            ],
+          );
+        },
+      ),
     ),
   );
 }
 
-class _MealTile extends StatelessWidget {
-  const _MealTile({required this.meal});
-  final Map<String, dynamic> meal;
+/// Dishes in 2 columns on a phone, up to 4 on a computer.
+class MealGrid extends StatelessWidget {
+  const MealGrid({
+    super.key,
+    required this.meals,
+    this.showSlot = false,
+    this.maxColumns = 4,
+  });
+  final List<Map<String, dynamic>> meals;
+  final bool showSlot;
+  final int maxColumns;
+
   @override
-  Widget build(BuildContext context) {
-    final photo = '${meal['photoUrl'] ?? ''}';
-    return Card(
-      child: ListTile(
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox(
-            width: 56,
-            height: 56,
-            child: photo.startsWith('http')
-                ? Image.network(
-                    photo,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const _MealPlaceholder(),
-                  )
-                : const _MealPlaceholder(),
+  Widget build(BuildContext context) => JantokGrid(
+    minColumns: MediaQuery.sizeOf(context).width < 340 ? 1 : 2,
+    minTileWidth: 190,
+    maxColumns: maxColumns,
+    spacing: MediaQuery.sizeOf(context).width < JantokBreakpoint.tablet
+        ? 12
+        : 16,
+    children: [
+      for (final meal in meals)
+        MealCard(
+          meal: MealView.of(context, meal),
+          showSlot: showSlot,
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => MealInfoScreen(meal: meal)),
           ),
         ),
-        title: Text('${meal['name']}'),
-        subtitle: Text(
-          [
-            if (meal['description'] != null) '${meal['description']}',
-            '${meal['caloriesKcal']} ${flowText(context, 'ккал', 'ккал', 'kcal')}',
-          ].join('\n'),
-        ),
-        isThreeLine: meal['description'] != null,
-      ),
-    );
-  }
+    ],
+  );
 }
 
-class _MealPlaceholder extends StatelessWidget {
-  const _MealPlaceholder();
+/// Two prices: from 18 years and under 18.
+class PriceCards extends StatelessWidget {
+  const PriceCards({super.key, required this.catalog});
+  final Map<String, dynamic> catalog;
+
   @override
-  Widget build(BuildContext context) => Container(
-    color: JantokColors.goldLight,
-    alignment: Alignment.center,
-    child: const JantokIcon(Icons.restaurant_rounded, color: JantokColors.gold),
-  );
+  Widget build(BuildContext context) {
+    final prices = catalog['prices'] as Map<String, dynamic>?;
+    if (prices == null) return const SizedBox.shrink();
+    final days = catalog['serviceDays'] ?? 30;
+    return JantokGrid(
+      minTileWidth: 260,
+      maxColumns: 2,
+      spacing: 12,
+      children: [
+        for (final item in [
+          (
+            flowText(
+              context,
+              'Взрослым, 18+',
+              'Ересектерге, 18+',
+              'Adults, 18+',
+            ),
+            prices['adultMonthlyKzt'],
+            JantokColors.goldLight,
+          ),
+          (
+            flowText(context, 'До 18 лет', '18 жасқа дейін', 'Under 18'),
+            prices['teenMonthlyKzt'],
+            JantokColors.sky,
+          ),
+        ])
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: item.$3,
+              borderRadius: BorderRadius.circular(JantokRadius.card),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.$1, style: JantokType.action),
+                const SizedBox(height: 4),
+                Text(
+                  formatKzt(item.$2),
+                  style: JantokType.screen.copyWith(
+                    fontSize: 28,
+                    color: JantokColors.forest,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  flowText(
+                    context,
+                    '$days дней: завтрак, обед и ужин с доставкой',
+                    '$days күн: таңғы, түскі және кешкі ас, жеткізуімен',
+                    '$days days: breakfast, lunch and dinner, delivered',
+                  ),
+                  style: JantokType.caption.copyWith(color: JantokColors.muted),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }

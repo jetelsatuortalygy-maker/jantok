@@ -42,7 +42,7 @@ FIELDS = {
     "bik": ("БИК", "БСК"),
     "kbe": ("Кбе", "Кбе"),
 }
-OPTIONAL = {"registration", "email", "hours"}
+OPTIONAL = {"email", "hours"}
 EXTRA_PLACEHOLDERS = {
     "whatsapp": ("WhatsApp", "WhatsApp"),
     "vat": ("НДС: включён или не облагается", "ҚҚС: қосылған немесе салынбайды"),
@@ -80,12 +80,21 @@ def values(seller, lang):
     return result
 
 
+def digits(phone):
+    return re.sub(r"\D", "", phone)
+
+
+def link(scheme, target, text):
+    """A link, or the text as is while the detail is empty or a placeholder."""
+    return f'<a href="{scheme}{target}">{text}</a>' if target and "<mark>" not in text else text
+
+
 def support(tokens, index):
     """Support block of the contacts page and the landing page."""
     rows = {
-        "WhatsApp": tokens["whatsapp"],
-        FIELDS["phone"][index]: tokens["phone"],
-        FIELDS["email"][index]: tokens["email"],
+        "WhatsApp": link("https://wa.me/", digits(tokens["whatsapp"]), tokens["whatsapp"]),
+        FIELDS["phone"][index]: link("tel:+", digits(tokens["phone"]), tokens["phone"]),
+        FIELDS["email"][index]: link("mailto:", tokens["email"], tokens["email"]),
         FIELDS["hours"][index]: tokens["hours"],
     }
     return "<br>".join(f"{label}: {value}" for label, value in rows.items() if value)

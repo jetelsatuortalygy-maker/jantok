@@ -25,8 +25,8 @@ import sys, re
 path = sys.argv[1]
 html = open(path, encoding='utf-8').read()
 html = html.replace('<link rel="manifest" href="manifest.json">', '<link rel="manifest" href="/manifest.webmanifest">')
-html = html.replace('<link rel="apple-touch-icon" href="jantok-mark.png">', '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">')
-html = html.replace('<link rel="icon" type="image/png" href="jantok-mark.png"/>', '<link rel="icon" type="image/png" href="/icons/icon-192.png"/>')
+html = html.replace('<link rel="apple-touch-icon" href="icon-512.png">', '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">')
+html = html.replace('<link rel="icon" type="image/png" href="icon-512.png"/>', '<link rel="icon" type="image/png" href="/icons/icon-192.png"/>')
 html = re.sub(r'<title>.*?</title>', '<title>JanTok</title>', html)
 html = html.replace('</head>', '  <meta name="theme-color" content="#1E7B55">\n  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(function(){});</script>\n</head>', 1)
 open(path, 'w', encoding='utf-8').write(html)

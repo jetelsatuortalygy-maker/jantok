@@ -675,6 +675,7 @@ export class AdminResourceService {
               },
             },
             user: { select: { firstName: true, lastName: true } },
+            credential: { select: { updatedAt: true } },
           },
           orderBy: { createdAt: 'desc' },
           skip,

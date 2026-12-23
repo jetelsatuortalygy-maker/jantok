@@ -163,6 +163,8 @@ sed -i -e '/^DEMO_REGISTRATION_ENABLED=/d' -e '/^DEMO_STATIC_OTP_CODES=/d' \
   -e '/^DEMO_STAFF_PASSWORD=/d' -e '/^OTP_LOCAL_ALLOWED_PHONES=/d' \
   -e 's/^OTP_PROVIDER_MODE=local$/OTP_PROVIDER_MODE=unconfigured/' \
   -e 's/^DELIVERY_PROVIDER_MODE=local$/DELIVERY_PROVIDER_MODE=unconfigured/' .env
+# Codes live 20 minutes: some SMS take ten minutes or more to arrive.
+sed -i 's/^OTP_TTL_SECONDS=300$/OTP_TTL_SECONDS=1200/' .env
 # The brand is JanTok; the old sender name would make Mobizon refuse the SMS.
 sed -i -E "s/^MOBIZON_SENDER='?Zhantok'?\$/MOBIZON_SENDER=/" .env
 rm -f /root/jantok-admin-login.txt
@@ -218,9 +220,9 @@ log "Status"
 echo
 echo "Сайт и приложение: https://$DOMAIN  (приложение: https://$DOMAIN/app/)"
 echo "Админка:           https://$ADMIN_DOMAIN"
-if ! grep -Eq "^OTP_PROVIDER_MODE='?mobizon" .env; then
+if ! grep -Eq "^OTP_PROVIDER_MODE='?(mobizon|autocall)" .env; then
   echo
-  echo "Вход клиентов по СМС ещё не подключён. Чтобы ввести ключи Mobizon и Яндекс Доставки, запустите:"
+  echo "Вход клиентов по СМС ещё не подключён. Чтобы ввести ключи СМС и Яндекс Доставки, запустите:"
   echo "  bash $APP_DIR/deploy/jso/set-keys.sh"
 fi
 if [[ -z $("${COMPOSE[@]}" exec -T backend node dist/staff-password.js admins </dev/null 2>/dev/null || true) ]]; then

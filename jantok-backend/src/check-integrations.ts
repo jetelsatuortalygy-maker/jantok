@@ -1,3 +1,4 @@
+import { sendAutocallCode } from './modules/auth/autocall-sms.client.js';
 import { MobizonSmsClient } from './modules/auth/mobizon-sms.client.js';
 import { YandexDeliveryProvider } from './modules/delivery/yandex-delivery-provider.js';
 import type { DeliveryPoint } from './modules/delivery/delivery-provider.js';
@@ -15,6 +16,11 @@ const say = (text: string) => process.stdout.write(`${text}\n`);
 async function sms(phone = '') {
   if (!/^\+77\d{9}$/.test(phone))
     throw new Error('Укажите номер в виде +77011234567');
+  if (process.env.OTP_PROVIDER_MODE === 'autocall') {
+    await sendAutocallCode(phone, '123456', `check-${Date.now()}`);
+    say(`СМС отправлена через AutoCall на ${phone}, код в ней 123456`);
+    return;
+  }
   if (!process.env.MOBIZON_API_KEY)
     throw new Error('Переменная MOBIZON_API_KEY пустая');
   const client = MobizonSmsClient.fromEnvironment();

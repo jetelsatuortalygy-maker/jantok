@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { REDIS } from '../../redis/redis.module.js';
+import { AutocallError, sendAutocallCode } from './autocall-sms.client.js';
 import { MobizonError, MobizonSmsClient } from './mobizon-sms.client.js';
 
 export const OTP_PROVIDER = Symbol('OTP_PROVIDER');
@@ -54,6 +55,40 @@ export class UnconfiguredOtpProvider implements OtpProvider {
       code: 'OTP_PROVIDER_NOT_CONFIGURED',
       message: 'The SMS provider has not been configured for this environment',
     });
+  }
+
+  async readDevelopmentInbox() {
+    return null;
+  }
+}
+
+@Injectable()
+export class AutocallOtpProvider implements OtpProvider {
+  private readonly logger = new Logger(AutocallOtpProvider.name);
+
+  async send(phone: string, challengeId: string, code: string) {
+    try {
+      await sendAutocallCode(phone, code, challengeId);
+    } catch (error) {
+      // Neither the phone nor the code may reach the logs.
+      this.logger.error(
+        `SMS for challenge ${challengeId} was not sent: AutoCall ${
+          error instanceof AutocallError ? error.message : 'unexpected error'
+        }`,
+      );
+      if (
+        error instanceof AutocallError &&
+        ['country_not_allowed', 'number_blocked'].includes(error.reason)
+      )
+        throw new BadRequestException({
+          code: 'INVALID_PHONE',
+          message: 'The SMS provider rejected this phone number',
+        });
+      throw new ServiceUnavailableException({
+        code: 'SMS_SEND_FAILED',
+        message: 'The SMS code could not be sent',
+      });
+    }
   }
 
   async readDevelopmentInbox() {

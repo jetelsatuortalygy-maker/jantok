@@ -32,6 +32,8 @@ Interface: `OtpProvider.send()` и local-only `readDevelopmentInbox()`.
 
 Local mode сохраняет plaintext OTP в Redis только на TTL challenge и только для allowlisted synthetic phones. PostgreSQL хранит HMAC, а не код. Dev inbox требует отдельный header token.
 
+AutoCall (<https://autocall.kz/sms-otp>): `OTP_PROVIDER_MODE=autocall`, `POST /otp/sms` со своим кодом, проверка кода у нас. С настоящим API ещё не проверено.
+
 Mobizon (<https://mobizon.kz/help/api-docs/message>): `POST /service/message/sendsmsmessage`. Ключ передаётся в query, поэтому URL никогда не логируется. Если СМС не ушла, challenge аннулируется и клиент может сразу повторить. Ошибки для клиента: `INVALID_PHONE`, `SMS_SEND_FAILED`. Причина с кодом Mobizon пишется в лог backend без номера и кода.
 
 ## Payments

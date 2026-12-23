@@ -113,27 +113,18 @@ export class AuthService {
     const code = String(randomInt(10 ** length)).padStart(length, '0');
     const ttl = this.number('OTP_TTL_SECONDS', 300);
     const resend = this.number('OTP_RESEND_SECONDS', 60);
-    const challenge = await this.prisma.$transaction(async (tx) => {
-      await tx.otpChallenge.updateMany({
-        where: {
-          phone,
-          deviceId: dto.deviceId,
-          consumedAt: null,
-          invalidatedAt: null,
-        },
-        data: { invalidatedAt: new Date() },
-      });
-      return tx.otpChallenge.create({
-        data: {
-          phone,
-          deviceId: dto.deviceId,
-          requestIp: ip,
-          codeHash: this.hash(`${phone}:${code}`),
-          maxAttempts: this.number('OTP_MAX_ATTEMPTS', 5),
-          expiresAt: new Date(Date.now() + ttl * 1000),
-          resendAfter: new Date(Date.now() + resend * 1000),
-        },
-      });
+    // Earlier codes stay valid until they expire: a slow SMS may arrive after
+    // the customer has already asked for another one.
+    const challenge = await this.prisma.otpChallenge.create({
+      data: {
+        phone,
+        deviceId: dto.deviceId,
+        requestIp: ip,
+        codeHash: this.hash(`${phone}:${code}`),
+        maxAttempts: this.number('OTP_MAX_ATTEMPTS', 5),
+        expiresAt: new Date(Date.now() + ttl * 1000),
+        resendAfter: new Date(Date.now() + resend * 1000),
+      },
     });
     try {
       await this.otpProvider.send(phone, challenge.id, code, ttl);
@@ -189,21 +180,20 @@ export class AuthService {
       ip,
       this.number('OTP_VERIFY_RATE_LIMIT_PER_IP', 60),
     );
-    const challenge = await this.prisma.otpChallenge.findFirst({
+    const active = await this.prisma.otpChallenge.findMany({
       where: {
-        ...(dto.challengeId ? { id: dto.challengeId } : {}),
         phone,
         deviceId: dto.deviceId,
         consumedAt: null,
         invalidatedAt: null,
+        expiresAt: { gt: new Date() },
       },
       orderBy: { createdAt: 'desc' },
+      take: 5,
     });
-    if (
-      !challenge ||
-      challenge.expiresAt <= new Date() ||
-      challenge.attempts >= challenge.maxAttempts
-    )
+    // Every guess is counted on the newest challenge, whichever code it hits.
+    const latest = active[0];
+    if (!latest || latest.attempts >= latest.maxAttempts)
       throw new UnauthorizedException({
         code: 'OTP_INVALID_OR_EXPIRED',
         message: 'OTP is invalid or expired',
@@ -212,11 +202,11 @@ export class AuthService {
     // parallel guesses cannot all observe the same attempt counter.
     const reserved = await this.prisma.otpChallenge.updateMany({
       where: {
-        id: challenge.id,
+        id: latest.id,
         consumedAt: null,
         invalidatedAt: null,
         expiresAt: { gt: new Date() },
-        attempts: { lt: challenge.maxAttempts },
+        attempts: { lt: latest.maxAttempts },
       },
       data: { attempts: { increment: 1 } },
     });
@@ -225,12 +215,14 @@ export class AuthService {
         code: 'OTP_INVALID_OR_EXPIRED',
         message: 'OTP is invalid or expired',
       });
-    const expected = Buffer.from(challenge.codeHash, 'hex');
     const actual = Buffer.from(this.hash(`${phone}:${dto.code}`), 'hex');
-    if (
-      expected.length !== actual.length ||
-      !timingSafeEqual(expected, actual)
-    ) {
+    const challenge = active.find(({ codeHash }) => {
+      const expected = Buffer.from(codeHash, 'hex');
+      return (
+        expected.length === actual.length && timingSafeEqual(expected, actual)
+      );
+    });
+    if (!challenge) {
       throw new UnauthorizedException({
         code: 'OTP_INVALID_OR_EXPIRED',
         message: 'OTP is invalid or expired',
@@ -265,6 +257,15 @@ export class AuthService {
           code: 'OTP_ALREADY_USED',
           message: 'OTP was already used',
         });
+      await tx.otpChallenge.updateMany({
+        where: {
+          phone,
+          deviceId: dto.deviceId,
+          consumedAt: null,
+          invalidatedAt: null,
+        },
+        data: { invalidatedAt: new Date() },
+      });
       user =
         user ??
         (await tx.user.create({

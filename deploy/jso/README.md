@@ -28,7 +28,7 @@ DNS: A-записи `jantok.kz` и `admin.jantok.kz` (по желанию `www.j
 
 Статика (лендинг, Flutter web, фото блюд) собирается `deploy/jso/build-web.sh` и хранится в ветке `web-build`; `install.sh` разворачивает её в `/var/www/jso`.
 
-## Ключи Mobizon и Яндекс Доставки
+## Ключи СМС и Яндекс Доставки
 
 Ключи хранятся только на сервере, в `/opt/jantok/.env` (права `0600`). Их не нужно присылать в чат и нельзя класть в репозиторий. На сервере от root:
 
@@ -36,11 +36,15 @@ DNS: A-записи `jantok.kz` и `admin.jantok.kz` (по желанию `www.j
 bash /opt/jantok/deploy/jso/set-keys.sh
 ```
 
+Только СМС: `bash /opt/jantok/deploy/jso/set-keys.sh sms`. Нужен один ключ API, отдельного id нет. Сервис выбирается там же: AutoCall шлёт коды всем операторам без модерации от имени AUTOCALL; Mobizon с общего имени не шлёт на Beeline и проверяет каждую СМС до 15 минут, пока поддержка не отключит модерацию.
+
 Скрипт спрашивает значения (ввод ключей не виден), перезапускает сервер, отправляет тестовую СМС и считает цену доставки. Enter оставляет текущее значение, поэтому его можно запускать повторно, например после одобрения отправителя.
 
 | Переменная | Что это |
 | --- | --- |
-| `OTP_PROVIDER_MODE` | `mobizon`, когда ключ введён |
+| `OTP_PROVIDER_MODE` | `autocall` или `mobizon`, когда ключ введён |
+| `AUTOCALL_API_KEY` | ключ API из кабинета autocall.kz |
+| `OTP_TTL_SECONDS` | срок кода, 1200 секунд; прежние коды действуют до конца срока |
 | `MOBIZON_API_KEY` | ключ API из кабинета Mobizon |
 | `PAYMENT_PROVIDER_MODE` | `robokassa`, когда введены пароли магазина; `unconfigured`: «Оплатить» оставляет заявку, подписку включает сотрудник |
 | `ROBOKASSA_MERCHANT_LOGIN` | идентификатор магазина |
@@ -62,6 +66,8 @@ docker compose exec backend node dist/check-integrations.js sms +77011234567
 docker compose exec backend node dist/check-integrations.js price
 docker compose exec backend node dist/check-integrations.js price 51.09 71.41 "Астана, проспект Мангилик Ел, 55"
 ```
+
+Проверить AutoCall, не меняя настройки сервера: `python3 /opt/jantok/deploy/jso/try-autocall.py`.
 
 Если коды по СМС не приходят, скрипт покажет причину (ключ и тексты СМС не выводятся):
 

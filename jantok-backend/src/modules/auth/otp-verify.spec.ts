@@ -18,7 +18,7 @@ describe('OTP verification', () => {
     };
     const prisma = {
       otpChallenge: {
-        findFirst: vi.fn().mockResolvedValue(challenge),
+        findMany: vi.fn().mockResolvedValue([challenge]),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       user: {
@@ -71,6 +71,36 @@ describe('OTP verification', () => {
     expect(reservation.where.attempts).toEqual({ lt: 5 });
     expect(reservation.data).toEqual({ attempts: { increment: 1 } });
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('accepts an earlier code that arrived late', async () => {
+    const { service, prisma, phone, code } = await fixture();
+    const [earlier] = await prisma.otpChallenge.findMany();
+    prisma.otpChallenge.findMany.mockResolvedValue([
+      { ...earlier, id: 'challenge-2', codeHash: 'ab'.repeat(32) },
+      earlier,
+    ]);
+    const consume = vi.fn().mockResolvedValue({ count: 1 });
+    prisma.$transaction.mockImplementation((run: (tx: unknown) => unknown) =>
+      run({
+        otpChallenge: { updateMany: consume },
+        user: { update: vi.fn() },
+        userSession: {
+          updateMany: vi.fn(),
+          create: vi.fn().mockResolvedValue({ id: 'session-1' }),
+        },
+      }),
+    );
+    await service.verify(
+      { phone, code, deviceId: 'phone', challengeId: 'challenge-2' },
+      '127.0.0.1',
+    );
+    // The guess counts on the newest challenge, the matching one is consumed.
+    expect(prisma.otpChallenge.updateMany.mock.calls[0][0].where.id).toBe(
+      'challenge-2',
+    );
+    expect(consume.mock.calls[0]![0].where.id).toBe('challenge-1');
+    expect(consume.mock.calls[1]![0].data).toHaveProperty('invalidatedAt');
   });
 
   it('counts a wrong code once and does not increment twice', async () => {

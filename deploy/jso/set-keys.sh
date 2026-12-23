@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Puts the Mobizon and Yandex Delivery keys and the Robokassa shop passwords into /opt/jantok/.env, restarts the
 # API and checks both keys. Run on the server as root. Safe to run again:
-# Enter keeps the current value.
+# Enter keeps the current value. "set-keys.sh sms" asks about Mobizon only.
 set -euo pipefail
 
+ONLY="${1:-}"
+[[ -z $ONLY || $ONLY == sms ]] || { echo "Запуск: set-keys.sh или set-keys.sh sms"; exit 1; }
 APP_DIR="${APP_DIR:-/opt/jantok}"
 cd "$APP_DIR"
 COMPOSE=(docker compose -f compose.yaml -f deploy/jso/compose.jso.yaml)
@@ -24,7 +26,14 @@ ask() {
     else
       read -rp "$question${shown:+ [$shown]}: " value </dev/tty
     fi
+    # Keys are pasted, often with a stray space or line break.
+    [[ -n $secret ]] && value="${value//[[:space:]]/}"
+    [[ -n $secret && -n $value ]] && echo "Принято, символов: ${#value}"
     value="${value:-$old}"
+    if [[ -n $secret && -z $value ]]; then
+      echo "Пустое значение. Вставьте ключ и нажмите Enter, на экране он не появится."
+      continue
+    fi
     [[ $value != *"'"* ]] && break
     echo "Апостроф использовать нельзя."
   done
@@ -39,7 +48,8 @@ yes_no() {
 
 phone_ok() { [[ $1 =~ ^\+7[0-9]{10}$ ]]; }
 
-if yes_no "Настроить СМС через Mobizon?"; then
+if [[ $ONLY == sms ]] || yes_no "Настроить СМС через Mobizon?"; then
+  echo "Ключ лежит в кабинете mobizon.kz: Настройки API, включите доступ к API и скопируйте ключ."
   ask MOBIZON_API_KEY "Ключ API Mobizon (ввод не виден)" secret
   if yes_no "Отправитель JanTok уже одобрен модерацией Mobizon?"; then
     NEW[MOBIZON_SENDER]=JanTok
@@ -50,7 +60,7 @@ if yes_no "Настроить СМС через Mobizon?"; then
   NEW[DEMO_STAFF_PASSWORD]=""
 fi
 
-if yes_no "Настроить Яндекс Доставку?"; then
+if [[ -z $ONLY ]] && yes_no "Настроить Яндекс Доставку?"; then
   ask YANDEX_DELIVERY_API_TOKEN "Токен Яндекс Доставки (ввод не виден)" secret
   ask DELIVERY_PICKUP_ADDRESS "Адрес кухни, например Астана, улица Кенесары, 40"
   echo "Точка кухни: в Яндекс Картах нажмите на дом, первая цифра широта (около 51), вторая долгота (около 71)."
@@ -66,7 +76,7 @@ if yes_no "Настроить Яндекс Доставку?"; then
   NEW[DELIVERY_PROVIDER_MODE]=yandex
 fi
 
-if yes_no "Настроить оплату через Робокассу?"; then
+if [[ -z $ONLY ]] && yes_no "Настроить оплату через Робокассу?"; then
   SITE_URL="$(current PUBLIC_BASE_URL)"
   SITE_URL="${SITE_URL:-https://jantok.kz}"
   echo "В кабинете Робокассы: Технические настройки магазина. Укажите там:"
@@ -123,6 +133,7 @@ if [[ -n ${NEW[OTP_PROVIDER_MODE]:-} ]] && yes_no "Отправить тесто
     echo "Нужен номер вида +77011234567."
   done
   check sms "$TEST_PHONE"
+  echo "Если СМС не пришла за минуту, причину покажет: python3 $APP_DIR/deploy/jso/check-sms.py"
 fi
 if [[ -n ${NEW[DELIVERY_PROVIDER_MODE]:-} ]]; then
   echo "Считаю цену от кухни до Байтерека (бесплатно, курьер не вызывается):"

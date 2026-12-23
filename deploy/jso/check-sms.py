@@ -39,8 +39,8 @@ CODES = {
     30: "Слишком много запросов к Mobizon. Подождите несколько минут.",
 }
 API_ERRORS = {
-    "OTP_PROVIDER_NOT_CONFIGURED": "На сервере не включена отправка СМС. Запустите: bash /opt/jantok/deploy/jso/set-keys.sh",
-    "LOCAL_PHONE_NOT_ALLOWED": "Сервер работает в тестовом режиме СМС. Обновите его через install.sh, затем запустите set-keys.sh",
+    "OTP_PROVIDER_NOT_CONFIGURED": "На сервере не включена отправка СМС. Запустите: bash /opt/jantok/deploy/jso/set-keys.sh sms",
+    "LOCAL_PHONE_NOT_ALLOWED": "Сервер работает в тестовом режиме СМС. Обновите его через install.sh, затем запустите set-keys.sh sms",
     "OTP_RATE_LIMITED": "С этого номера уже запросили много кодов. Подождите час или укажите другой номер.",
     "OTP_RESEND_DELAY": "Код уже запрошен. Подождите минуту.",
     "INVALID_PHONE": "Mobizon не принял этот номер телефона.",
@@ -160,13 +160,13 @@ def main():
     say(f"Ключ Mobizon: {'введён' if secret else 'НЕ введён'}")
     say(f"Имя отправителя: {sender or 'общее имя Mobizon'}")
     if mode != "mobizon" or not secret:
-        finish("Ключ Mobizon не введён на сервере. Запустите: bash /opt/jantok/deploy/jso/set-keys.sh")
+        finish("Ключ Mobizon не введён на сервере. Запустите: bash /opt/jantok/deploy/jso/set-keys.sh sms")
 
     running = run(*COMPOSE, "exec", "-T", "backend", "printenv", "OTP_PROVIDER_MODE")
     if not running:
         finish(f"Сервер приложения не запущен. Пришлите вывод: cd {APP_DIR} && docker compose ps")
     if running != "mobizon":
-        finish("Сервер работает со старыми настройками. Запустите set-keys.sh ещё раз, Enter оставит введённый ключ.")
+        finish("Сервер работает со старыми настройками. Запустите set-keys.sh sms ещё раз, Enter оставит введённый ключ.")
 
     code, data, message = mobizon(settings, "user/getownbalance")
     if code != 0:
@@ -203,7 +203,7 @@ def main():
             number, details = int(refusal.group(1)), refusal.group(2)
             if number == 1 and re.search(r"\bfrom\b", details):
                 finish(
-                    f"Mobizon не принял имя отправителя «{sender}». Запустите set-keys.sh и на вопрос об одобренном "
+                    f"Mobizon не принял имя отправителя «{sender}». Запустите set-keys.sh sms и на вопрос об одобренном "
                     "отправителе ответьте n: коды пойдут с общего имени Mobizon."
                 )
             finish(explain(number, details.strip()))

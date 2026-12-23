@@ -71,8 +71,14 @@ String flowError(BuildContext context, Object e) {
           'Қазақстандық ұялы нөмір керек, мысалы +77001234567.',
           'Enter a Kazakhstan mobile number, for example +77001234567.',
         );
-      case 'SMS_SEND_FAILED':
       case 'OTP_PROVIDER_NOT_CONFIGURED':
+        return flowText(
+          context,
+          'Регистрация по СМС пока не работает. Напишите нам, мы поможем.',
+          'СМС арқылы тіркелу әзірге жұмыс істемейді. Бізге жазыңыз, көмектесеміз.',
+          'SMS sign-up is not available yet. Write to us and we will help.',
+        );
+      case 'SMS_SEND_FAILED':
         return flowText(
           context,
           'Не получилось отправить СМС. Попробуйте ещё раз через минуту.',

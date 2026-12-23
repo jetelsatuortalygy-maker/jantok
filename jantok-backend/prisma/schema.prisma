@@ -1475,6 +1475,16 @@ model PaymentAttempt {
   @@map("payment_attempts")
 }
 
+/// Numbers for payment providers that identify a payment by an integer.
+model PaymentInvoice {
+  id             Int      @id @default(autoincrement())
+  idempotencyKey String   @unique @map("idempotency_key") @db.VarChar(160)
+  amountKzt      Int      @map("amount_kzt")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("payment_invoices")
+}
+
 model Subscription {
   id                    String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   householdId           String                      @map("household_id") @db.Uuid

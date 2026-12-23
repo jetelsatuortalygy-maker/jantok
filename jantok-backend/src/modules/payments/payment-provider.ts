@@ -26,6 +26,8 @@ export type ProviderPayment = {
 export type ProviderRefund = {
   refundId: string;
   status: 'PENDING' | 'SUCCEEDED' | 'FAILED';
+  /** Staff return the money in the provider's cabinet and confirm it here. */
+  manual?: boolean;
   occurredAt: Date;
   safeSnapshot: Record<string, unknown>;
 };

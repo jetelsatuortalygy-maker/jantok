@@ -30,6 +30,31 @@ function requireHttpsOutsideTests(
     throw new Error(`${name} must use HTTPS`);
 }
 
+function validateRobokassa(
+  config: Record<string, unknown>,
+  appEnv: Environment,
+) {
+  requireConfigured(config, 'PAYMENT_PROVIDER_MODE=robokassa', [
+    'ROBOKASSA_MERCHANT_LOGIN',
+    'ROBOKASSA_PASSWORD_1',
+    'ROBOKASSA_PASSWORD_2',
+  ]);
+  requireHttpsOutsideTests(config, appEnv, 'ROBOKASSA_API_URL');
+  // Equal passwords would let anyone who sees a return link forge a payment.
+  if (config.ROBOKASSA_PASSWORD_1 === config.ROBOKASSA_PASSWORD_2)
+    throw new Error('ROBOKASSA_PASSWORD_1 and _2 must differ');
+  if (!['', 'true', 'false'].includes(String(config.ROBOKASSA_TEST_MODE ?? '')))
+    throw new Error('ROBOKASSA_TEST_MODE must be true or false');
+  if (appEnv === 'production' && config.ROBOKASSA_TEST_MODE === 'true')
+    throw new Error('ROBOKASSA_TEST_MODE=true is forbidden in production');
+  if (
+    !['', 'md5', 'sha256'].includes(
+      String(config.ROBOKASSA_HASH_ALGORITHM ?? ''),
+    )
+  )
+    throw new Error('ROBOKASSA_HASH_ALGORITHM must be md5 or sha256');
+}
+
 function validateYandexDelivery(
   config: Record<string, unknown>,
   appEnv: Environment,
@@ -183,12 +208,18 @@ export function validateEnvironment(config: Record<string, unknown>) {
     );
   if (demoStaffPassword && demoStaffPassword.length < 8)
     throw new Error('DEMO_STAFF_PASSWORD must contain at least 8 characters');
-  for (const name of ['PAYMENT_PROVIDER_MODE', 'FISCALIZATION_PROVIDER_MODE']) {
-    if (!['local', 'unconfigured'].includes(String(config[name] ?? 'local')))
-      throw new Error(`${name} must be local or unconfigured`);
-    if (appEnv === 'production' && config[name] !== 'unconfigured')
+  for (const [name, modes] of [
+    ['PAYMENT_PROVIDER_MODE', ['local', 'robokassa', 'unconfigured']],
+    ['FISCALIZATION_PROVIDER_MODE', ['local', 'unconfigured']],
+  ] as const) {
+    const mode = String(config[name] ?? 'local');
+    if (!(modes as readonly string[]).includes(mode))
+      throw new Error(`${name} must be one of: ${modes.join(', ')}`);
+    if (appEnv === 'production' && mode === 'local')
       throw new Error(`${name}=local is forbidden in production`);
   }
+  if (config.PAYMENT_PROVIDER_MODE === 'robokassa')
+    validateRobokassa(config, appEnv);
   if (
     !['local', 'yandex', 'unconfigured'].includes(
       String(config.DELIVERY_PROVIDER_MODE ?? 'local'),

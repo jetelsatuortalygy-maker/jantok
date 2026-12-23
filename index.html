@@ -3,136 +3,510 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Jantok — установить приложение</title>
-  <meta name="description" content="Готовые завтрак, обед и ужин в Астане. Привозим вечером на завтра.">
-  <meta name="theme-color" content="#1E7B55">
+  <title>JanTok: готовая еда на каждый день с доставкой по Астане</title>
+  <meta name="description" content="Подписка на готовые завтрак, обед и ужин на 30 дней. 70 000 ₸ от 18 лет, 45 000 ₸ до 18 лет, доставка по Астане включена.">
+  <meta name="theme-color" content="#0F3D2E">
+  <link rel="alternate" hreflang="ru" href="https://jso.kz/">
+  <link rel="alternate" hreflang="kk" href="https://jso.kz/kk/">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="preload" href="/fonts/onest.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Jantok">
-  <style>
-    :root { --forest:#1E7B55; --deep:#14503A; --ivory:#FAF7F0; --ink:#1B2B24; --muted:#5E6B64; --gold:#C9A227; }
-    * { box-sizing: border-box; }
-    [hidden] { display:none !important; }
-    body { margin:0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--ivory); color: var(--ink); }
-    main { max-width: 460px; margin: 0 auto; padding: 32px 22px 40px; min-height: 100vh; display:flex; flex-direction:column; }
-    .brand { display:flex; align-items:center; gap:10px; font-weight:800; font-size:22px; }
-    .brand img { width:40px; height:40px; border-radius:10px; }
-    .hero { margin: 40px 0 24px; text-align:center; }
-    .hero img { width:132px; height:132px; border-radius:30px; box-shadow: 0 12px 30px rgba(20,80,58,.18); }
-    h1 { font-size: 28px; line-height:1.15; margin: 24px 0 12px; }
-    p.lead { color: var(--muted); font-size: 16px; line-height:1.5; margin:0; }
-    .btn { display:flex; align-items:center; justify-content:center; gap:10px; width:100%; border:0; border-radius:16px; padding:17px 20px; font-size:17px; font-weight:700; cursor:pointer; text-decoration:none; margin-top:12px; }
-    .primary { background: var(--forest); color:#fff; }
-    .secondary { background:#fff; color: var(--deep); border: 1.5px solid #D9E4DD; }
-    .ghost { background:transparent; color: var(--forest); font-weight:600; }
-    .actions { margin-top: 12px; }
-    .sheet { display:none; background:#fff; border-radius:20px; padding:20px; margin-top:16px; border:1px solid #E6ECE8; }
-    .sheet.open { display:block; }
-    .sheet h2 { font-size:18px; margin:0 0 12px; }
-    ol { margin:0; padding-left: 22px; line-height:1.7; }
-    .note { font-size:13px; color: var(--muted); margin-top:10px; }
-    .share { display:inline-block; width:18px; height:18px; vertical-align:-3px; }
-    footer { margin-top:auto; padding-top:32px; text-align:center; font-size:13px; color: var(--muted); }
-    footer p { margin:0 0 12px; line-height:1.5; }
-    footer nav { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 16px; margin-bottom:12px; }
-    footer a { color: var(--forest); padding:6px 0; }
-    footer mark { background:#FFE9A8; color:inherit; }
-    .done { display:none; text-align:center; color: var(--forest); font-weight:700; margin-top:14px; }
-  </style>
+  <meta name="apple-mobile-web-app-title" content="JanTok">
+  <meta property="og:title" content="JanTok">
+  <meta property="og:description" content="Готовые завтрак, обед и ужин с доставкой по Астане">
+  <meta property="og:image" content="https://jso.kz/icons/icon-512.png">
+  <link rel="stylesheet" href="/landing.css">
 </head>
 <body>
-<main>
-  <div class="brand"><img src="/icons/icon-192.png" alt=""> Jantok</div>
-  <section class="hero">
-    <img src="/icons/icon-512.png" alt="Jantok">
-    <h1>Готовая еда на каждый день</h1>
-    <p class="lead">Завтрак, обед и ужин под ваши цели и аллергии. Привозим вечером на завтра, меню на завтра можно поменять до 12:00.</p>
-  </section>
-
-  <div class="actions">
-    <button id="android" class="btn primary" hidden>Установить приложение</button>
-    <button id="ios" class="btn primary" hidden>Установить на iPhone</button>
-    <a id="open" class="btn secondary" href="/app/">Открыть в браузере</a>
-    <button id="toggle-ios" class="btn ghost" hidden>У меня iPhone</button>
-    <button id="toggle-android" class="btn ghost" hidden>У меня Android</button>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/icons/icon-192.png" alt="" width="36" height="36"> JanTok</a>
+    <nav aria-label="Разделы">
+      <a href="#how">Как это работает</a>
+      <a href="#menu">Меню</a>
+      <a href="#prices">Цены</a>
+      <a href="#delivery">Доставка и оплата</a>
+      <a href="#contacts">Контакты</a>
+    </nav>
+    <a class="lang" href="/kk/" lang="kk">Қазақша</a>
+    <a class="btn small" href="/app/">Войти</a>
   </div>
-  <p id="installed" class="done">Приложение установлено. Найдите значок Jantok на главном экране.</p>
+</header>
 
-  <section id="ios-help" class="sheet">
-    <h2>Как установить на iPhone</h2>
-    <ol>
-      <li>Откройте эту страницу в <b>Safari</b>.</li>
-      <li>Нажмите <b>«Открыть в браузере»</b> ниже.</li>
-      <li>Нажмите кнопку <b>«Поделиться»</b>
-        <svg class="share" viewBox="0 0 24 24" fill="none" stroke="#1E7B55" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 12v8h14v-8"/></svg>
-        внизу экрана.</li>
-      <li>Выберите <b>«На экран „Домой“»</b> и нажмите <b>«Добавить»</b>.</li>
-    </ol>
-    <a class="btn primary" href="/app/">Открыть в браузере</a>
-    <p class="note">Если вы открыли ссылку из Instagram или WhatsApp, сначала нажмите «…» и выберите «Открыть в Safari».</p>
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="copy">
+        <h1>Готовая еда на&nbsp;каждый день</h1>
+        <p>Готовим завтрак, обед и ужин под ваши цели и аллергии и привозим вечером на следующий день. Подписка на 30 дней, доставка по Астане включена.</p>
+        <div class="cta">
+          <a class="btn gold" href="/app/">Собрать мой рацион</a>
+          <a class="btn line" href="#menu">Смотреть меню</a>
+        </div>
+        <p class="hint">Рацион покажем сразу, без регистрации.</p>
+      </div>
+      <div class="plates" aria-hidden="true">
+        <img src="/media/food/JTK_L01.webp" alt="" width="960" height="960">
+        <img src="/media/food/JTK_B05.webp" alt="" width="960" height="960">
+        <img src="/media/food/JTK_D03.webp" alt="" width="960" height="960">
+      </div>
+    </div>
   </section>
 
-  <section id="android-help" class="sheet">
-    <h2>Как установить на Android</h2>
-    <ol>
-      <li>Откройте эту страницу в <b>Chrome</b>.</li>
-      <li>Нажмите меню <b>⋮</b> в правом верхнем углу.</li>
-      <li>Выберите <b>«Установить приложение»</b> или <b>«Добавить на главный экран»</b>.</li>
-    </ol>
+  <section class="wrap about">
+    <h2>Что вы получаете</h2>
+    <div class="facts">
+      <div><h3>Три блюда в день</h3><p>Завтрак, обед и ужин на каждый из 30 дней питания. Всё уже приготовлено, остаётся разогреть.</p></div>
+      <div><h3>Рацион под вас</h3><p>По возрасту, росту, весу и цели считаем дневную норму калорий и подбираем блюда. У каждого блюда указаны калории, белки, жиры, углеводы, вес и состав.</p></div>
+      <div><h3>Без ваших аллергенов</h3><p>Отметьте аллергии в анкете, и блюда с ними не попадут в рацион. Кухня общая, поэтому возможны следы других продуктов.</p></div>
+      <div><h3>Можно менять</h3><p>Замените блюдо, пропустите день или заморозьте подписку до 12:00 накануне. Пропущенные дни переносятся в конец подписки.</p></div>
+    </div>
+  </section>
+
+  <section id="how" class="band">
+    <div class="wrap">
+      <h2>Как это работает</h2>
+      <ol class="steps">
+        <li><h3>Ответьте на вопросы</h3><p>Семь коротких вопросов о целях, вкусах и аллергиях. Регистрация не нужна.</p></li>
+        <li><h3>Посмотрите рацион</h3><p>Приложение соберёт меню по дням. Блюда, которые не нравятся, можно заменить.</p></li>
+        <li><h3>Оформите подписку</h3><p>Войдите по номеру телефона, укажите адрес, время доставки и день начала.</p></li>
+        <li><h3>Встречайте курьера</h3><p>Вечером привезём завтрак, обед и ужин на следующий день.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="menu" class="wrap">
+    <h2>Меню</h2>
+    <p class="lead">30 блюд, из которых собирается рацион. Калории и вес указаны на стандартную порцию, в вашем рационе порция зависит от нормы. Подача может отличаться от фото.</p>
+    <div class="tabs" role="tablist" hidden>
+      <button role="tab" id="tab-breakfast" aria-controls="breakfast" aria-selected="true">Завтраки</button>
+      <button role="tab" id="tab-lunch" aria-controls="lunch" aria-selected="false" tabindex="-1">Обеды</button>
+      <button role="tab" id="tab-dinner" aria-controls="dinner" aria-selected="false" tabindex="-1">Ужины</button>
+    </div>
+    <div class="group" id="breakfast"><h3>Завтраки</h3><div class="grid">
+      <article class="dish">
+        <img src="/media/food/JTK_B01.webp" alt="Гречневая каша с грушей" width="960" height="960" loading="lazy">
+        <h4>Гречневая каша с грушей</h4>
+        <p>Рассыпчатая гречка и мягкая груша с корицей</p>
+        <p class="kcal">295 ккал, 250 г<br>Б 6 · Ж 10 · У 47</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Гречка отварная, Груша, Подсолнечное масло, Соль, Корица.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B02.webp" alt="Рисовая каша с яблоком" width="960" height="960" loading="lazy">
+        <h4>Рисовая каша с яблоком</h4>
+        <p>Нежная каша на воде с запечённым яблоком</p>
+        <p class="kcal">305 ккал, 250 г<br>Б 4 · Ж 9 · У 53</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Рис отварной, Яблоко, Вода, Подсолнечное масло, Соль, Корица.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B03.webp" alt="Овсяная каша с бананом" width="960" height="960" loading="lazy">
+        <h4>Овсяная каша с бананом</h4>
+        <p>Молочная овсянка со свежим бананом</p>
+        <p class="kcal">339 ккал, 280 г<br>Б 14 · Ж 8 · У 56</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Молоко, Банан, Овсяные хлопья, Вода, Соль.</p>
+          <p>Аллергены: молоко, овёс.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B04.webp" alt="Пшённая каша с тыквой" width="960" height="960" loading="lazy">
+        <h4>Пшённая каша с тыквой</h4>
+        <p>Мягкое пшено с запечённой тыквой</p>
+        <p class="kcal">283 ккал, 270 г<br>Б 8 · Ж 11 · У 40</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Пшено отварное, Тыква запечённая, Молоко, Сливочное масло, Соль.</p>
+          <p>Аллергены: молоко.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B05.webp" alt="Сырники с ягодным соусом" width="960" height="960" loading="lazy">
+        <h4>Сырники с ягодным соусом</h4>
+        <p>Запечённые сырники с малиновым соусом</p>
+        <p class="kcal">369 ккал, 220 г<br>Б 26 · Ж 14 · У 35</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Творог, Малина, Яйцо, Пшеничная мука, Сахар, Вода, Подсолнечное масло.</p>
+          <p>Аллергены: молоко, яйцо, пшеница.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B06.webp" alt="Омлет со шпинатом и томатами" width="960" height="960" loading="lazy">
+        <h4>Омлет со шпинатом и томатами</h4>
+        <p>Пышный омлет с сочными овощами</p>
+        <p class="kcal">280 ккал, 220 г<br>Б 16 · Ж 22 · У 4</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Яйцо, Томат, Шпинат, Вода, Подсолнечное масло, Соль.</p>
+          <p>Аллергены: яйцо.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B07.webp" alt="Яйца с запечённым картофелем" width="960" height="960" loading="lazy">
+        <h4>Яйца с запечённым картофелем</h4>
+        <p>Мягкий скрэмбл и картофельные дольки</p>
+        <p class="kcal">435 ккал, 280 г<br>Б 17 · Ж 27 · У 32</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Картофель отварной, Яйцо, Подсолнечное масло, Укроп, Соль.</p>
+          <p>Аллергены: яйцо.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B08.webp" alt="Творожная запеканка с изюмом" width="960" height="960" loading="lazy">
+        <h4>Творожная запеканка с изюмом</h4>
+        <p>Нежная запеканка с йогуртовой подачей</p>
+        <p class="kcal">383 ккал, 230 г<br>Б 27 · Ж 11 · У 46</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Творог, Йогурт натуральный, Яйцо, Изюм, Рисовая мука, Сахар.</p>
+          <p>Аллергены: молоко, яйцо.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B09.webp" alt="Нут с тыквой и рисом" width="960" height="960" loading="lazy">
+        <h4>Нут с тыквой и рисом</h4>
+        <p>Тёплая миска с тыквой и зеленью</p>
+        <p class="kcal">390 ккал, 280 г<br>Б 12 · Ж 13 · У 58</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Нут отварной, Рис отварной, Тыква запечённая, Оливковое масло, Петрушка, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_B10.webp" alt="Тост с индейкой" width="960" height="960" loading="lazy">
+        <h4>Тост с индейкой</h4>
+        <p>Индейка, огурец и йогуртовый соус на хлебе</p>
+        <p class="kcal">367 ккал, 240 г<br>Б 32 · Ж 8 · У 38</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Индейка приготовленная, Огурец, Пшеничная мука, Йогурт натуральный, Вода, Подсолнечное масло, Укроп, Дрожжи, Соль.</p>
+          <p>Аллергены: пшеница, молоко.</p>
+        </details>
+      </article></div></div>
+    <div class="group" id="lunch"><h3>Обеды</h3><div class="grid">
+      <article class="dish">
+        <img src="/media/food/JTK_L01.webp" alt="Палау с говядиной" width="960" height="960" loading="lazy">
+        <h4>Палау с говядиной</h4>
+        <p>Рассыпчатый рис с говядиной и морковью</p>
+        <p class="kcal">599 ккал, 350 г<br>Б 32 · Ж 26 · У 56</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Рис отварной, Говядина приготовленная, Морковь, Лук, Подсолнечное масло, Чеснок, Соль, Зира.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L02.webp" alt="Бешбармак с говядиной" width="960" height="960" loading="lazy">
+        <h4>Бешбармак с говядиной</h4>
+        <p>Тонкое тесто, говядина и лук в бульоне</p>
+        <p class="kcal">585 ккал, 360 г<br>Б 41 · Ж 21 · У 54</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Говядина приготовленная, Вода, Пшеничная мука, Лук, Яйцо, Соль.</p>
+          <p>Аллергены: пшеница, яйцо.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L03.webp" alt="Кеспе с курицей" width="960" height="960" loading="lazy">
+        <h4>Кеспе с курицей</h4>
+        <p>Домашняя лапша в курином бульоне</p>
+        <p class="kcal">341 ккал, 400 г<br>Б 35 · Ж 5 · У 36</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Вода, Курица приготовленная, Пшеничная мука, Морковь, Лук, Яйцо, Укроп, Соль.</p>
+          <p>Аллергены: пшеница, яйцо.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L04.webp" alt="Курица с гречкой" width="960" height="960" loading="lazy">
+        <h4>Курица с гречкой</h4>
+        <p>Запечённая курица под овощным томатным соусом</p>
+        <p class="kcal">471 ккал, 340 г<br>Б 43 · Ж 17 · У 35</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Гречка отварная, Курица приготовленная, Томат, Морковь, Подсолнечное масло, Лук, Чеснок, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L05.webp" alt="Индейка с картофельным пюре" width="960" height="960" loading="lazy">
+        <h4>Индейка с картофельным пюре</h4>
+        <p>Индейка, сливочное пюре и шпинат</p>
+        <p class="kcal">411 ккал, 340 г<br>Б 39 · Ж 12 · У 34</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Картофель отварной, Индейка приготовленная, Молоко, Шпинат, Сливочное масло, Соль.</p>
+          <p>Аллергены: молоко.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L06.webp" alt="Тефтели с рисом" width="960" height="960" loading="lazy">
+        <h4>Тефтели с рисом</h4>
+        <p>Говяжьи тефтели в густом томатном соусе</p>
+        <p class="kcal">594 ккал, 350 г<br>Б 34 · Ж 28 · У 48</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Рис отварной, Говядина приготовленная, Томат, Лук, Морковь, Подсолнечное масло, Чеснок, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L07.webp" alt="Лосось с рисом" width="960" height="960" loading="lazy">
+        <h4>Лосось с рисом</h4>
+        <p>Запечённый лосось с лимоном и брокколи</p>
+        <p class="kcal">494 ккал, 330 г<br>Б 32 · Ж 21 · У 42</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Рис отварной, Лосось приготовленный, Брокколи, Лимон, Оливковое масло, Укроп, Соль.</p>
+          <p>Аллергены: рыба.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L08.webp" alt="Чечевичный суп" width="960" height="960" loading="lazy">
+        <h4>Чечевичный суп</h4>
+        <p>Густой суп с чечевицей и овощами</p>
+        <p class="kcal">376 ккал, 400 г<br>Б 18 · Ж 11 · У 55</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Чечевица отварная, Картофель отварной, Вода, Томат, Морковь, Лук, Подсолнечное масло, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L09.webp" alt="Лагман с говядиной" width="960" height="960" loading="lazy">
+        <h4>Лагман с говядиной</h4>
+        <p>Лапша с говядиной и сочными овощами</p>
+        <p class="kcal">644 ккал, 370 г<br>Б 36 · Ж 29 · У 56</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Говядина приготовленная, Вода, Пшеничная мука, Томат, Сладкий перец, Яйцо, Лук, Подсолнечное масло, Чеснок, Соль.</p>
+          <p>Аллергены: пшеница, яйцо.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_L10.webp" alt="Паста с курицей и песто" width="960" height="960" loading="lazy">
+        <h4>Паста с курицей и песто</h4>
+        <p>Паста с курицей и зелёным ореховым соусом</p>
+        <p class="kcal">698 ккал, 330 г<br>Б 48 · Ж 30 · У 57</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Курица приготовленная, Вода, Пшеничная мука, Грецкий орех, Твёрдый сыр, Оливковое масло, Базилик, Чеснок, Соль.</p>
+          <p>Аллергены: пшеница, грецкий орех, молоко.</p>
+        </details>
+      </article></div></div>
+    <div class="group" id="dinner"><h3>Ужины</h3><div class="grid">
+      <article class="dish">
+        <img src="/media/food/JTK_D01.webp" alt="Индейка с кабачком и рисом" width="960" height="960" loading="lazy">
+        <h4>Индейка с кабачком и рисом</h4>
+        <p>Индейка с мягкими запечёнными овощами</p>
+        <p class="kcal">416 ккал, 320 г<br>Б 36 · Ж 13 · У 35</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Индейка приготовленная, Рис отварной, Кабачок, Морковь, Оливковое масло, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D02.webp" alt="Говядина с овощами и гречкой" width="960" height="960" loading="lazy">
+        <h4>Говядина с овощами и гречкой</h4>
+        <p>Тушёная говядина с морковью и перцем</p>
+        <p class="kcal">509 ккал, 330 г<br>Б 32 · Ж 27 · У 32</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Гречка отварная, Говядина приготовленная, Морковь, Сладкий перец, Томат, Лук, Подсолнечное масло, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D03.webp" alt="Треска с картофелем" width="960" height="960" loading="lazy">
+        <h4>Треска с картофелем</h4>
+        <p>Запечённая рыба с йогуртовым соусом</p>
+        <p class="kcal">347 ккал, 320 г<br>Б 30 · Ж 12 · У 30</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Картофель отварной, Треска приготовленная, Йогурт натуральный, Оливковое масло, Лимон, Укроп, Соль.</p>
+          <p>Аллергены: рыба, молоко.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D04.webp" alt="Курица с грибами и рисом" width="960" height="960" loading="lazy">
+        <h4>Курица с грибами и рисом</h4>
+        <p>Тушёная курица с шампиньонами и зеленью</p>
+        <p class="kcal">444 ккал, 330 г<br>Б 40 · Ж 15 · У 37</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Рис отварной, Курица приготовленная, Шампиньоны, Лук, Подсолнечное масло, Петрушка, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D05.webp" alt="Чечевичные котлеты с овощами" width="960" height="960" loading="lazy">
+        <h4>Чечевичные котлеты с овощами</h4>
+        <p>Запечённые котлеты с морковью и цветной капустой</p>
+        <p class="kcal">402 ккал, 300 г<br>Б 19 · Ж 14 · У 51</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Чечевица отварная, Цветная капуста, Морковь, Яйцо, Рисовая мука, Подсолнечное масло, Соль.</p>
+          <p>Аллергены: яйцо.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D06.webp" alt="Тыква с нутом и рисом" width="960" height="960" loading="lazy">
+        <h4>Тыква с нутом и рисом</h4>
+        <p>Запечённая тыква в томатной подаче</p>
+        <p class="kcal">412 ккал, 320 г<br>Б 13 · Ж 14 · У 61</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Нут отварной, Рис отварной, Тыква запечённая, Томат, Подсолнечное масло, Лук, Чеснок, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D07.webp" alt="Лосось с киноа" width="960" height="960" loading="lazy">
+        <h4>Лосось с киноа</h4>
+        <p>Рыба с рассыпчатой киноа и зелёной фасолью</p>
+        <p class="kcal">485 ккал, 310 г<br>Б 33 · Ж 26 · У 29</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Лосось приготовленный, Киноа отварная, Стручковая фасоль, Лимон, Оливковое масло, Соль.</p>
+          <p>Аллергены: рыба.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D08.webp" alt="Фаршированные перцы" width="960" height="960" loading="lazy">
+        <h4>Фаршированные перцы</h4>
+        <p>Перцы с говядиной и рисом в томатном соусе</p>
+        <p class="kcal">476 ккал, 340 г<br>Б 27 · Ж 24 · У 35</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Сладкий перец, Рис отварной, Говядина приготовленная, Томат, Лук, Подсолнечное масло, Морковь, Соль.</p>
+          <p>Аллергены: нет в рецепте.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D09.webp" alt="Индейка с пастой и кабачком" width="960" height="960" loading="lazy">
+        <h4>Индейка с пастой и кабачком</h4>
+        <p>Паста с индейкой под йогуртовым соусом</p>
+        <p class="kcal">467 ккал, 320 г<br>Б 37 · Ж 12 · У 49</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Индейка приготовленная, Вода, Пшеничная мука, Кабачок, Йогурт натуральный, Подсолнечное масло, Чеснок, Укроп, Соль.</p>
+          <p>Аллергены: пшеница, молоко.</p>
+        </details>
+      </article>
+      <article class="dish">
+        <img src="/media/food/JTK_D10.webp" alt="Нут с овощами и тахини" width="960" height="960" loading="lazy">
+        <h4>Нут с овощами и тахини</h4>
+        <p>Тёплый нут с кунжутной заправкой</p>
+        <p class="kcal">488 ккал, 300 г<br>Б 19 · Ж 24 · У 55</p>
+        <details><summary>Состав и аллергены</summary>
+          <p>Нут отварной, Брокколи, Морковь, Кунжутная паста, Лимон, Оливковое масло, Соль.</p>
+          <p>Аллергены: кунжут.</p>
+        </details>
+      </article></div></div>
+  </section>
+
+  <section id="prices" class="band">
+    <div class="wrap">
+      <h2>Цены</h2>
+      <p class="lead">Одна подписка рассчитана на одного человека и 30 дней питания.</p>
+      <div class="plans">
+        <div class="plan">
+          <h3>От 18 лет</h3>
+          <p class="price">70 000 ₸</p>
+          <p>за 30 дней</p>
+          <a class="btn" href="/app/">Выбрать</a>
+        </div>
+        <div class="plan">
+          <h3>До 18 лет</h3>
+          <p class="price">45 000 ₸</p>
+          <p>за 30 дней</p>
+          <a class="btn" href="/app/">Выбрать</a>
+        </div>
+        <div class="included">
+          <h3>В цену входит</h3>
+          <ul>
+            <li>завтрак, обед и ужин на каждый день, 90 блюд</li>
+            <li>доставка по Астане в зоне обслуживания</li>
+            <li>подбор рациона и замена блюд</li>
+            <li>пропуск дней и заморозка подписки</li>
+          </ul>
+          <p>Дополнительные продукты к рациону оплачиваются отдельно, их цены видны в приложении. Автоматических списаний нет.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="delivery" class="wrap terms">
+    <div>
+      <h2>Доставка</h2>
+      <p>Привозим вечером накануне дня питания, с 18:00 до 20:00 или с 20:00 до 22:00. Время вы выбираете сами.</p>
+      <p>Доставляем по Астане. Адрес и время можно изменить до 12:00 накануне.</p>
+      <p><a href="/offer/#delivery">Условия доставки</a></p>
+    </div>
+    <div>
+      <h2>Оплата</h2>
+      <p>Подписка оплачивается один раз за 30 дней, банковской картой на защищённой странице Robokassa. Данные карты к нам не попадают.</p>
+      <p id="offline">Онлайн-оплата сейчас подключается. Пока кнопка «Оплатить» отправляет заявку, и менеджер пишет вам, как оплатить.</p>
+      <p><a href="/offer/">Публичная оферта</a></p>
+    </div>
+    <div>
+      <h2>Отказ и возврат</h2>
+      <p>До первой доставки вернём всю сумму. В первые 3 дня вернём стоимость всех неиспользованных дней.</p>
+      <p>Позже вернём стоимость неиспользованных дней за вычетом расходов, которые мы уже понесли.</p>
+      <p><a href="/offer/#refund">Условия возврата</a></p>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap faq">
+      <h2>Частые вопросы</h2>
+      <details><summary>Как хранить еду?</summary><p>Сразу уберите контейнеры в холодильник и съешьте до срока, указанного на упаковке.</p></details>
+      <details><summary>Можно ли заказать питание ребёнку?</summary><p>Да. Подписку для человека до 18 лет оформляет родитель или законный представитель.</p></details>
+      <details><summary>Что будет, если я уеду?</summary><p>Пропустите нужные дни или заморозьте подписку до 10 дней. Эти дни переносятся в конец.</p></details>
+      <details><summary>Подписка продлится сама?</summary><p>Нет. Через 30 дней подписка закончится, новую вы оплачиваете сами.</p></details>
+    </div>
+  </section>
+
+  <section id="contacts" class="wrap contacts">
+    <div>
+      <h2>Контакты</h2>
+      <p>Поможем выбрать рацион, ответим о доставке и оплате.</p>
+      <p class="cta">
+        <a class="btn" href="https://wa.me/77016022883" target="_blank" rel="noopener">Написать в WhatsApp</a>
+        <a class="btn outline" href="tel:+77016022883">+7 701 602 28 83</a>
+      </p>
+      <p>г. Астана, ул. Түркістан, 14<br><a href="https://yandex.kz/maps/?text=%D0%B3.%20%D0%90%D1%81%D1%82%D0%B0%D0%BD%D0%B0%2C%20%D1%83%D0%BB.%20%D0%A2%D2%AF%D1%80%D0%BA%D1%96%D1%81%D1%82%D0%B0%D0%BD%2C%2014" target="_blank" rel="noopener">Показать на карте</a></p>
+      <p><a href="/contacts/">Все реквизиты</a></p>
+    </div>
+    <div class="install">
+      <img src="/img/chef.webp" alt="" width="512" height="512" loading="lazy">
+      <div>
+        <h2>Приложение JanTok</h2>
+        <p>Ставится на телефон прямо с этой страницы и открывается как обычное приложение.</p>
+        <button id="install" class="btn" type="button">Установить</button>
+        <p id="installed" role="status" hidden>Готово. Значок JanTok появится на главном экране.</p>
+        <div id="ios-help" class="help" hidden>
+          <h3>На iPhone</h3>
+          <ol>
+            <li>Откройте <a href="/app/">приложение</a> в Safari.</li>
+            <li>Нажмите «Поделиться» внизу экрана.</li>
+            <li>Выберите «На экран „Домой“», затем «Добавить».</li>
+          </ol>
+        </div>
+        <div id="other-help" class="help" hidden>
+          <h3>На Android и компьютере</h3>
+          <ol>
+            <li>Откройте эту страницу в Chrome.</li>
+            <li>Нажмите меню ⋮ справа вверху.</li>
+            <li>Выберите «Установить приложение» или «Добавить на главный экран».</li>
+          </ol>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- legal:start -->
-  <footer>
-    <p><b>ИП АСЫЛ ДӘМ</b><br>БИН/ИИН 640312400441<br><mark>[Фактический адрес]</mark><br><mark>[Телефон]</mark> · <mark>[Эл. почта]</mark></p>
-    <p>Оплату по поручению продавца принимает ИП САҚЫП, БИН/ИИН 061129500761</p>
-    <nav>
-    <a href="/offer/">Публичная оферта</a>
-    <a href="/privacy/">Политика конфиденциальности</a>
-    <a href="/consent/">Согласие на обработку данных</a>
-    <a href="/contacts/">Контакты и реквизиты</a>
-    <a href="/delete-account/">Удаление аккаунта</a>
-    <a href="/kk/contacts/" lang="kk">Қазақша</a>
+  <footer><div class="wrap">
+    <div>
+      <p><b>ИП Асыл дәм</b><br>Умиралиева Маргарита Халфетдиновна<br>БИН/ИИН 640312400441<br>г. Астана, ул. Түркістан, 14<br>WhatsApp: <a href="https://wa.me/77016022883">+7 701 602 28 83</a><br>Телефон: <a href="tel:+77016022883">+7 701 602 28 83</a></p>
+      <p>Оплата через <a href="https://robokassa.kz">Robokassa</a></p>
+      <p>© JanTok</p>
+    </div>
+    <nav aria-label="Документы">
+      <a href="/offer/">Публичная оферта</a>
+      <a href="/privacy/">Политика конфиденциальности</a>
+      <a href="/consent/">Согласие на обработку данных</a>
+      <a href="/contacts/">Контакты и реквизиты</a>
+      <a href="/delete-account/">Удаление аккаунта</a>
     </nav>
-    <p>© Jantok</p>
-  </footer>
+  </div></footer>
   <!-- legal:end -->
 </main>
-<script>
-  const ua = navigator.userAgent;
-  const isIOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const isAndroid = /Android/.test(ua);
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const $ = (id) => document.getElementById(id);
-  let deferred = null;
-
-  if (standalone) location.replace('/app/');
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-
-  const show = (id) => { $(id).hidden = false; };
-  const toggle = (id) => $(id).classList.toggle('open');
-
-  if (isIOS) { show('ios'); show('toggle-android'); }
-  else { show('android'); show('toggle-ios'); }
-
-  $('ios').onclick = () => { $('ios-help').classList.add('open'); $('ios-help').scrollIntoView({ behavior: 'smooth' }); };
-  $('toggle-ios').onclick = () => toggle('ios-help');
-  $('toggle-android').onclick = () => toggle('android-help');
-
-  window.addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); deferred = event; });
-  window.addEventListener('appinstalled', () => { $('installed').style.display = 'block'; deferred = null; });
-  $('android').onclick = async () => {
-    if (deferred) {
-      deferred.prompt();
-      const choice = await deferred.userChoice;
-      if (choice.outcome === 'accepted') $('installed').style.display = 'block';
-      deferred = null;
-    } else {
-      $('android-help').classList.add('open');
-      $('android-help').scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-</script>
+<script src="/landing.js" defer></script>
 </body>
 </html>

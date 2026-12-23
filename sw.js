@@ -1,6 +1,6 @@
 // Minimal service worker: makes the app installable and keeps the shell
 // available offline. API calls always go to the network.
-const CACHE = 'jantok-shell-v1';
+const CACHE = 'jantok-shell-v2';
 const SHELL = ['/', '/app/', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', (event) => {

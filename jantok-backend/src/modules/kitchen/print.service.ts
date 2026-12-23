@@ -75,7 +75,7 @@ export class PrintService {
     const pdf = new PDFDocument({
       size,
       margin: document.type === PrintDocumentType.LABEL ? 14 : 36,
-      info: { Title: document.fileName, Author: 'JANTOK Food' },
+      info: { Title: document.fileName, Author: 'JanTok Food' },
     });
     const fontPath = new URL(
       '../../../node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf',
@@ -143,9 +143,9 @@ export class PrintService {
       type === 'PRODUCTION_LIST'
         ? 'Production list'
         : type === 'LABEL'
-          ? 'JANTOK FOOD - LABELS'
+          ? 'JanTok FOOD - LABELS'
           : 'Packing list';
-    return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>@page{size:${escape(pageSize)};margin:10mm}body{font-family:Arial,sans-serif;color:#17352b}h1{font-size:22px;margin:0 0 12px}.meta{color:#557067;margin-bottom:14px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #bfd3ca;padding:7px;text-align:left}th{background:#eaf4ef}.restriction{font-weight:bold;color:#9b2c2c}</style></head><body><h1>${title}</h1><div class="meta">JANTOK Food · ${escape(source.serviceDate ?? map(source.orderSnapshot as Prisma.JsonValue).serviceDate ?? '')} · ${escape(source.revision ?? source.id)}</div><table><thead><tr>${isProduction ? '<th>Item</th><th>Variant / portion</th><th>Plan</th><th>Actual</th><th>Status</th>' : '<th>Member</th><th>Contents</th><th>Qty</th><th>Individual restrictions</th><th>Status</th>'}</tr></thead><tbody>${rows}</tbody></table></body></html>`;
+    return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>@page{size:${escape(pageSize)};margin:10mm}body{font-family:Arial,sans-serif;color:#17352b}h1{font-size:22px;margin:0 0 12px}.meta{color:#557067;margin-bottom:14px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #bfd3ca;padding:7px;text-align:left}th{background:#eaf4ef}.restriction{font-weight:bold;color:#9b2c2c}</style></head><body><h1>${title}</h1><div class="meta">JanTok Food · ${escape(source.serviceDate ?? map(source.orderSnapshot as Prisma.JsonValue).serviceDate ?? '')} · ${escape(source.revision ?? source.id)}</div><table><thead><tr>${isProduction ? '<th>Item</th><th>Variant / portion</th><th>Plan</th><th>Actual</th><th>Status</th>' : '<th>Member</th><th>Contents</th><th>Qty</th><th>Individual restrictions</th><th>Status</th>'}</tr></thead><tbody>${rows}</tbody></table></body></html>`;
   }
 
   private draw(
@@ -156,7 +156,7 @@ export class PrintService {
     pdf
       .fillColor('#176B4D')
       .fontSize(type === 'LABEL' ? 15 : 20)
-      .text('JANTOK FOOD');
+      .text('JanTok FOOD');
     pdf
       .moveDown(0.4)
       .fillColor('#1F2937')

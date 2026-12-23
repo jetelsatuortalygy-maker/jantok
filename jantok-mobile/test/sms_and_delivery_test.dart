@@ -145,7 +145,7 @@ void main() {
       'code': '123456',
       'challengeId': 'c1',
       'deviceId': 'device',
-      'deviceName': 'JANTOK mobile',
+      'deviceName': 'JanTok mobile',
       'password': 'new-password',
     });
     expect(api.saved, isNotNull);

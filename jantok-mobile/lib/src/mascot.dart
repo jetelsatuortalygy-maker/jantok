@@ -46,9 +46,9 @@ class _JantokMascotState extends State<JantokMascot>
     return Semantics(
       label: flowText(
         context,
-        'Помощник Jantok',
-        'Jantok көмекшісі',
-        'Jantok companion',
+        'Помощник JanTok',
+        'JanTok көмекшісі',
+        'JanTok companion',
       ),
       image: true,
       child: SizedBox(

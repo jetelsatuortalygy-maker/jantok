@@ -4,28 +4,28 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { PushProvider } from './push-provider.js';
 
 const SAFE_FALLBACKS: Record<string, { title: string; body: string }> = {
-  ORDER_IN_PRODUCTION: { title: 'JANTOK', body: 'Ваш заказ готовится.' },
-  COURIER_DEPARTED: { title: 'JANTOK', body: 'Курьер выехал.' },
-  DELIVERY_APPROACHING: { title: 'JANTOK', body: 'Доставка приближается.' },
+  ORDER_IN_PRODUCTION: { title: 'JanTok', body: 'Ваш заказ готовится.' },
+  COURIER_DEPARTED: { title: 'JanTok', body: 'Курьер выехал.' },
+  DELIVERY_APPROACHING: { title: 'JanTok', body: 'Доставка приближается.' },
   TOMORROW_MENU_AVAILABLE: {
-    title: 'JANTOK',
+    title: 'JanTok',
     body: 'Меню на завтра доступно.',
   },
   CUTOFF_REMINDER: {
-    title: 'JANTOK',
+    title: 'JanTok',
     body: 'Проверьте заказ до окончания времени изменений.',
   },
   RENEWAL_NOTICE: {
-    title: 'JANTOK',
+    title: 'JanTok',
     body: 'Скоро продление подписки. Проверьте условия.',
   },
-  PAYMENT_RESULT: { title: 'JANTOK', body: 'Статус оплаты обновлён.' },
+  PAYMENT_RESULT: { title: 'JanTok', body: 'Статус оплаты обновлён.' },
   ORDER_PROBLEM: {
-    title: 'JANTOK',
+    title: 'JanTok',
     body: 'По заказу требуется ваше внимание.',
   },
   SUPPORT_REPLY: {
-    title: 'JANTOK Поддержка',
+    title: 'JanTok Поддержка',
     body: 'В обращении появился новый ответ.',
   },
 };
@@ -74,7 +74,7 @@ export class NotificationsService {
       orderBy: [{ status: 'asc' }, { version: 'desc' }],
     });
     const fallback = SAFE_FALLBACKS[input.eventCode] ?? {
-      title: 'JANTOK',
+      title: 'JanTok',
       body: 'В приложении есть обновление.',
     };
     const safePayload = Object.fromEntries(

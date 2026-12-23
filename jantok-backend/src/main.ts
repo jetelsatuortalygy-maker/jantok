@@ -40,8 +40,8 @@ async function bootstrap() {
   );
 
   const openApiConfig = new DocumentBuilder()
-    .setTitle('JANTOK API')
-    .setDescription('Versioned API for JANTOK Food')
+    .setTitle('JanTok API')
+    .setDescription('Versioned API for JanTok Food')
     .setVersion('1.0')
     .build();
   const swaggerEnabled =

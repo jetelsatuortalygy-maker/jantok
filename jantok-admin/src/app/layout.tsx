@@ -13,8 +13,8 @@ const onest = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "JANTOK Admin",
-  description: "Операционная панель JANTOK Food",
+  title: "JanTok Admin",
+  description: "Операционная панель JanTok Food",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {

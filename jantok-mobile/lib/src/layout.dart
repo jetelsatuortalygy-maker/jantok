@@ -94,7 +94,7 @@ class JantokGrid extends StatelessWidget {
   );
 }
 
-/// Ivory page background with quiet one-colour figures of the Jantok character.
+/// Ivory page background with quiet one-colour figures of the JanTok character.
 class JantokBackdrop extends StatelessWidget {
   const JantokBackdrop({super.key, required this.child, this.force = false});
   final Widget child;

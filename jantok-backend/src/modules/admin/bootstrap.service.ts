@@ -268,20 +268,20 @@ export class BootstrapService implements OnApplicationBootstrap {
     ];
     const pushText: Record<string, Record<string, [string, string]>> = {
       kk: {
-        default: ['JANTOK', 'Қосымшада жаңарту бар.'],
-        SUPPORT_REPLY: ['JANTOK қолдауы', 'Өтінішіңізге жаңа жауап келді.'],
+        default: ['JanTok', 'Қосымшада жаңарту бар.'],
+        SUPPORT_REPLY: ['JanTok қолдауы', 'Өтінішіңізге жаңа жауап келді.'],
       },
       ru: {
-        default: ['JANTOK', 'В приложении есть обновление.'],
+        default: ['JanTok', 'В приложении есть обновление.'],
         SUPPORT_REPLY: [
-          'Поддержка JANTOK',
+          'Поддержка JanTok',
           'В обращении появился новый ответ.',
         ],
       },
       en: {
-        default: ['JANTOK', 'There is an update in the app.'],
+        default: ['JanTok', 'There is an update in the app.'],
         SUPPORT_REPLY: [
-          'JANTOK Support',
+          'JanTok Support',
           'Your support thread has a new reply.',
         ],
       },

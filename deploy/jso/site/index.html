@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Jantok — установить приложение</title>
+  <title>JanTok — установить приложение</title>
   <meta name="description" content="Готовые завтрак, обед и ужин в Астане. Привозим вечером на завтра.">
   <meta name="theme-color" content="#1E7B55">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Jantok">
+  <meta name="apple-mobile-web-app-title" content="JanTok">
   <style>
     :root { --forest:#1E7B55; --deep:#14503A; --ivory:#FAF7F0; --ink:#1B2B24; --muted:#5E6B64; --gold:#C9A227; }
     * { box-sizing: border-box; }
@@ -35,6 +35,12 @@
     .note { font-size:13px; color: var(--muted); margin-top:10px; }
     .share { display:inline-block; width:18px; height:18px; vertical-align:-3px; }
     footer { margin-top:auto; padding-top:32px; text-align:center; font-size:13px; color: var(--muted); }
+    .prices { margin-top:32px; }
+    .prices h2 { font-size:18px; margin:0 0 8px; }
+    .prices table { width:100%; border-collapse:collapse; }
+    .prices td { padding:12px 0; border-bottom:1px solid #D9E4DD; }
+    .prices td:last-child { text-align:right; font-weight:700; white-space:nowrap; }
+    .prices a { color: var(--forest); }
     footer p { margin:0 0 12px; line-height:1.5; }
     footer nav { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 16px; margin-bottom:12px; }
     footer a { color: var(--forest); padding:6px 0; }
@@ -44,9 +50,9 @@
 </head>
 <body>
 <main>
-  <div class="brand"><img src="/icons/icon-192.png" alt=""> Jantok</div>
+  <div class="brand"><img src="/icons/icon-192.png" alt=""> JanTok</div>
   <section class="hero">
-    <img src="/icons/icon-512.png" alt="Jantok">
+    <img src="/icons/icon-512.png" alt="JanTok">
     <h1>Готовая еда на каждый день</h1>
     <p class="lead">Завтрак, обед и ужин под ваши цели и аллергии. Привозим вечером на завтра, меню на завтра можно поменять до 12:00.</p>
   </section>
@@ -58,7 +64,7 @@
     <button id="toggle-ios" class="btn ghost" hidden>У меня iPhone</button>
     <button id="toggle-android" class="btn ghost" hidden>У меня Android</button>
   </div>
-  <p id="installed" class="done">Приложение установлено. Найдите значок Jantok на главном экране.</p>
+  <p id="installed" class="done">Приложение установлено. Найдите значок JanTok на главном экране.</p>
 
   <section id="ios-help" class="sheet">
     <h2>Как установить на iPhone</h2>
@@ -83,8 +89,17 @@
     </ol>
   </section>
 
+  <section class="prices">
+    <h2>Цена за 30 дней питания</h2>
+    <table>
+      <tr><td>Для взрослых, от 18 лет</td><td>70 000 ₸</td></tr>
+      <tr><td>Для детей и подростков до 18 лет</td><td>45 000 ₸</td></tr>
+    </table>
+    <p class="note">В цену входят завтрак, обед и ужин на каждый день и доставка по Астане в зоне обслуживания. Состав блюд смотрите в <a href="/app/">меню</a>. Условия <a href="/offer/#delivery">доставки</a> и <a href="/offer/#refund">возврата</a>.</p>
+  </section>
+
   <!-- legal:start -->
-  <footer>© Jantok</footer>
+  <footer>© JanTok</footer>
   <!-- legal:end -->
 </main>
 <script>

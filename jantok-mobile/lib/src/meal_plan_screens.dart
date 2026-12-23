@@ -549,7 +549,7 @@ class _PlanViewState extends ConsumerState<_PlanView>
       _ShortcutCard(
         color: _lavender,
         icon: Icons.star_rounded,
-        title: 'Jantok Club',
+        title: 'JanTok Club',
         onTap: () => open(const stage.ClubDashboardScreen()),
       ),
     ],

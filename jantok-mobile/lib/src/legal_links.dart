@@ -34,4 +34,9 @@ const legalPages = {
     'Байланыс және деректемелер',
     'Contacts and company details',
   ),
+  '/delete-account/': UiText(
+    'Как удалить аккаунт',
+    'Аккаунтты қалай жоюға болады',
+    'How to delete an account',
+  ),
 };

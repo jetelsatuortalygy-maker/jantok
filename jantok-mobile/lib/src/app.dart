@@ -6,11 +6,11 @@ import 'api.dart';
 
 /// What the person sees in the list of signed-in devices.
 String deviceLabel() => kIsWeb
-    ? 'Jantok Web'
+    ? 'JanTok Web'
     : switch (defaultTargetPlatform) {
-        TargetPlatform.iOS => 'Jantok iPhone',
-        TargetPlatform.android => 'Jantok Android',
-        _ => 'Jantok',
+        TargetPlatform.iOS => 'JanTok iPhone',
+        TargetPlatform.android => 'JanTok Android',
+        _ => 'JanTok',
       };
 
 final storageProvider = Provider((_) => const FlutterSecureStorage());
@@ -92,7 +92,7 @@ class AuthController extends AsyncNotifier<bool> {
         'code': code,
         'challengeId': challengeId,
         'deviceId': await api.deviceId(),
-        'deviceName': 'JANTOK mobile',
+        'deviceName': 'JanTok mobile',
         'password': ?newPassword,
       },
     );

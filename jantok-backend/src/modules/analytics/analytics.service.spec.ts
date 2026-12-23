@@ -9,6 +9,6 @@ describe('spreadsheet export safety', () => {
 
   it('keeps numbers numeric and ordinary text unchanged', () => {
     expect(safeCell(1200)).toBe(1200);
-    expect(safeCell('JANTOK')).toBe('JANTOK');
+    expect(safeCell('JanTok')).toBe('JanTok');
   });
 });

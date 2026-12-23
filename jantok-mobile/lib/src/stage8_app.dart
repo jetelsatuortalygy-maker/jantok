@@ -111,7 +111,7 @@ class JantokApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final locale = ref.watch(localeProvider).value ?? const Locale('kk');
     return MaterialApp(
-      title: 'JANTOK',
+      title: 'JanTok',
       debugShowCheckedModeBanner: false,
       theme: JantokTheme.light(),
       locale: locale,
@@ -1036,7 +1036,7 @@ class _ClubDashboardScreenState extends ApiPageState<ClubDashboardScreen> {
     final history = data?['history'] as List<dynamic>? ?? [];
     final referralCode = '${data?['referralCode'] ?? '—'}';
     return Scaffold(
-      appBar: AppBar(title: const Text('Jantok Club')),
+      appBar: AppBar(title: const Text('JanTok Club')),
       body: SafeArea(
         bottom: false,
         child: AsyncStateView(
@@ -1107,7 +1107,7 @@ class _ClubDashboardScreenState extends ApiPageState<ClubDashboardScreen> {
                                           ? 'nameEn'
                                           : 'nameRu']
                                       ?.toString() ??
-                                  'JANTOK CLUB',
+                                  'JanTok CLUB',
                               style: const TextStyle(
                                 color: JantokColors.ink,
                                 fontSize: 12,
@@ -1670,7 +1670,7 @@ class _ProfileScreenState extends ApiPageState<ProfileScreen> {
           items: [
             MenuItem(
               Icons.star_rounded,
-              'Jantok Club',
+              'JanTok Club',
               () => open(const ClubDashboardScreen()),
             ),
             MenuItem(
@@ -1951,7 +1951,7 @@ class _ProfileHeader extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      fullName.isEmpty ? 'Jantok' : fullName,
+                      fullName.isEmpty ? 'JanTok' : fullName,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: JantokType.section.copyWith(color: Colors.white),

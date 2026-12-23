@@ -575,7 +575,7 @@ export class AnalyticsService {
     rows: ReportRow[],
   ) {
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = 'JANTOK';
+    workbook.creator = 'JanTok';
     workbook.created = new Date();
     const metadata = workbook.addWorksheet('Metadata');
     metadata.addRows([

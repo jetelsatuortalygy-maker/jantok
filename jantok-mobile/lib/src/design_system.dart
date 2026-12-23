@@ -342,7 +342,7 @@ class JantokWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'JANTOK',
+    label: 'JanTok',
     header: true,
     child: compact
         ? Row(
@@ -354,7 +354,7 @@ class JantokWordmark extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    'JANTOK',
+                    'JanTok',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       letterSpacing: 2.2,
                       color: JantokColors.forestDeep,

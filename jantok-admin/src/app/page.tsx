@@ -1083,7 +1083,7 @@ export default function Home() {
           <div className={styles.loginBrand}>
             <Image
               src="/brand/jantok-logo-full.png"
-              alt="JANTOK — С заботой каждый день"
+              alt="JanTok — С заботой каждый день"
               width={220}
               height={216}
               priority
@@ -1161,7 +1161,7 @@ export default function Home() {
         <div className={styles.brand}>
           <Image src="/brand/jantok-mark.png" alt="" width={34} height={34} />
           <div>
-            <strong>JANTOK</strong>
+            <strong>JanTok</strong>
             <small>{c.admin}</small>
           </div>
         </div>

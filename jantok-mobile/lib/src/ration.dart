@@ -80,7 +80,7 @@ Future<Map<String, dynamic>> accountPlan(
       'POST',
       '/household/members',
       body: {
-        'firstName': name.isEmpty ? 'Jantok' : name,
+        'firstName': name.isEmpty ? 'JanTok' : name,
         'birthDate': birthDate,
       },
     );

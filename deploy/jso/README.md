@@ -18,6 +18,10 @@ curl -fsSL https://raw.githubusercontent.com/jetelsatuortalygy-maker/jantok/prod
 
 DNS: A-записи `jso.kz` и `admin.jso.kz` (по желанию `www.jso.kz`) на IP сервера.
 
+## Главная страница
+
+Русская `/` и казахская `/kk/` собираются `render-legal.py` из `landing/template.html`: в `[[...||...]]` слева русский текст, справа казахский. Блюда лежат в `landing/menu.json` (снимок `GET /api/v1/public/catalog`), после смены меню его нужно обновить. Стили и скрипт в `site/landing.css` и `site/landing.js`. Цены должны совпадать с офертой.
+
 ## Веб-сборка
 
 Статика (лендинг, Flutter web, фото блюд) собирается `deploy/jso/build-web.sh` и хранится в ветке `web-build`; `install.sh` разворачивает её в `/var/www/jso`.

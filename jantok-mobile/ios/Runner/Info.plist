@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Jantok</string>
+	<string>JanTok</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>JANTOK</string>
+	<string>JanTok</string>
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>kk</string>
@@ -34,9 +34,9 @@
 		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>JANTOK uses the camera only when you attach a photo to a support request.</string>
+	<string>JanTok uses the camera only when you attach a photo to a support request.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>JANTOK accesses selected photos only when you attach them to a support request.</string>
+	<string>JanTok accesses selected photos only when you attach them to a support request.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

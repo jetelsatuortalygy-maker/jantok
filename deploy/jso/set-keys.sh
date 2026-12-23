@@ -41,8 +41,8 @@ phone_ok() { [[ $1 =~ ^\+7[0-9]{10}$ ]]; }
 
 if yes_no "Настроить СМС через Mobizon?"; then
   ask MOBIZON_API_KEY "Ключ API Mobizon (ввод не виден)" secret
-  if yes_no "Отправитель Zhantok уже одобрен модерацией Mobizon?"; then
-    NEW[MOBIZON_SENDER]=Zhantok
+  if yes_no "Отправитель JanTok уже одобрен модерацией Mobizon?"; then
+    NEW[MOBIZON_SENDER]=JanTok
   else
     NEW[MOBIZON_SENDER]=""
   fi

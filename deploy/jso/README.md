@@ -41,7 +41,7 @@ bash /opt/jantok/deploy/jso/set-keys.sh
 | `OTP_PROVIDER_MODE` | `mobizon`, когда ключ введён |
 | `MOBIZON_API_KEY` | ключ API из кабинета Mobizon |
 | `PAYMENT_LINK_URL` | ссылка на оплату Freedom (`https://…`): её открывает кнопка «Оплатить» в приложении. Подписку после такой оплаты включает сотрудник в админке. Пока ссылки нет, кнопка оставляет заявку в поддержку |
-| `MOBIZON_SENDER` | `Zhantok` после модерации, до неё пусто |
+| `MOBIZON_SENDER` | `JanTok` после модерации, до неё пусто |
 | `LOCAL_DEMO_ADMIN_PHONES` | телефоны владельцев админки через запятую |
 | `DELIVERY_PROVIDER_MODE` | `yandex`, когда токен введён |
 | `YANDEX_DELIVERY_API_TOKEN` | токен из кабинета, вкладка «Интеграция» |
@@ -57,6 +57,12 @@ cd /opt/jantok
 docker compose exec backend node dist/check-integrations.js sms +77011234567
 docker compose exec backend node dist/check-integrations.js price
 docker compose exec backend node dist/check-integrations.js price 51.09 71.41 "Астана, проспект Мангилик Ел, 55"
+```
+
+Если коды по СМС не приходят, скрипт покажет причину (ключ и тексты СМС не выводятся):
+
+```bash
+python3 /opt/jantok/deploy/jso/check-sms.py
 ```
 
 Первый вход в админку: телефон из `LOCAL_DEMO_ADMIN_PHONES`, галочка «Первичная установка пароля», код из СМС. Затем запросить новый код и войти с паролем.

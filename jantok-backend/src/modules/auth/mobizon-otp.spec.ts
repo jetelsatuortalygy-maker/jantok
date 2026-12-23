@@ -8,7 +8,7 @@ const reply = (body: unknown) =>
 describe('Mobizon SMS codes', () => {
   beforeEach(() => {
     vi.stubEnv('MOBIZON_API_KEY', 'secret-key');
-    vi.stubEnv('MOBIZON_SENDER', 'Zhantok');
+    vi.stubEnv('MOBIZON_SENDER', 'JanTok');
     vi.stubEnv('MOBIZON_API_URL', '');
   });
   afterEach(() => {
@@ -27,7 +27,7 @@ describe('Mobizon SMS codes', () => {
     expect(new URL(url).searchParams.get('apiKey')).toBe('secret-key');
     expect(Object.fromEntries(init.body)).toMatchObject({
       recipient: '77011234567',
-      from: 'Zhantok',
+      from: 'JanTok',
       text: otpSmsText('123456'),
     });
   });
@@ -38,6 +38,22 @@ describe('Mobizon SMS codes', () => {
     vi.stubGlobal('fetch', fetchMock);
     await new MobizonOtpProvider().send('+77011234567', 'c1', '123456');
     expect(fetchMock.mock.calls[0]![1].body.has('from')).toBe(false);
+  });
+
+  it('uses the shared sender when ours is not approved', async () => {
+    const answers = [
+      { code: 1, data: { from: 'not approved' }, message: 'x' },
+      { code: 0, data: { messageId: 7, status: 2 } },
+    ];
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(
+        async () => new Response(JSON.stringify(answers.shift())),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    await new MobizonOtpProvider().send('+77011234567', 'c1', '123456');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]![1].body.has('from')).toBe(false);
   });
 
   it('fits one Cyrillic segment', () => {

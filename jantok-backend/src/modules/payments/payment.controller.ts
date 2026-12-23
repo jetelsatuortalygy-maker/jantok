@@ -27,6 +27,7 @@ import {
 } from '../admin/permissions.guard.js';
 import {
   AdminRefundDto,
+  ConfirmPaidQuoteDto,
   ConfirmRefundDto,
   PaymentCheckoutDto,
   RefundRequestDto,
@@ -184,6 +185,16 @@ export class StaffPaymentController {
     @Body() dto: ConfirmRefundDto,
   ) {
     return this.payments.confirmManualRefund(auth.userId, refundId, dto);
+  }
+
+  @Post('quotes/:quoteId/confirm')
+  @RequirePermission('subscriptions.create')
+  confirmPaidQuote(
+    @CurrentAuth() auth: AuthContext,
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+    @Body() dto: ConfirmPaidQuoteDto,
+  ) {
+    return this.payments.confirmPaidQuote(auth.userId, quoteId, dto);
   }
 
   @Post('receipts/register')

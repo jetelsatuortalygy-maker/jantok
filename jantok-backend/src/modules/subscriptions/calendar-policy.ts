@@ -11,10 +11,53 @@ export const businessDay = (now = new Date()) =>
     day: '2-digit',
   }).format(now);
 
+export const MEAL_SCHEDULE_KINDS = [
+  'EVERY_DAY',
+  'EVERY_OTHER_DAY',
+  'WEEKDAYS',
+] as const;
+
+/** Days the customer picked when paying per day. `startDate` is a meal day. */
+export type MealSchedule = {
+  kind: (typeof MEAL_SCHEDULE_KINDS)[number];
+  /** ISO weekdays, Monday is 1. Used by WEEKDAYS only. */
+  weekdays: number[];
+  weeks: number;
+  startDate: string;
+};
+
+export function fitsSchedule(
+  schedule: Pick<MealSchedule, 'kind' | 'weekdays' | 'startDate'>,
+  day: Date,
+) {
+  if (schedule.kind === 'WEEKDAYS')
+    return schedule.weekdays.includes(day.getUTCDay() || 7);
+  if (schedule.kind === 'EVERY_OTHER_DAY')
+    return (
+      Math.round(
+        (day.getTime() - dayDate(schedule.startDate).getTime()) / DAY,
+      ) %
+        2 ===
+      0
+    );
+  return true;
+}
+
+/** Meal days in the chosen number of weeks, counted from `startDate`. */
+export const scheduledDays = (schedule: MealSchedule) =>
+  Array.from({ length: schedule.weeks * 7 }, (_, index) =>
+    addDays(dayDate(schedule.startDate), index),
+  ).filter((day) => fitsSchedule(schedule, day));
+
+/** The schedule saved with the subscription; null for the 30-day one. */
+export const savedSchedule = (pricingSnapshot: unknown) =>
+  (pricingSnapshot as { schedule?: MealSchedule } | null)?.schedule ?? null;
+
 export function nextUnoccupiedDay(
   after: Date,
   occupied: Iterable<string>,
   pauses: Array<{ startDate: Date; endDate: Date; cancelledAt?: Date | null }>,
+  schedule: MealSchedule | null = null,
 ) {
   const dates = new Set(occupied);
   let candidate = addDays(after, 1);
@@ -24,6 +67,7 @@ export function nextUnoccupiedDay(
     attempt++, candidate = addDays(candidate, 1)
   ) {
     if (dates.has(dayKey(candidate))) continue;
+    if (schedule && !fitsSchedule(schedule, candidate)) continue;
     if (
       pauses.some(
         (p) =>

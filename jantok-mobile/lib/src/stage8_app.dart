@@ -21,7 +21,7 @@ import 'meal_plan_screens.dart';
 import 'guest_screens.dart';
 import 'legal_links.dart';
 import 'public_catalog_screen.dart'
-    show PublicMenuScreen, publicCatalogProvider;
+    show DailyPriceNote, PublicMenuScreen, publicCatalogProvider;
 import 'ration.dart';
 import 'ration_flow.dart';
 
@@ -2132,6 +2132,8 @@ class SubscriptionCard extends ConsumerWidget {
                 ),
               ),
             ),
+          if (subscription == null && planned)
+            DailyPriceNote(prices: prices, minor: minor),
           const SizedBox(height: 4),
           Text(
             text,

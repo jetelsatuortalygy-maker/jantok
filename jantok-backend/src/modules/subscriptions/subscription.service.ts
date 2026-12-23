@@ -26,6 +26,8 @@ import {
   businessDay,
   dayDate,
   nextUnoccupiedDay,
+  savedSchedule,
+  scheduledDays,
   subscriptionSummary,
 } from './calendar-policy.js';
 import type {
@@ -102,7 +104,22 @@ export class SubscriptionService {
         message: 'Every selected member must be active in this household',
       });
     const cutoff = await this.cutoffs.currentPolicy(now);
-    const serviceDayCount = cutoff.serviceDaysPerCycle;
+    const picked = dto.schedule
+      ? {
+          kind: dto.schedule.kind,
+          weekdays:
+            dto.schedule.kind === 'WEEKDAYS'
+              ? [...dto.schedule.weekdays].sort()
+              : [],
+          weeks: dto.schedule.weeks,
+          startDate: dto.startDate,
+        }
+      : null;
+    const mealDays = picked && scheduledDays(picked);
+    const startDate = mealDays ? dateString(mealDays[0]) : dto.startDate;
+    // Moved days follow the same rhythm, so it is counted from a meal day.
+    const schedule = picked && { ...picked, startDate };
+    const serviceDayCount = mealDays?.length ?? cutoff.serviceDaysPerCycle;
     const tomorrow = dateString(plusDays(date(almatyToday(now)), 1));
     const earliest = this.cutoffs.decide(cutoff, 'payment', tomorrow, now)
       .allowed
@@ -142,8 +159,13 @@ export class SubscriptionService {
           code: 'MEMBER_BIRTH_DATE_REQUIRED',
           message: `Birth date is required for member ${member.id}`,
         });
-      const ageGroup = ageGroupAt(member.birthDate, date(dto.startDate));
-      const unitKzt = fields[ageGroup];
+      const ageGroup = ageGroupAt(member.birthDate, date(startDate));
+      const unitKzt = schedule
+        ? serviceDayCount *
+          (ageGroup === 'AGE_18_PLUS'
+            ? rules.adultDailyKzt
+            : rules.minorDailyKzt)
+        : fields[ageGroup];
       const discountBps =
         index === 0
           ? 0
@@ -163,7 +185,7 @@ export class SubscriptionService {
     const baseLines: Prisma.PriceQuoteLineCreateWithoutQuoteInput[] =
       memberLines.map((item) => ({
         member: { connect: { id: item.member.id } },
-        kind: 'MEMBER_MONTH',
+        kind: schedule ? 'MEMBER_DAYS' : 'MEMBER_MONTH',
         description: `${item.member.firstName}: ${serviceDayCount} service days`,
         quantity: 1,
         unitKzt: item.unitKzt,
@@ -187,13 +209,13 @@ export class SubscriptionService {
     const plan = await this.nutrition.validatePlanForPurchase(
       userId,
       dto.memberIds,
-      dto.startDate,
-      serviceDayCount,
+      startDate,
+      cutoff.serviceDaysPerCycle,
     );
     const paymentDeadline = this.cutoffs.decide(
       cutoff,
       'payment',
-      dto.startDate,
+      startDate,
       now,
     ).deadline;
     return this.prisma.$transaction(async (tx) => {
@@ -235,7 +257,7 @@ export class SubscriptionService {
           householdId: household.id,
           addressId: address.id,
           pricingRuleSetId: rules.id,
-          startDate: date(dto.startDate),
+          startDate: date(startDate),
           serviceDayCount,
           subtotalKzt,
           discountKzt: allocation.totalDiscountKzt,
@@ -245,7 +267,9 @@ export class SubscriptionService {
             memberIds: dto.memberIds,
             planRefs: plan.planRefs,
             addressId: dto.addressId,
-            startDate: dto.startDate,
+            startDate,
+            planDays: cutoff.serviceDaysPerCycle,
+            ...(mealDays ? { serviceDates: mealDays.map(dateString) } : {}),
             guestDays: dto.guestDays,
             promoCode: dto.promoCode?.trim().toUpperCase(),
             cutoffPolicyVersion: cutoff.version,
@@ -261,6 +285,7 @@ export class SubscriptionService {
             cashKzt: allocation.cashKzt,
             pricingRuleVersion: rules.version,
             serviceDayCount,
+            ...(schedule ? { schedule } : {}),
             loyaltySettingsVersion: allocation.settings.version,
           },
           expiresAt: paymentDeadline,
@@ -396,6 +421,7 @@ export class SubscriptionService {
           subscription.currentEndDate,
           subscription.serviceDays.map((d) => dateString(d.serviceDate)),
           subscription.pauses,
+          savedSchedule(subscription.pricingSnapshot),
         );
         await tx.subscriptionServiceDay.update({
           where: { id: target.id },
@@ -586,6 +612,7 @@ export class SubscriptionService {
             extension,
             subscription.serviceDays.map((d) => dateString(d.serviceDate)),
             [...subscription.pauses, pause],
+            savedSchedule(subscription.pricingSnapshot),
           );
           await tx.subscriptionServiceDay.update({
             where: { id: item.id },
@@ -1132,7 +1159,15 @@ export class SubscriptionService {
           ? rules.secondMemberDiscountBps
           : rules.thirdPlusDiscountBps;
     const cycleDays = subscription.purchase.quote.serviceDayCount;
-    const gross = Math.round((monthly * eligible.length) / cycleDays);
+    const perDay = savedSchedule(subscription.pricingSnapshot)
+      ? group === 'AGE_18_PLUS'
+        ? rules.adultDailyKzt
+        : rules.minorDailyKzt
+      : null;
+    const gross =
+      perDay === null
+        ? Math.round((monthly * eligible.length) / cycleDays)
+        : perDay * eligible.length;
     const discount = Math.round((gross * discountBps) / 10000);
     const subtotalKzt = gross - discount;
     const wallet = await this.loyalty.availableBalance(
@@ -1162,7 +1197,11 @@ export class SubscriptionService {
           monthlyKzt: monthly,
           eligibleDays: eligible.length,
           cycleDays,
-          formula: 'round(monthlyKzt * eligibleDays / cycleDays)',
+          formula:
+            perDay === null
+              ? 'round(monthlyKzt * eligibleDays / cycleDays)'
+              : 'dailyKzt * eligibleDays',
+          ...(perDay === null ? {} : { dailyKzt: perDay }),
           grossKzt: gross,
           discountBps,
           discountKzt: discount,

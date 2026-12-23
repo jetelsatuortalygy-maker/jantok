@@ -166,7 +166,8 @@ class MealGrid extends StatelessWidget {
   );
 }
 
-/// Two prices: from 18 years and under 18.
+/// Prices for one person: from 18 years and under 18, each for the 30-day
+/// subscription and for picked days.
 class PriceCards extends StatelessWidget {
   const PriceCards({super.key, required this.catalog});
   final Map<String, dynamic> catalog;
@@ -176,60 +177,122 @@ class PriceCards extends StatelessWidget {
     final prices = catalog['prices'] as Map<String, dynamic>?;
     if (prices == null) return const SizedBox.shrink();
     final days = catalog['serviceDays'] ?? 30;
-    return JantokGrid(
-      minTileWidth: 260,
-      maxColumns: 2,
-      spacing: 12,
+    final muted = JantokType.body.copyWith(color: JantokColors.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final item in [
-          (
-            flowText(
-              context,
-              'Взрослым, 18+',
-              'Ересектерге, 18+',
-              'Adults, 18+',
-            ),
-            prices['adultMonthlyKzt'],
-            JantokColors.goldLight,
-          ),
-          (
-            flowText(context, 'До 18 лет', '18 жасқа дейін', 'Under 18'),
-            prices['teenMonthlyKzt'],
-            JantokColors.sky,
-          ),
-        ])
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: item.$3,
-              borderRadius: BorderRadius.circular(JantokRadius.card),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(item.$1, style: JantokType.action),
-                const SizedBox(height: 4),
-                Text(
-                  formatKzt(item.$2),
-                  style: JantokType.screen.copyWith(
-                    fontSize: 28,
-                    color: JantokColors.forest,
-                  ),
+        JantokGrid(
+          minTileWidth: 260,
+          maxColumns: 2,
+          spacing: 12,
+          children: [
+            for (final (title, monthly, daily, color) in [
+              (
+                flowText(
+                  context,
+                  'Взрослый, от 18 лет',
+                  'Ересек, 18 жастан бастап',
+                  'Adult, 18+',
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  flowText(
-                    context,
-                    '$days дней: завтрак, обед и ужин с доставкой',
-                    '$days күн: таңғы, түскі және кешкі ас, жеткізуімен',
-                    '$days days: breakfast, lunch and dinner, delivered',
-                  ),
-                  style: JantokType.caption.copyWith(color: JantokColors.muted),
+                prices['adultMonthlyKzt'],
+                prices['adultDailyKzt'],
+                JantokColors.goldLight,
+              ),
+              (
+                flowText(
+                  context,
+                  'Ребёнок, до 18 лет',
+                  'Бала, 18 жасқа дейін',
+                  'Child, under 18',
                 ),
-              ],
-            ),
+                prices['teenMonthlyKzt'],
+                prices['minorDailyKzt'],
+                JantokColors.sky,
+              ),
+            ])
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(JantokRadius.card),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: JantokType.action),
+                    const SizedBox(height: 8),
+                    Text(
+                      formatKzt(monthly),
+                      style: JantokType.screen.copyWith(
+                        fontSize: 28,
+                        color: JantokColors.forest,
+                      ),
+                    ),
+                    Text(
+                      flowText(
+                        context,
+                        'подписка на $days дней',
+                        '$days күндік жазылым',
+                        '$days-day subscription',
+                      ),
+                      style: muted,
+                    ),
+                    if (daily != null) ...[
+                      const SizedBox(height: 12),
+                      Text(
+                        formatKzt(daily),
+                        style: JantokType.card.copyWith(
+                          color: JantokColors.forest,
+                        ),
+                      ),
+                      Text(
+                        flowText(
+                          context,
+                          'за день, если выбрать дни самому',
+                          'күніне, күндерді өзіңіз таңдасаңыз',
+                          'a day when you pick the days',
+                        ),
+                        style: muted,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          flowText(
+            context,
+            'Завтрак, обед и ужин на одного человека, доставка включена.',
+            'Бір адамға таңғы, түскі және кешкі ас, жеткізу кіреді.',
+            'Breakfast, lunch and dinner for one person, delivery included.',
           ),
+          style: muted,
+        ),
       ],
+    );
+  }
+}
+
+/// The per-day price under the subscription price, when the server has one.
+class DailyPriceNote extends StatelessWidget {
+  const DailyPriceNote({super.key, required this.prices, required this.minor});
+  final Map<String, dynamic>? prices;
+  final bool minor;
+
+  @override
+  Widget build(BuildContext context) {
+    final daily = prices?[minor ? 'minorDailyKzt' : 'adultDailyKzt'];
+    if (daily == null) return const SizedBox.shrink();
+    return Text(
+      flowText(
+        context,
+        'Или ${formatKzt(daily)} за день, если выбрать дни самому.',
+        'Немесе күндерді өзіңіз таңдасаңыз, күніне ${formatKzt(daily)}.',
+        'Or ${formatKzt(daily)} a day when you pick the days.',
+      ),
+      style: JantokType.body.copyWith(color: JantokColors.muted),
     );
   }
 }

@@ -484,6 +484,7 @@ class _GuestRationScreenState extends ConsumerState<GuestRationScreen> {
                       color: JantokColors.forest,
                     ),
                   ),
+                  DailyPriceNote(prices: prices, minor: !adult),
                   const SizedBox(height: 16),
                   Wrap(
                     spacing: 12,

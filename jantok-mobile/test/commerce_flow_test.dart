@@ -14,6 +14,7 @@ class CommerceApi extends ApiClient {
   final bool online;
   final requests = <Map<String, dynamic>>[];
   final payments = <Map<String, dynamic>>[];
+  final quotes = <Map<String, dynamic>>[];
   @override
   Future<Map<String, dynamic>> call(
     String method,
@@ -39,6 +40,12 @@ class CommerceApi extends ApiClient {
     if (path.startsWith('/public/catalog')) {
       return {
         'payment': {'online': online, 'linkUrl': null},
+        'prices': {
+          'adultMonthlyKzt': 70000,
+          'teenMonthlyKzt': 45000,
+          'adultDailyKzt': 3000,
+          'minorDailyKzt': 2000,
+        },
       };
     }
     if (path == '/support/threads') {
@@ -61,6 +68,19 @@ class CommerceApi extends ApiClient {
       };
     }
     if (path == '/subscriptions/quotes') {
+      final request = Map<String, dynamic>.from(body as Map);
+      quotes.add(request);
+      if (request['schedule'] != null) {
+        return {
+          'id': 'quote',
+          'cashKzt': 6000,
+          'subtotalKzt': 6000,
+          'startDate': '2026-11-17T00:00:00.000Z',
+          'inputSnapshot': {
+            'serviceDates': ['2026-11-17', '2026-11-24'],
+          },
+        };
+      }
       return {
         'id': 'quote',
         'cashKzt': 70000,
@@ -155,6 +175,29 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a customer pays only for the picked weekday', (tester) async {
+    final api = CommerceApi(online: false);
+    await pump(tester, api, const Locale('ru'));
+    await tap(tester, find.text('Выбрать дни'));
+    await tap(tester, find.text('По дням недели'));
+    final before = api.quotes.length;
+    await tap(tester, find.text('2 недели'));
+    expect(api.quotes, hasLength(before), reason: 'no weekday is picked yet');
+    await tap(tester, find.text('Вт'));
+    expect(api.quotes.last['schedule'], {
+      'kind': 'WEEKDAYS',
+      'weekdays': [2],
+      'weeks': 2,
+    });
+    await tap(tester, find.byType(Checkbox));
+    await tap(tester, find.textContaining('Оплатить 6'));
+    expect(
+      api.requests.single['body'],
+      contains('Дни питания: 17 ноября, 24 ноября'),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('without online payment staff get a request instead', (
     tester,
   ) async {
@@ -164,7 +207,7 @@ void main() {
     await tap(tester, pay);
     expect(api.payments, isEmpty);
     expect(api.requests.single['clientMessageId'], 'payment-quote');
-    expect(api.requests.single['body'], contains('2026-11-10'));
+    expect(api.requests.single['body'], contains('10 ноября'));
     expect(find.text('Заявка принята'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

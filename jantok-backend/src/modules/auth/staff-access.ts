@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { hashPassword } from './password.js';
 
 /** Session method that opens staff routes; customer sessions never have it. */
@@ -21,6 +21,13 @@ export function staffPasswordProblem(password: string, phone: string) {
   return undefined;
 }
 
+type StaffPasswordOptions = {
+  roleCode?: string;
+  name?: string;
+  /** Who set it; empty when it is set on the server. */
+  actor?: { userId: string; employeeId: string; requestId: string };
+};
+
 /**
  * Makes the phone an active employee with this admin password and signs the
  * employee out of the admin everywhere. The phone must be in E.164 form.
@@ -29,66 +36,89 @@ export async function setStaffPassword(
   prisma: PrismaClient,
   phone: string,
   password: string,
-  { roleCode, name }: { roleCode?: string; name?: string } = {},
+  options: StaffPasswordOptions = {},
 ) {
-  const [firstName, ...rest] = (name ?? '').trim().split(/\s+/);
-  const lastName = rest.join(' ') || 'JanTok';
   const passwordHash = await hashPassword(password);
-  return prisma.$transaction(async (tx) => {
-    // The admin session belongs to a user account, the same one the person
-    // has if they are also a customer.
-    const user = await tx.user.upsert({
-      where: { phone },
-      create: {
-        phone,
-        firstName: firstName || 'Сотрудник',
-        lastName,
-        locale: 'ru',
-        referralCode: `J${randomBytes(5).toString('hex').toUpperCase()}`,
-        household: { create: {} },
-      },
-      update: firstName ? { firstName, lastName } : {},
+  return prisma.$transaction((tx) =>
+    writeStaffPassword(tx, phone, passwordHash, options),
+  );
+}
+
+/** setStaffPassword inside the caller's transaction, with a ready hash. */
+export async function writeStaffPassword(
+  tx: Prisma.TransactionClient,
+  phone: string,
+  passwordHash: string,
+  { roleCode, name, actor }: StaffPasswordOptions = {},
+) {
+  const names = staffNames(name);
+  // The admin session belongs to a user account, the same one the person
+  // has if they are also a customer.
+  const user = await tx.user.upsert({
+    where: { phone },
+    create: {
+      phone,
+      ...(names ?? { firstName: 'Сотрудник', lastName: 'JanTok' }),
+      locale: 'ru',
+      referralCode: `J${randomBytes(5).toString('hex').toUpperCase()}`,
+      household: { create: {} },
+    },
+    update: names ?? {},
+  });
+  const employee = await tx.employee.upsert({
+    where: { phone },
+    create: { phone, userId: user.id, status: 'ACTIVE' },
+    update: { userId: user.id, status: 'ACTIVE' },
+  });
+  await tx.staffCredential.upsert({
+    where: { employeeId: employee.id },
+    create: { employeeId: employee.id, passwordHash },
+    update: { passwordHash },
+  });
+  if (roleCode) {
+    const role = await tx.role.findUniqueOrThrow({
+      where: { code: roleCode },
     });
-    const employee = await tx.employee.upsert({
-      where: { phone },
-      create: { phone, userId: user.id, status: 'ACTIVE' },
-      update: { userId: user.id, status: 'ACTIVE' },
-    });
-    await tx.staffCredential.upsert({
-      where: { employeeId: employee.id },
-      create: { employeeId: employee.id, passwordHash },
-      update: { passwordHash },
-    });
-    if (roleCode) {
-      const role = await tx.role.findUniqueOrThrow({
-        where: { code: roleCode },
-      });
-      await tx.employeeRole.upsert({
-        where: {
-          employeeId_roleId: { employeeId: employee.id, roleId: role.id },
-        },
-        create: { employeeId: employee.id, roleId: role.id },
-        update: {},
-      });
-    }
-    await tx.userSession.updateMany({
+    await tx.employeeRole.upsert({
       where: {
-        userId: user.id,
-        authMethod: STAFF_AUTH_METHOD,
-        revokedAt: null,
+        employeeId_roleId: { employeeId: employee.id, roleId: role.id },
       },
-      data: { revokedAt: new Date(), revocationReason: 'PASSWORD_RESET' },
+      create: { employeeId: employee.id, roleId: role.id },
+      update: {},
     });
-    await tx.auditLog.create({
-      data: {
-        action: 'STAFF_PASSWORD_SET',
-        entityType: 'Employee',
-        entityId: employee.id,
-        newValues: { role: roleCode ?? null },
-        requestId: randomUUID(),
-      },
-    });
-    return employee;
+  }
+  await endStaffSessions(tx, user.id, 'PASSWORD_RESET');
+  await tx.auditLog.create({
+    data: {
+      actorUserId: actor?.userId,
+      actorEmployeeId: actor?.employeeId,
+      action: 'STAFF_PASSWORD_SET',
+      entityType: 'Employee',
+      entityId: employee.id,
+      newValues: { role: roleCode ?? null },
+      requestId: actor?.requestId.slice(0, 80) ?? randomUUID(),
+    },
+  });
+  return employee;
+}
+
+/** "Имя Фамилия" as account names; the surname column cannot be blank. */
+export function staffNames(name = '') {
+  const [firstName, ...rest] = name.trim().split(/\s+/);
+  return firstName
+    ? { firstName, lastName: rest.join(' ') || 'JanTok' }
+    : undefined;
+}
+
+/** Signs an employee out of the admin; customer app sessions stay. */
+export function endStaffSessions(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  reason: string,
+) {
+  return tx.userSession.updateMany({
+    where: { userId, authMethod: STAFF_AUTH_METHOD, revokedAt: null },
+    data: { revokedAt: new Date(), revocationReason: reason },
   });
 }
 
@@ -102,14 +132,7 @@ export async function revokeStaffPassword(prisma: PrismaClient, phone: string) {
     });
     if (!removed.count) return false;
     if (employee.userId)
-      await tx.userSession.updateMany({
-        where: {
-          userId: employee.userId,
-          authMethod: STAFF_AUTH_METHOD,
-          revokedAt: null,
-        },
-        data: { revokedAt: new Date(), revocationReason: 'ACCESS_REVOKED' },
-      });
+      await endStaffSessions(tx, employee.userId, 'ACCESS_REVOKED');
     await tx.auditLog.create({
       data: {
         action: 'STAFF_PASSWORD_REVOKED',

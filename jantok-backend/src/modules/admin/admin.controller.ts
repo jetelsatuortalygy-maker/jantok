@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -23,7 +24,7 @@ import {
   AdminAddonDto,
   AdminAccessRequestDto,
   AdminBlockCustomerDto,
-  AdminEmployeeDto,
+  AdminCreateEmployeeDto,
   AdminEmployeeRoleDto,
   AdminFreeDayDto,
   AdminLoyaltySettingsDto,
@@ -33,6 +34,7 @@ import {
   AdminReviewModerationDto,
   AdminReferralTierDto,
   AdminSkipExceptionDto,
+  AdminUpdateEmployeeDto,
 } from './admin.dto.js';
 import { AdminGovernanceService } from './admin-governance.service.js';
 import { AdminResourceService } from './admin-resource.service.js';
@@ -180,9 +182,33 @@ export class AdminController {
   }
 
   @Post('employees')
-  @RequirePermission('employees.manage')
-  employee(@Body() dto: AdminEmployeeDto) {
-    return this.governance.upsertEmployee(dto);
+  @RequirePermission('roles.manage')
+  createEmployee(
+    @CurrentAuth() auth: AuthContext,
+    @RequestId() requestId: string,
+    @Body() dto: AdminCreateEmployeeDto,
+  ) {
+    return this.governance.createEmployee(
+      { userId: auth.userId, employeeId: auth.employeeId!, requestId },
+      dto,
+    );
+  }
+
+  // Setting a password or a role can hand out any right, so both need the
+  // permission for roles, not only for the employee list.
+  @Patch('employees/:id')
+  @RequirePermission('roles.manage')
+  updateEmployee(
+    @CurrentAuth() auth: AuthContext,
+    @RequestId() requestId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AdminUpdateEmployeeDto,
+  ) {
+    return this.governance.updateEmployee(
+      { userId: auth.userId, employeeId: auth.employeeId!, requestId },
+      id,
+      dto,
+    );
   }
 
   @Post('employees/:id/roles')

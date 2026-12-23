@@ -1,3 +1,5 @@
+import { roleName } from "./roles";
+
 export type StaffColumn = { key: string; label: string; kind?: "status" | "money" | "date" | "number" | "image" };
 
 const col = (key: string, label: string, kind?: StaffColumn["kind"]): StaffColumn => ({ key, label, kind });
@@ -22,13 +24,13 @@ export const staffColumns: Record<string, StaffColumn[]> = {
   payments: [col("customerName", "Клиент"), col("amountKzt", "Сумма", "money"), col("paymentMethodName", "Способ"), col("status", "Статус", "status"), col("receiptStatus", "Чек"), col("createdAt", "Время", "date")],
   refunds: [col("createdAt", "Время", "date"), col("customerName", "Клиент"), col("refundTotal", "Сумма", "money"), col("status", "Статус", "status")],
   promocodes: [col("code", "Код"), col("discount", "Скидка"), col("validFrom", "Начало", "date"), col("validTo", "Конец", "date"), col("totalUseLimit", "Лимит", "number"), col("status", "Статус", "status")],
-  employees: [col("employeeName", "Сотрудник"), col("roleNames", "Роль"), col("status", "Статус", "status"), col("updatedAt", "Последнее изменение", "date")],
+  employees: [col("employeeName", "Сотрудник"), col("phone", "Телефон"), col("roleNames", "Роль"), col("passwordState", "Пароль"), col("status", "Статус", "status"), col("updatedAt", "Последнее изменение", "date")],
   audit: [col("occurredAt", "Время", "date"), col("actorName", "Сотрудник"), col("entityType", "Раздел"), col("action", "Действие"), col("reason", "Причина")],
   settings: [col("groupCode", "Раздел"), col("key", "Условие"), col("version", "Версия", "number"), col("status", "Статус", "status"), col("effectiveAt", "Действует с", "date")],
 };
 
 const statusRu: Record<string, string> = {
-  ACTIVE: "Активен", APPROVED: "Действует", PUBLISHED: "Опубликован",
+  SUSPENDED: "Доступ закрыт", ACTIVE: "Активен", APPROVED: "Действует", PUBLISHED: "Опубликован",
   WARNING_STOCK: "С предупреждениями", LOW_STOCK: "Ниже порога",
   DRAFT: "Черновик", DEMO: "Тестовый", RETIRED: "Завершён", HIDDEN: "Скрыт", EXPIRED: "Истёк", PAID: "Оплачено", PENDING: "Ожидание",
   PAUSED: "На паузе", PENDING_PAYMENT: "Ждёт оплаты", BLOCKED: "Заблокирован", CLOSED: "Закрыто", RESOLVED: "Решено",
@@ -113,7 +115,8 @@ export function staffValue(row: Record<string, unknown>, key: string, locale = "
     const user = row.user as Record<string, unknown> | undefined;
     return [user?.firstName, user?.lastName].filter(Boolean).join(" ") || row.phone;
   }
-  if (key === "roleNames") return (row.roles as Array<{ role?: { name?: string } }> | undefined)?.map((entry) => entry.role?.name).filter(Boolean).join(", ");
+  if (key === "passwordState") return row.credential ? "Задан" : "Не задан";
+  if (key === "roleNames") return (row.roles as Array<{ role?: { code?: string; name?: string } }> | undefined)?.map((entry) => roleName(entry.role, locale)).filter(Boolean).join(", ");
   if (key === "mealName") {
     const translations = (row.translations ?? objectAt(row, "meal.translations")) as Array<{ locale: string; name: string }> | undefined;
     return translations?.find((entry) => entry.locale === locale)?.name ?? translations?.find((entry) => entry.locale === "ru")?.name ?? translations?.[0]?.name ?? row.nameRu ?? row.code ?? objectAt(row, "meal.code");

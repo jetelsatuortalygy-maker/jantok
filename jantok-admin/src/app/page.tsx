@@ -7,16 +7,20 @@ import { Dashboard, type DashboardData } from "./dashboard";
 import { formatDate } from "./dates";
 import { KitchenPlan } from "./kitchen";
 import { sectionGroups, sections, warehouseEnabled, type Section, type UiLocale } from "./navigation";
+import { EmployeeEditor } from "./employee-editor";
+import { roleName } from "./roles";
 import { slotWindowLabel, staffColumns, staffFormat, staffRowStatus, staffTitle, staffValue, type StaffColumn } from "./staff-view";
 import { CourierPanel, type CourierPanelContext } from "./delivery-courier";
 
 const api =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
 type Employee = {
+  id: string;
   phone: string;
   user?: { firstName?: string; lastName?: string };
   roles: Array<{
     role: {
+      code: string;
       name: string;
       permissions: Array<{ permission: { code: string } }>;
     };
@@ -1128,7 +1132,7 @@ export default function Home() {
         </div>
         <div className={styles.identity}>
           <span className={styles.avatar}>{employee.user?.firstName?.[0] ?? "С"}{employee.user?.lastName?.[0] ?? ""}</span>
-          <div><strong>{[employee.user?.firstName, employee.user?.lastName].filter(Boolean).join(" ") || employee.phone}</strong><small>{employee.roles.map((item) => item.role.name).join(", ")}</small></div>
+          <div><strong>{[employee.user?.firstName, employee.user?.lastName].filter(Boolean).join(" ") || employee.phone}</strong><small>{employee.roles.map((item) => roleName(item.role, locale)).join(", ")}</small></div>
         </div>
         <nav aria-label={c.admin}>
           {visibleGroups.map((group) => (
@@ -1292,6 +1296,7 @@ export default function Home() {
               </div>
               {sectionId === "promocodes" && permissions.has("loyalty.manage") && <button className={styles.newRecord} onClick={() => setSelected({ id: "new", code: "", mechanic: "PERCENT_DISCOUNT", status: "DRAFT" })}>Создать промокод</button>}
               {sectionId === "addons" && permissions.has("menu.edit") && <button className={styles.newRecord} onClick={() => setSelected({ id: "new", active: false })}>Новое дополнение</button>}
+              {sectionId === "employees" && permissions.has("roles.manage") && <button className={styles.newRecord} onClick={() => setSelected({ id: "new" })}>Добавить сотрудника</button>}
             </div>
             {loading ? (
               <div className={styles.skeletonState}><p>{c.loading}</p>{Array.from({ length: 8 }, (_, index) => <div key={index}><i /><i /><i /><i /></div>)}</div>
@@ -1366,7 +1371,7 @@ export default function Home() {
                 <small>{sectionId === "inventory" ? "Карточка ингредиента" : c.details}</small>
                 <button onClick={() => setSelected(undefined)} aria-label={c.back}>×</button>
               </header>
-              <h2>{selected.id === "new" ? sectionId === "addons" ? "Новое дополнение" : "Новый промокод" : sectionId === "payments" ? `Платёж ${String(selected.id).slice(0, 8)}` : sectionId === "refunds" ? `Возврат ${String(selected.id).slice(0, 8)}` : staffTitle(sectionId, selected, locale)}</h2>
+              <h2>{selected.id === "new" ? sectionId === "addons" ? "Новое дополнение" : sectionId === "employees" ? "Новый сотрудник" : "Новый промокод" : sectionId === "payments" ? `Платёж ${String(selected.id).slice(0, 8)}` : sectionId === "refunds" ? `Возврат ${String(selected.id).slice(0, 8)}` : staffTitle(sectionId, selected, locale)}</h2>
               {sectionId === "inventory" && <>
                 <p className={styles.detailSubtitle}>{staffFormat(staffValue(selected, "storageLocation.name"), { key: "storageLocation.name", label: "Хранение" })} · {staffFormat(staffValue(selected, "supplier.name"), { key: "supplier.name", label: "Поставщик" })}</p>
                 <div className={styles.stockStats}>
@@ -1437,7 +1442,8 @@ export default function Home() {
                 <textarea value={actionReason} onChange={(event) => setActionReason(event.target.value)} placeholder="Укажите причину" rows={3} />
                 <button disabled={actionReason.trim().length < 8 || String(selected.status).toUpperCase() === "BLOCKED"} onClick={() => void rowAction(selected)}>Заблокировать</button>
               </div>}
-              {sectionId === "employees" && <EmployeeRights employee={selected} />}
+              {sectionId === "employees" && permissions.has("roles.manage") && <EmployeeEditor key={String(selected.id)} employee={selected} isSelf={selected.id === employee.id} call={call} onSaved={load} onCreated={() => setSelected(undefined)} onOwnPasswordChanged={() => { setAccessToken(undefined); setEmployee(undefined); setSelected(undefined); setMessage("Пароль изменён. Войдите с новым паролем."); }} onMessage={setMessage} />}
+              {sectionId === "employees" && selected.id !== "new" && <EmployeeRights employee={selected} />}
               {sectionId === "settings" && <BusinessCondition selected={selected} rows={rows} />}
               {sectionId === "promocodes" && permissions.has("loyalty.manage") && <PromoEditor key={String(selected.id)} promo={selected} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "club" && permissions.has("loyalty.manage") && <ClubEditor key={String(selected.id)} tier={selected} call={call} onSaved={load} onError={setMessage} />}

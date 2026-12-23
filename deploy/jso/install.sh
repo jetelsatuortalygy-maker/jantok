@@ -172,6 +172,11 @@ echo "Сайт и приложение: https://$DOMAIN  (приложение: 
 echo "Админка:           https://$ADMIN_DOMAIN"
 if ! grep -Eq "^OTP_PROVIDER_MODE='?mobizon" .env; then
   echo
-  echo "Вход по СМС ещё не подключён. Чтобы ввести ключи Mobizon и Яндекс Доставки, запустите:"
+  echo "Вход клиентов по СМС ещё не подключён. Чтобы ввести ключи Mobizon и Яндекс Доставки, запустите:"
   echo "  bash $APP_DIR/deploy/jso/set-keys.sh"
+fi
+if [[ -z $("${COMPOSE[@]}" exec -T backend node dist/staff-password.js admins </dev/null 2>/dev/null || true) ]]; then
+  echo
+  echo "Администраторы ещё не заданы. Чтобы ввести их номера и пароли, запустите:"
+  echo "  bash $APP_DIR/deploy/jso/set-admins.sh"
 fi

@@ -58,6 +58,13 @@ export class AuthController {
   ) {
     return this.auth.login(dto, ip, req.headers['user-agent']);
   }
+  @Public() @Post('staff/login') staffLogin(
+    @Body() dto: PasswordLoginDto,
+    @Ip() ip: string,
+    @Req() req: Request,
+  ) {
+    return this.auth.staffLogin(dto, ip, req.headers['user-agent']);
+  }
   @Public() @Get('otp/dev-inbox/:phone') inbox(
     @Param('phone') phone: string,
     @Headers('x-dev-inbox-token') token?: string,

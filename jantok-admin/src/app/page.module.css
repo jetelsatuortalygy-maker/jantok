@@ -27,7 +27,7 @@
 :where(.workspace, .loginCard) label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .workspace textarea { resize: vertical; }
 
-.workspace .secondary, .loginCard .secondary,
+.workspace .secondary,
 .workspace .headerRefresh,
 .workspace .pagination button,
 .workspace .deliveryBack,
@@ -39,7 +39,7 @@
   background: var(--card);
   color: var(--ink);
 }
-.workspace .secondary:not(:disabled):hover, .loginCard .secondary:hover,
+.workspace .secondary:not(:disabled):hover,
 .workspace .headerRefresh:hover,
 .workspace .pagination button:not(:disabled):hover,
 .workspace .deliveryBack:hover,
@@ -55,7 +55,6 @@
 .loginBrand { display: grid; place-items: center; }
 .loginBrand img { width: 120px; height: auto; }
 .loginCard input, .loginCard select, .loginCard button { min-height: 44px; }
-.loginCard label:has(input[type="checkbox"]) { display: flex; align-items: center; gap: 8px; }
 .message { color: var(--warn); }
 
 /* Shell */

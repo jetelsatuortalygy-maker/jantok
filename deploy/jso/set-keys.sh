@@ -46,11 +46,6 @@ if yes_no "Настроить СМС через Mobizon?"; then
   else
     NEW[MOBIZON_SENDER]=""
   fi
-  while true; do
-    ask LOCAL_DEMO_ADMIN_PHONES "Телефон владельца админки, вида +77011234567"
-    phone_ok "${NEW[LOCAL_DEMO_ADMIN_PHONES]%%,*}" && break
-    echo "Нужен номер вида +77011234567."
-  done
   NEW[OTP_PROVIDER_MODE]=mobizon
   NEW[DEMO_STAFF_PASSWORD]=""
 fi
@@ -108,8 +103,13 @@ fi
 rm -f .env.before-keys
 
 check() { "${COMPOSE[@]}" exec -T backend node dist/check-integrations.js "$@" </dev/null || true; }
-if [[ -n ${NEW[OTP_PROVIDER_MODE]:-} ]] && yes_no "Отправить тестовую СМС на ${NEW[LOCAL_DEMO_ADMIN_PHONES]%%,*}?"; then
-  check sms "${NEW[LOCAL_DEMO_ADMIN_PHONES]%%,*}"
+if [[ -n ${NEW[OTP_PROVIDER_MODE]:-} ]] && yes_no "Отправить тестовую СМС?"; then
+  while true; do
+    read -rp "На какой номер, вида +77011234567: " TEST_PHONE </dev/tty
+    phone_ok "$TEST_PHONE" && break
+    echo "Нужен номер вида +77011234567."
+  done
+  check sms "$TEST_PHONE"
 fi
 if [[ -n ${NEW[DELIVERY_PROVIDER_MODE]:-} ]]; then
   echo "Считаю цену от кухни до Байтерека (бесплатно, курьер не вызывается):"

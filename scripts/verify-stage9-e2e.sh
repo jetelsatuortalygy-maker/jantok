@@ -65,7 +65,7 @@ record "$current_step" "PostgreSQL, Redis and object storage are ready"
 
 current_step="OTP and sessions"
 CLIENT_ACCESS="$(login "$CLIENT_PHONE" "$run_id-client" Client)"
-STAFF_ACCESS="$(test_staff_login "$STAFF_PHONE" "$run_id-staff" Admin)"
+STAFF_ACCESS="$(test_staff_login "$STAFF_PHONE" "$run_id-staff")"
 client_auth=(-H "authorization: Bearer $CLIENT_ACCESS")
 staff_auth=(-H "authorization: Bearer $STAFF_ACCESS")
 curl -fsS "$API_BASE_URL/auth/sessions" "${client_auth[@]}" | jq -e 'length == 1' >/dev/null

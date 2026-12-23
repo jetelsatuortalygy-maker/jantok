@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Builds the static part of jso.kz: landing page (/), Flutter web app (/app/)
+# Builds the static part of jantok.kz: landing page (/), Flutter web app (/app/)
 # and demo food photos (/media/). Needs Flutter on PATH. Output: deploy/jso/dist
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-DOMAIN="${DOMAIN:-jso.kz}"
+DOMAIN="${DOMAIN:-jantok.kz}"
 OUT="$ROOT/deploy/jso/dist"
 
 cd "$ROOT/jantok-mobile"
 flutter build web --release --base-href /app/ --no-web-resources-cdn --pwa-strategy=none \
   --dart-define=APP_ENV=staging \
-  --dart-define=API_BASE_URL="https://$DOMAIN/api/v1"
+  --dart-define=API_BASE_URL="https://$DOMAIN/api/v1" \
+  --dart-define=SITE_URL="https://$DOMAIN"
 
 rm -rf "$OUT" && mkdir -p "$OUT"
 cp -r "$ROOT/deploy/jso/site/." "$OUT/"
@@ -17,7 +18,7 @@ cp -r build/web "$OUT/app"
 find "$OUT/app" -name '*.symbols' -delete
 rm -f "$OUT/app/manifest.json"
 cp -r "$ROOT/deploy/jso/media" "$OUT/media"
-python3 "$ROOT/deploy/jso/render-legal.py" "$OUT"
+SITE_DOMAIN="$DOMAIN" python3 "$ROOT/deploy/jso/render-legal.py" "$OUT"
 
 # One app identity for the landing page and the app itself.
 python3 - "$OUT/app/index.html" <<'PY'

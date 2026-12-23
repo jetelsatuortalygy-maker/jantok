@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Installs or updates the Jantok demo on a fresh Ubuntu 24.04 server.
-#   jso.kz        landing page with "install app" + web app at /app/ + API
-#   admin.jso.kz  staff admin
+#   jantok.kz        landing page with "install app" + web app at /app/ + API
+#   admin.jantok.kz  staff admin
+#   jso.kz           the former domain, redirects to the names above
 # Run as root:  curl -fsSL https://raw.githubusercontent.com/<owner>/jantok/<branch>/deploy/jso/install.sh | bash
 # Safe to run again: it pulls new code, keeps .env, data and certificates.
 set -euo pipefail
@@ -9,8 +10,9 @@ set -euo pipefail
 REPO="${REPO:-https://github.com/jetelsatuortalygy-maker/jantok.git}"
 BRANCH="${BRANCH:-product-family-ux}"
 WEB_BRANCH="${WEB_BRANCH:-web-build}"
-DOMAIN="${DOMAIN:-jso.kz}"
+DOMAIN="${DOMAIN:-jantok.kz}"
 ADMIN_DOMAIN="${ADMIN_DOMAIN:-admin.$DOMAIN}"
+OLD_DOMAIN="${OLD_DOMAIN:-jso.kz}"
 APP_DIR=/opt/jantok
 WEB_DIR=/var/www/jso
 COMPOSE=(docker compose -f compose.yaml -f deploy/jso/compose.jso.yaml)
@@ -41,6 +43,36 @@ ufw allow OpenSSH >/dev/null
 ufw allow 'Nginx Full' >/dev/null
 ufw --force enable >/dev/null
 
+# Certificates come first: if DNS or Let's Encrypt fails, the running site is untouched.
+log "Domain and HTTPS certificate: $DOMAIN"
+SERVER_IP=$(curl -4 -fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
+points_here() {
+  local resolver
+  # Public resolvers first: the server's own one may remember that a new record was missing.
+  for resolver in @8.8.8.8 @1.1.1.1 ""; do
+    # shellcheck disable=SC2086
+    [[ "$(dig +short +time=3 +tries=1 $resolver "$1" A 2>/dev/null | tail -1)" == "$SERVER_IP" ]] && return 0
+  done
+  return 1
+}
+for name in "$DOMAIN" "$ADMIN_DOMAIN"; do
+  points_here "$name" || {
+    echo "Адрес $name не указывает на этот сервер. Добавьте A-запись $name со значением $SERVER_IP и запустите ещё раз."
+    echo "На сайте ничего не изменено."
+    exit 1
+  }
+done
+SITE_NAMES="$DOMAIN"
+if points_here "www.$DOMAIN"; then SITE_NAMES="$DOMAIN www.$DOMAIN"; fi
+CERTBOT=(--non-interactive --agree-tos --register-unsafely-without-email)
+NEW_NAMES=()
+for name in $SITE_NAMES "$ADMIN_DOMAIN"; do NEW_NAMES+=(-d "$name"); done
+certbot certonly --nginx --cert-name "$DOMAIN" "${NEW_NAMES[@]}" "${CERTBOT[@]}" \
+  --keep-until-expiring --renew-with-new-domains </dev/null || {
+  echo "Не удалось получить сертификат HTTPS для $DOMAIN. На сайте ничего не изменено."
+  exit 1
+}
+
 log "Code: $BRANCH"
 if [[ -d $APP_DIR/.git ]]; then
   git -C "$APP_DIR" fetch --depth 1 origin "$BRANCH"
@@ -53,11 +85,14 @@ log "Web app and landing page: $WEB_BRANCH"
 rm -rf /opt/jantok-web
 git clone --depth 1 -b "$WEB_BRANCH" "$REPO" /opt/jantok-web
 mkdir -p "$WEB_DIR"
+# The app is compiled with a fixed address; point it at this server's domain.
+grep -rlZ "https://$OLD_DOMAIN" /opt/jantok-web/app --include='*.js' |
+  xargs -0 -r sed -i "s#https://${OLD_DOMAIN//./\\.}#https://$DOMAIN#g"
 rsync -a --delete --exclude .git /opt/jantok-web/ "$WEB_DIR/"
 # Landing and legal pages come from the code branch, so text and seller details
 # are updated without rebuilding the Flutter app.
 cp -r "$APP_DIR/deploy/jso/site/." "$WEB_DIR/"
-python3 "$APP_DIR/deploy/jso/render-legal.py" "$WEB_DIR"
+SITE_DOMAIN="$DOMAIN" python3 "$APP_DIR/deploy/jso/render-legal.py" "$WEB_DIR"
 
 cd "$APP_DIR"
 if [[ ! -f .env ]]; then
@@ -65,7 +100,7 @@ if [[ ! -f .env ]]; then
   rnd() { openssl rand -hex "${1:-32}"; }
   PG_PASSWORD=$(rnd 24)
   cp .env.example .env
-  export DOMAIN ADMIN_DOMAIN PG_PASSWORD
+  export PG_PASSWORD
   export JWT_A="$(rnd)" JWT_R="$(rnd)" SESS="$(rnd)" OTPH="$(rnd)" INBOX="$(rnd)" PII="$(rnd 32)" PAYW="$(rnd)" DELW="$(rnd)"
   python3 - <<'PY'
 import os, re
@@ -87,9 +122,6 @@ values = {
   'PII_ENCRYPTION_KEY': e['PII'],
   'PAYMENT_SIMULATOR_WEBHOOK_SECRET': e['PAYW'],
   'DELIVERY_SIMULATOR_WEBHOOK_SECRET': e['DELW'],
-  'CORS_ORIGINS': f"https://{e['DOMAIN']},https://{e['ADMIN_DOMAIN']}",
-  'NEXT_PUBLIC_API_BASE_URL': f"https://{e['DOMAIN']}/api/v1",
-  'PUBLIC_BASE_URL': f"https://{e['DOMAIN']}",
   'DEMO_SEED_ENABLED': 'true',
   'OTP_PROVIDER_MODE': 'unconfigured',
   'DELIVERY_PROVIDER_MODE': 'unconfigured',
@@ -104,6 +136,14 @@ open('.env', 'w').write(text + '\n')
 PY
   chmod 600 .env
 fi
+
+# The addresses follow DOMAIN on every run, so a server can move to another domain.
+sed -i -e '/^CORS_ORIGINS=/d' -e '/^NEXT_PUBLIC_API_BASE_URL=/d' -e '/^PUBLIC_BASE_URL=/d' .env
+cat >> .env <<ENV
+CORS_ORIGINS=https://$DOMAIN,https://$ADMIN_DOMAIN
+NEXT_PUBLIC_API_BASE_URL=https://$DOMAIN/api/v1
+PUBLIC_BASE_URL=https://$DOMAIN
+ENV
 
 # Payments are real or absent: the simulator never runs on the public server.
 sed -i 's/^PAYMENT_PROVIDER_MODE=local$/PAYMENT_PROVIDER_MODE=unconfigured/' .env
@@ -145,28 +185,32 @@ if [[ -n $GATEWAY ]] && ! grep -q "^TRUSTED_PROXY_CIDRS=$GATEWAY/32" .env; then
 fi
 
 log "Nginx"
-SERVER_IP=$(curl -fsS https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')
-SITE_NAMES="$DOMAIN"
-if [[ "$(dig +short "www.$DOMAIN" A | tail -1)" == "$SERVER_IP" ]]; then SITE_NAMES="$DOMAIN www.$DOMAIN"; fi
-sed -e "s/__SITE_NAMES__/$SITE_NAMES/" -e "s/__ADMIN_NAME__/$ADMIN_DOMAIN/" \
-  deploy/jso/nginx.conf.template > /etc/nginx/sites-available/jantok
-# certbot below re-adds HTTPS to the regenerated file.
-ln -sf /etc/nginx/sites-available/jantok /etc/nginx/sites-enabled/jantok
+# The former names redirect only while they still point here.
+OLD_NAMES=()
+if [[ -n $OLD_DOMAIN && $OLD_DOMAIN != "$DOMAIN" ]]; then
+  for name in "$OLD_DOMAIN" "www.$OLD_DOMAIN" "admin.$OLD_DOMAIN"; do
+    if points_here "$name"; then OLD_NAMES+=(-d "$name"); fi
+  done
+fi
+CONF=/etc/nginx/sites-available/jantok
+render() {
+  sed -e "s/__SITE_NAMES__/$SITE_NAMES/" -e "s/__ADMIN_NAME__/$ADMIN_DOMAIN/" \
+    -e "s/__DOMAIN__/$DOMAIN/g" -e "s/__OLD_DOMAIN__/$OLD_DOMAIN/g" "$1"
+}
+render deploy/jso/nginx.conf.template > "$CONF"
+if ((${#OLD_NAMES[@]})); then render deploy/jso/nginx-old-domain.conf.template >> "$CONF"; fi
+ln -sf "$CONF" /etc/nginx/sites-enabled/jantok
 rm -f /etc/nginx/sites-enabled/default
 nginx -t && systemctl reload nginx
 
-log "HTTPS certificates"
-DOMAINS=()
-for name in $SITE_NAMES $ADMIN_DOMAIN; do
-  if [[ "$(dig +short "$name" A | tail -1)" == "$SERVER_IP" ]]; then
-    DOMAINS+=(-d "$name")
-  else
-    echo "!! DNS for $name does not point to $SERVER_IP yet; skipping it"
-  fi
-done
-if ((${#DOMAINS[@]})); then
-  certbot --nginx "${DOMAINS[@]}" --non-interactive --agree-tos \
-    --register-unsafely-without-email --redirect --expand --reinstall
+log "HTTPS"
+# certbot adds HTTPS to the regenerated file.
+certbot install --nginx --cert-name "$DOMAIN" "${NEW_NAMES[@]}" --redirect --non-interactive </dev/null
+if ((${#OLD_NAMES[@]})); then
+  certbot --nginx "${OLD_NAMES[@]}" "${CERTBOT[@]}" --redirect --expand --reinstall </dev/null ||
+    echo "!! Не удалось включить HTTPS для переадресации с $OLD_DOMAIN. Новый сайт работает."
+else
+  echo "$OLD_DOMAIN не указывает на этот сервер, переадресация с него не включена."
 fi
 
 log "Status"

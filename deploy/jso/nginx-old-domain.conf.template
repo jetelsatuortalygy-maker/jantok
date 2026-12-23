@@ -1,0 +1,55 @@
+
+# The former domain. Pages move to the new one. The API and the photos keep
+# answering here for installed apps and for photo links stored in the database.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __OLD_DOMAIN__ www.__OLD_DOMAIN__;
+    client_max_body_size 12m;
+    server_tokens off;
+
+    location /api/ {
+        limit_req zone=jso_api burst=40 nodelay;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    location /api/v1/auth/otp/ {
+        limit_req zone=jso_otp burst=5 nodelay;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+    location = /api/v1/health/ready { deny all; }
+    location = /api/docs { deny all; }
+    location /socket.io/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_read_timeout 90s;
+    }
+    location ^~ /media/ {
+        root /var/www/jso;
+        expires 7d;
+        try_files $uri =404;
+    }
+
+    location / { return 301 https://__DOMAIN__$request_uri; }
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name admin.__OLD_DOMAIN__;
+    server_tokens off;
+
+    location / { return 301 https://__ADMIN_NAME__$request_uri; }
+}

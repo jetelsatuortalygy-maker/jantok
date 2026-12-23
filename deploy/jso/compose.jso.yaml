@@ -1,4 +1,4 @@
-# Overlay for the jso.kz demo server: persistent S3 storage on disk.
+# Overlay for the jantok.kz server: persistent S3 storage on disk.
 # Host ports are bound to 127.0.0.1 through *_HOST_PORT values in .env.
 services:
   storage:

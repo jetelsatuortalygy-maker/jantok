@@ -1,4 +1,4 @@
-# jso.kz: landing page, web app (PWA) and API. admin.jso.kz: staff admin.
+# jantok.kz: landing page, web app (PWA) and API. admin.jantok.kz: staff admin.
 # HTTPS is added by certbot --nginx after the first start.
 limit_req_zone $binary_remote_addr zone=jso_api:10m rate=20r/s;
 limit_req_zone $binary_remote_addr zone=jso_otp:10m rate=10r/m;

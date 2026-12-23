@@ -229,6 +229,14 @@ export class SettingsService {
             'thirdPlusDiscountBps',
           ),
           guestDayKzt: integer(value.guestDayKzt, 'guestDayKzt'),
+          adultDailyKzt:
+            value.adultDailyKzt === undefined
+              ? latest?.adultDailyKzt
+              : integer(value.adultDailyKzt, 'adultDailyKzt'),
+          minorDailyKzt:
+            value.minorDailyKzt === undefined
+              ? latest?.minorDailyKzt
+              : integer(value.minorDailyKzt, 'minorDailyKzt'),
           effectiveFrom: dto.effectiveAt
             ? new Date(dto.effectiveAt)
             : new Date(),

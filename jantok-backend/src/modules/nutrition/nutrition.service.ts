@@ -1131,7 +1131,12 @@ export class NutritionService {
       where: { id: subscriptionId },
       include: { purchase: { include: { quote: true } } },
     });
-    const refs = mapValue(subscription.purchase.quote.inputSnapshot).planRefs;
+    const input = mapValue(subscription.purchase.quote.inputSnapshot);
+    const refs = input.planRefs;
+    // The plan covers the whole menu cycle even when fewer days are bought.
+    const planDays = Number(
+      input.planDays ?? subscription.purchase.quote.serviceDayCount,
+    );
     // The original purchase quote is frozen only until initial activation.
     // Later participant additions must preserve existing paid order snapshots.
     if (subscription.purchase.status !== 'PAID' && Array.isArray(refs))
@@ -1154,7 +1159,7 @@ export class NutritionService {
               gte: subscription.purchase.quote.startDate,
               lt: new Date(
                 subscription.purchase.quote.startDate.getTime() +
-                  subscription.purchase.quote.serviceDayCount * 86400000,
+                  planDays * 86400000,
               ),
             },
           },

@@ -476,6 +476,43 @@ function SupportConversation({ thread }: { thread: Record<string, unknown> }) {
   return <div className={styles.supportConversation}><h3>Переписка по обращению</h3>{messages.length ? messages.map((message) => <div key={String(message.id)} className={String(message.authorType).toUpperCase() === "EMPLOYEE" ? styles.staffMessage : styles.customerMessage}><small>{String(message.authorType).toUpperCase() === "EMPLOYEE" ? "Сотрудник" : String(message.authorType).toUpperCase() === "SYSTEM" ? "Система" : "Клиент"} · {staffFormat(message.createdAt, { key: "createdAt", label: "Время", kind: "date" })}</small><p>{String(message.body ?? "")}</p></div>) : <p>Сообщений пока нет.</p>}</div>;
 }
 
+/** A payment request from the app ends with the id of its price quote. */
+function requestedQuoteId(thread: Record<string, unknown>) {
+  const messages = (Array.isArray(thread.messages) ? thread.messages : []) as Array<Record<string, unknown>>;
+  return messages
+    .filter((message) => String(message.authorType).toUpperCase() === "CUSTOMER")
+    .map((message) => /(?:Расчёт|Есеп|Quote): ([0-9a-f-]{36})/.exec(String(message.body ?? ""))?.[1])
+    .findLast(Boolean);
+}
+
+function PaymentRequest({ quoteId, call, onSaved, onError }: { quoteId: string; call: (path: string, init?: RequestInit) => Promise<unknown>; onSaved: () => Promise<void>; onError: (message: string) => void }) {
+  const [amount, setAmount] = useState("");
+  const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await call(`/staff/payments/quotes/${quoteId}/confirm`, { method: "POST", body: JSON.stringify({ amountKzt: Number(amount), reference: reference.trim() || undefined }) });
+      setDone(true);
+      await onSaved();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Не удалось включить подписку");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className={styles.recordAction}>
+    <h3>Оплата по заявке</h3>
+    {done ? <p>Подписка включена на дни из заявки.</p> : <>
+      <p>Когда деньги пришли, введите полученную сумму. Подписка включится на дни из заявки.</p>
+      <input type="number" min="1" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Получено, ₸" aria-label="Получено, ₸" />
+      <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} placeholder="Номер перевода, если есть" aria-label="Номер перевода" />
+      <button disabled={busy || !(Number(amount) > 0)} onClick={() => void confirm()}>Включить подписку</button>
+    </>}
+  </div>;
+}
+
 function PromoEditor({ promo, call, onSaved, onError }: { promo: Record<string, unknown>; call: (path: string, init?: RequestInit) => Promise<unknown>; onSaved: () => Promise<void>; onError: (message: string) => void }) {
   const [code, setCode] = useState(String(promo.code ?? ""));
   const [mechanic, setMechanic] = useState(String(promo.mechanic ?? "PERCENT_DISCOUNT"));
@@ -626,8 +663,8 @@ function RefundDetail({ refund, call, canConfirm, onSaved, onError }: { refund: 
     <div className={styles.paymentTotal}><span>Итого к возврату</span><strong>{money(staffValue(refund, "refundTotal"))}</strong></div>
     <p className={styles.paymentFootnote}>Возврат сохраняет историю прошлых доставок. Статус обновляется после ответа платёжного провайдера.</p>
     {awaitsStaff && <div className={styles.recordAction}>
-      <h3>Верните деньги в кабинете Робокассы</h3>
-      <p>Счёт № {String(provider?.invoiceId ?? "—")}, сумма {money(refund.cashKzt)}. После возврата подтвердите его здесь.</p>
+      <h3>{provider?.invoiceId ? "Верните деньги в кабинете Робокассы" : "Верните деньги клиенту"}</h3>
+      <p>{provider?.invoiceId ? `Счёт № ${String(provider.invoiceId)}, сумма` : "Клиент платил не через Робокассу. Сумма"} {money(refund.cashKzt)}. После возврата подтвердите его здесь.</p>
       {canConfirm && <>
         <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} placeholder="Номер возврата, если есть" aria-label="Номер возврата" />
         <button disabled={busy} onClick={() => void confirm()}>Деньги возвращены</button>
@@ -1487,6 +1524,7 @@ export default function Home() {
               </div>}
               {sectionId === "purchases" && <PurchaseDetail key={String(selected.id)} purchase={selected} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "support" && <SupportConversation thread={selected} />}
+              {sectionId === "support" && permissions.has("subscriptions.create") && requestedQuoteId(selected) && <PaymentRequest key={requestedQuoteId(selected)} quoteId={requestedQuoteId(selected)!} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "support" && <div className={styles.recordAction}>
                 <h3>Ответ клиенту</h3>
                 <textarea value={replyText} onChange={(event) => setReplyText(event.target.value)} placeholder="Напишите ответ по обращению" rows={4} />

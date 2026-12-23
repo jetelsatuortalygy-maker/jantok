@@ -23,6 +23,7 @@ import {
 import { PrismaService } from '../../database/prisma.service.js';
 import type {
   AdminRefundDto,
+  ConfirmPaidQuoteDto,
   ConfirmRefundDto,
   ConfigureAutoRenewDto,
   PaymentCheckoutDto,
@@ -37,11 +38,15 @@ import {
   PAYMENT_PROVIDER,
   type PaymentProvider,
   type ProviderPayment,
+  type ProviderRefund,
 } from './payment-provider.js';
 import { calculateStandardRefund, renewalSchedule } from './payment-policy.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import { NutritionService } from '../nutrition/nutrition.service.js';
-import { subscriptionSummary } from '../subscriptions/calendar-policy.js';
+import {
+  savedSchedule,
+  subscriptionSummary,
+} from '../subscriptions/calendar-policy.js';
 import type {
   RecurringAddonDto,
   RecurringAddonRefundDto,
@@ -60,6 +65,18 @@ const providerStatus = (status: ProviderPayment['status']) =>
     CANCELLED: PaymentAttemptStatus.CANCELLED,
     UNKNOWN: PaymentAttemptStatus.UNKNOWN,
   })[status];
+
+/** Provider code of money that staff received without the payment page. */
+const STAFF_PAYMENT = 'STAFF';
+
+type QuoteInput = {
+  memberIds: string[];
+  cutoffPolicyVersion: number;
+  planDays?: number;
+  planRefs?: Parameters<NutritionService['validatePlanForPurchase']>[4];
+  /** Meal days picked by the customer; absent for the 30-day subscription. */
+  serviceDates?: string[];
+};
 
 @Injectable()
 export class PaymentService {
@@ -469,15 +486,17 @@ export class PaymentService {
         message: 'Production payment provider is not configured',
       });
 
-    const planInput = quote.inputSnapshot as {
-      memberIds: string[];
-      planRefs?: Parameters<NutritionService['validatePlanForPurchase']>[4];
-    };
+    if (dto.autoRenew && savedSchedule(quote.breakdownSnapshot))
+      throw new UnprocessableEntityException({
+        code: 'RENEWAL_NOT_AVAILABLE',
+        message: 'Payment per day has no automatic renewal',
+      });
+    const planInput = quote.inputSnapshot as unknown as QuoteInput;
     await this.nutrition.validatePlanForPurchase(
       userId,
       planInput.memberIds,
       dayString(quote.startDate),
-      quote.serviceDayCount,
+      planInput.planDays ?? quote.serviceDayCount,
       planInput.planRefs,
     );
     await this.closeUnpaidPurchases(quote.householdId);
@@ -494,31 +513,7 @@ export class PaymentService {
           throw new ConflictException('Idempotency key reused');
         return retried;
       }
-      const overlapping = await tx.purchase.findFirst({
-        where: {
-          householdId: quote.householdId,
-          status: { in: [PurchaseStatus.PENDING, PurchaseStatus.PAID] },
-          OR: [
-            { subscription: null },
-            {
-              subscription: {
-                status: {
-                  in: [
-                    SubscriptionStatus.PENDING_PAYMENT,
-                    SubscriptionStatus.ACTIVE,
-                    SubscriptionStatus.PAUSED,
-                  ],
-                },
-              },
-            },
-          ],
-        },
-      });
-      if (overlapping)
-        throw new ConflictException({
-          code: 'OVERLAPPING_PURCHASE_EXISTS',
-          message: 'A payment or active subscription already exists',
-        });
+      await this.assertNoOpenPurchase(tx, quote.householdId);
       const created = await tx.purchase.create({
         data: {
           householdId: quote.householdId,
@@ -644,6 +639,134 @@ export class PaymentService {
   }
 
   /**
+   * Staff received the money outside the payment page (transfer, cash) and
+   * start exactly what the customer asked for: same days, address and price.
+   */
+  async confirmPaidQuote(
+    actorUserId: string,
+    quoteId: string,
+    dto: ConfirmPaidQuoteDto,
+    now = new Date(),
+  ) {
+    const employee = await this.prisma.employee.findFirstOrThrow({
+      where: { userId: actorUserId, status: 'ACTIVE' },
+    });
+    const quote = await this.prisma.priceQuote.findUnique({
+      where: { id: quoteId },
+      include: {
+        household: true,
+        purchase: { include: { attempts: true, subscription: true } },
+      },
+    });
+    if (!quote) throw new NotFoundException('Quote not found');
+    if (dto.amountKzt !== quote.cashKzt)
+      throw new UnprocessableEntityException({
+        code: 'PAYMENT_AMOUNT_MISMATCH',
+        message: `The request is for ${quote.cashKzt} KZT`,
+      });
+    if (quote.purchase?.subscription)
+      return this.subscriptionResult(quote.purchase.id);
+    const received = quote.purchase?.attempts.some(
+      (item) => item.status === PaymentAttemptStatus.CAPTURED,
+    );
+    if (quote.purchase && received)
+      return this.activatePurchase(quote.purchase.id, actorUserId, false, now);
+    if (quote.purchase)
+      throw new ConflictException({
+        code: 'ONLINE_PAYMENT_STARTED',
+        message: 'The customer is paying this request online',
+      });
+    if (quote.status !== QuoteStatus.ACTIVE || now >= quote.expiresAt)
+      throw new UnprocessableEntityException({
+        code: 'QUOTE_EXPIRED',
+        message: 'The start date has passed; the customer needs a new request',
+      });
+    const input = quote.inputSnapshot as unknown as QuoteInput;
+    await this.nutrition.validatePlanForPurchase(
+      quote.household.ownerUserId,
+      input.memberIds,
+      dayString(quote.startDate),
+      input.planDays ?? quote.serviceDayCount,
+      input.planRefs,
+    );
+    await this.closeUnpaidPurchases(quote.householdId);
+    const reference = dto.reference?.trim() || null;
+    const purchase = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`checkout:${quote.householdId}`}, 0))`;
+      await this.assertNoOpenPurchase(tx, quote.householdId);
+      const created = await tx.purchase.create({
+        data: {
+          householdId: quote.householdId,
+          quoteId,
+          idempotencyKey: `staff-payment:${quoteId}`,
+          cashKzt: quote.cashKzt,
+          bonusKzt: quote.bonusKzt,
+          attempts: {
+            create: {
+              idempotencyKey: `payment:staff:${quoteId}`,
+              provider: STAFF_PAYMENT,
+              providerReference: `staff:${quoteId}`,
+              providerEventTime: now,
+              amountKzt: quote.cashKzt,
+              status: PaymentAttemptStatus.CAPTURED,
+              authoritativeAt: now,
+              responseSnapshot: {
+                reference,
+                confirmedByEmployeeId: employee.id,
+              },
+            },
+          },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId,
+          actorEmployeeId: employee.id,
+          action: 'payment.confirm',
+          entityType: 'Purchase',
+          entityId: created.id,
+          newValues: { quoteId, amountKzt: quote.cashKzt, reference },
+          reason: 'Money received outside the payment page',
+          requestId: `payment-confirm:${quoteId}`,
+        },
+      });
+      return created;
+    });
+    return this.activatePurchase(purchase.id, actorUserId, false, now);
+  }
+
+  private async assertNoOpenPurchase(
+    tx: Prisma.TransactionClient,
+    householdId: string,
+  ) {
+    const overlapping = await tx.purchase.findFirst({
+      where: {
+        householdId,
+        status: { in: [PurchaseStatus.PENDING, PurchaseStatus.PAID] },
+        OR: [
+          { subscription: null },
+          {
+            subscription: {
+              status: {
+                in: [
+                  SubscriptionStatus.PENDING_PAYMENT,
+                  SubscriptionStatus.ACTIVE,
+                  SubscriptionStatus.PAUSED,
+                ],
+              },
+            },
+          },
+        ],
+      },
+    });
+    if (overlapping)
+      throw new ConflictException({
+        code: 'OVERLAPPING_PURCHASE_EXISTS',
+        message: 'A payment or active subscription already exists',
+      });
+  }
+
+  /**
    * A customer may leave the payment page and come back with another date or
    * address. The unpaid purchase is closed so that it does not block the new
    * one; money that still arrives for it is handled by settleCapture.
@@ -765,10 +888,7 @@ export class PaymentService {
         code: 'AUTHORITATIVE_PAYMENT_REQUIRED',
         message: 'A return/deep link cannot activate a subscription',
       });
-    const input = purchase.quote.inputSnapshot as {
-      memberIds: string[];
-      cutoffPolicyVersion: number;
-    };
+    const input = purchase.quote.inputSnapshot as unknown as QuoteInput;
     await this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`checkout:${purchase.householdId}`}, 0))`;
@@ -779,8 +899,12 @@ export class PaymentService {
         const cutoff = await tx.cutoffPolicy.findUniqueOrThrow({
           where: { version: input.cutoffPolicyVersion },
         });
-        const serviceDayCount = purchase.quote.serviceDayCount;
-        const end = plusDays(purchase.quote.startDate, serviceDayCount - 1);
+        const serviceDates =
+          input.serviceDates?.map((day) => new Date(`${day}T00:00:00.000Z`)) ??
+          Array.from({ length: purchase.quote.serviceDayCount }, (_, index) =>
+            plusDays(purchase.quote.startDate, index),
+          );
+        const end = serviceDates[serviceDates.length - 1];
         const subscription = await tx.subscription.create({
           data: {
             householdId: purchase.householdId,
@@ -789,6 +913,7 @@ export class PaymentService {
             status: SubscriptionStatus.ACTIVE,
             startDate: purchase.quote.startDate,
             currentEndDate: end,
+            paidServiceDays: serviceDates.length,
             autoRenew,
             pricingSnapshot: purchase.quote
               .breakdownSnapshot as Prisma.InputJsonValue,
@@ -819,8 +944,8 @@ export class PaymentService {
               }),
             },
             serviceDays: {
-              create: Array.from({ length: serviceDayCount }, (_, index) => ({
-                serviceDate: plusDays(purchase.quote.startDate, index),
+              create: serviceDates.map((serviceDate, index) => ({
+                serviceDate,
                 sequence: index + 1,
                 events: {
                   create: {
@@ -1454,12 +1579,21 @@ export class PaymentService {
     });
     if (input.cashKzt > 0) {
       try {
-        const result = await this.provider.refund({
-          idempotencyKey: `refund:${input.idempotencyKey}`,
-          operationId: attempt!.providerReference!,
-          amountKzt: input.cashKzt,
-          reason: input.reason,
-        });
+        const result: ProviderRefund =
+          attempt!.provider === STAFF_PAYMENT
+            ? {
+                refundId: `staff:${refund.id}`,
+                status: 'PENDING',
+                manual: true,
+                occurredAt: new Date(),
+                safeSnapshot: { manual: true, amountKzt: input.cashKzt },
+              }
+            : await this.provider.refund({
+                idempotencyKey: `refund:${input.idempotencyKey}`,
+                operationId: attempt!.providerReference!,
+                amountKzt: input.cashKzt,
+                reason: input.reason,
+              });
         await this.prisma.$transaction([
           this.prisma.refund.update({
             where: { id: refund.id },
@@ -1793,6 +1927,11 @@ export class PaymentService {
         currentEndDate: subscription.currentEndDate,
       };
     }
+    if (savedSchedule(subscription.pricingSnapshot))
+      throw new UnprocessableEntityException({
+        code: 'RENEWAL_NOT_AVAILABLE',
+        message: 'Payment per day has no automatic renewal',
+      });
     if (!dto.termsAccepted || !dto.paymentMethodId)
       throw new UnprocessableEntityException({
         code: 'RENEWAL_CONSENT_REQUIRED',
@@ -1905,6 +2044,7 @@ export class PaymentService {
     const unresolved = await this.prisma.paymentAttempt.findMany({
       where: {
         providerReference: { not: null },
+        provider: { not: STAFF_PAYMENT },
         OR: [
           {
             status: {

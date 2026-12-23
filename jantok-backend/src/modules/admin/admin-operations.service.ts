@@ -20,6 +20,10 @@ import type {
   AdminReferralTierDto,
   AdminSkipExceptionDto,
 } from './admin.dto.js';
+import {
+  nextUnoccupiedDay,
+  savedSchedule,
+} from '../subscriptions/calendar-policy.js';
 
 const DAY = 86400000;
 const dateString = (value: Date) => value.toISOString().slice(0, 10);
@@ -188,7 +192,7 @@ export class AdminOperationsService {
       throw new UnprocessableEntityException(
         'Only a planned day can be skipped',
       );
-    const extension = new Date(subscription.currentEndDate.getTime() + DAY);
+    const extension = this.dayAfterEnd(subscription);
     return this.prisma.$transaction(async (tx) => {
       await tx.subscriptionServiceDay.update({
         where: { id: target.id },
@@ -286,6 +290,19 @@ export class AdminOperationsService {
     });
   }
 
+  /** Added days keep the weekdays the customer picked. */
+  private dayAfterEnd(subscription: {
+    currentEndDate: Date;
+    pricingSnapshot: Prisma.JsonValue;
+  }) {
+    return nextUnoccupiedDay(
+      subscription.currentEndDate,
+      [],
+      [],
+      savedSchedule(subscription.pricingSnapshot),
+    );
+  }
+
   async freeDay(userId: string, subscriptionId: string, dto: AdminFreeDayDto) {
     const prior = await this.prisma.serviceDayEvent.findUnique({
       where: { idempotencyKey: dto.idempotencyKey },
@@ -304,7 +321,7 @@ export class AdminOperationsService {
       }),
     ]);
     if (!subscription) throw new NotFoundException('Subscription not found');
-    const serviceDate = new Date(subscription.currentEndDate.getTime() + DAY);
+    const serviceDate = this.dayAfterEnd(subscription);
     return this.prisma.$transaction(async (tx) => {
       const day = await tx.subscriptionServiceDay.create({
         data: {

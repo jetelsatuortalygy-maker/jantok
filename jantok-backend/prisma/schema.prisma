@@ -1328,6 +1328,8 @@ model PricingRuleSet {
   secondMemberDiscountBps Int                @default(0) @map("second_member_discount_bps")
   thirdPlusDiscountBps    Int                @default(0) @map("third_plus_discount_bps")
   guestDayKzt             Int                @map("guest_day_kzt")
+  adultDailyKzt           Int                @default(3000) @map("adult_daily_kzt")
+  minorDailyKzt           Int                @default(2000) @map("minor_daily_kzt")
   effectiveFrom           DateTime?          @map("effective_from") @db.Timestamptz(3)
   createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   quotes                  PriceQuote[]

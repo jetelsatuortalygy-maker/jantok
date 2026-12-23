@@ -101,6 +101,8 @@ export class PublicCatalogService {
             teenMonthlyKzt: rules.teenMonthlyKzt,
             childMonthlyKzt: rules.childMonthlyKzt,
             infantMonthlyKzt: rules.infantMonthlyKzt,
+            adultDailyKzt: rules.adultDailyKzt,
+            minorDailyKzt: rules.minorDailyKzt,
             secondMemberDiscountBps: rules.secondMemberDiscountBps,
             thirdPlusDiscountBps: rules.thirdPlusDiscountBps,
           }

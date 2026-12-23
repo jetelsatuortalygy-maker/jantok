@@ -13,6 +13,7 @@ import 'app.dart' as legacy;
 import 'design_system.dart';
 import 'mascot.dart';
 import 'onboarding_flow.dart' show ConsentTile;
+import 'ration.dart' show ageOn;
 import 'ration_flow.dart';
 import 'stage8_app.dart' as stage;
 import 'texts.dart';
@@ -204,6 +205,12 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
       wallet = {},
       payment = {};
   Map<String, dynamic>? quote, paid;
+  Map<String, dynamic> prices = {};
+  // Payment per day: which days and for how many weeks.
+  bool daily = false;
+  String rhythm = 'EVERY_OTHER_DAY';
+  final weekdays = <int>{};
+  int weeks = 1;
   final bonuses = TextEditingController(text: '0');
   final promo = TextEditingController();
   String? addressId, slotId, startDate, checkoutUrl;
@@ -224,6 +231,24 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
   }
 
   Map<String, dynamic>? get member => _rows(household['members']).firstOrNull;
+
+  bool get minor => (ageOn(member?['birthDate'], DateTime.now()) ?? 18) < 18;
+
+  bool get ready =>
+      member != null &&
+      addressId != null &&
+      slotId != null &&
+      (!daily || rhythm != 'WEEKDAYS' || weekdays.isNotEmpty);
+
+  /// The first meal day: with picked days it can be later than [startDate].
+  String get firstDay => _date(quote?['startDate'] ?? startDate);
+
+  /// Dates of the picked days; empty for the 30-day subscription.
+  List<String> get mealDays => [
+    for (final day
+        in ((quote?['inputSnapshot'] as Map?)?['serviceDates'] as List?) ?? [])
+      '$day',
+  ];
 
   String? get paymentLink {
     final link = '${payment['linkUrl'] ?? ''}';
@@ -253,6 +278,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
         config = data[2];
         wallet = (data[3]['wallet'] as Map<String, dynamic>?) ?? {};
         payment = (data[4]['payment'] as Map<String, dynamic>?) ?? {};
+        prices = (data[4]['prices'] as Map<String, dynamic>?) ?? {};
         final earliest = '${options['earliestStartDate']}';
         if (startDate == null || startDate!.compareTo(earliest) < 0) {
           startDate = earliest;
@@ -271,9 +297,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
         }
         loading = false;
       });
-      if (member != null && addressId != null && slotId != null) {
-        await calculate();
-      }
+      if (ready) await calculate();
     } catch (caught) {
       if (mounted) {
         setState(() {
@@ -290,7 +314,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
       quote = null;
       error = null;
     });
-    if (recalculate && addressId != null && slotId != null) calculate();
+    if (recalculate && ready) calculate();
   }
 
   Future<void> chooseDate() async {
@@ -363,6 +387,12 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
           'startDate': startDate,
           'memberIds': [member!['id']],
           'bonusKzt': int.tryParse(bonuses.text) ?? 0,
+          if (daily)
+            'schedule': {
+              'kind': rhythm,
+              if (rhythm == 'WEEKDAYS') 'weekdays': weekdays.toList()..sort(),
+              'weeks': weeks,
+            },
           if (promo.text.trim().isNotEmpty) 'promoCode': promo.text.trim(),
         },
       );
@@ -469,6 +499,11 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
     final address = _rows(household['addresses'])
         .firstWhere((a) => a['id'] == addressId);
     final amount = formatKzt(quote!['cashKzt']);
+    final picked = mealDays;
+    final days = [
+      for (final day in picked.isEmpty ? [firstDay] : picked)
+        shortDate(context, day),
+    ].join(', ');
     await ref
         .read(legacy.apiProvider)
         .call(
@@ -484,9 +519,9 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
             ),
             'body': _t(
               context,
-              'Хочу оплатить подписку. Сумма: $amount. Начало: $startDate. Адрес: ${address['streetAddress']}. Расчёт: ${quote!['id']}.',
-              'Жазылымды төлегім келеді. Сома: $amount. Басталуы: $startDate. Мекенжай: ${address['streetAddress']}. Есеп: ${quote!['id']}.',
-              'I want to pay for a subscription. Amount: $amount. Start: $startDate. Address: ${address['streetAddress']}. Quote: ${quote!['id']}.',
+              'Хочу оплатить питание. Сумма: $amount. ${picked.isEmpty ? 'Подписка, начало' : 'Дни питания'}: $days. Адрес: ${address['streetAddress']}. Расчёт: ${quote!['id']}.',
+              'Тамақтануды төлегім келеді. Сома: $amount. ${picked.isEmpty ? 'Жазылым, басталуы' : 'Тамақтану күндері'}: $days. Мекенжай: ${address['streetAddress']}. Есеп: ${quote!['id']}.',
+              'I want to pay for meals. Amount: $amount. ${picked.isEmpty ? 'Subscription, start' : 'Meal days'}: $days. Address: ${address['streetAddress']}. Quote: ${quote!['id']}.',
             ),
             'clientMessageId': 'payment-${quote!['id']}',
           },
@@ -564,18 +599,151 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
             children: [
               Expanded(
                 flex: 6,
-                child: Column(children: [_delivery(), _discounts()]),
+                child: Column(children: [_plan(), _delivery(), _discounts()]),
               ),
               const SizedBox(width: 20),
               Expanded(flex: 5, child: _total()),
             ],
           )
         else if (household.isNotEmpty) ...[
+          _plan(),
           _delivery(),
           _discounts(),
           _total(),
         ],
       ],
+    );
+  }
+
+  /// The 30-day subscription or payment for the days the customer picks.
+  Widget _plan() {
+    final dailyPrice = prices[minor ? 'minorDailyKzt' : 'adultDailyKzt'];
+    if (dailyPrice == null) return const SizedBox.shrink();
+    final monthly = prices[minor ? 'teenMonthlyKzt' : 'adultMonthlyKzt'];
+    final cycle = options['serviceDaysPerCycle'] ?? 30;
+    Widget chips(List<(String, bool, VoidCallback)> items) => Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final (label, selected, select) in items)
+          ChoiceChip(
+            label: Text(label),
+            selected: selected,
+            onSelected: loading ? null : (_) => change(select),
+          ),
+      ],
+    );
+    // 5 January 2026 is a Monday.
+    String weekday(int day) => toBeginningOfSentenceCase(
+      shortDate(context, DateTime(2026, 1, 4 + day), 'EEE'),
+    );
+    return _Box(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _heading(_t(context, 'Питание', 'Тамақтану', 'Meals')),
+          RadioGroup<bool>(
+            groupValue: daily,
+            onChanged: (value) {
+              if (!loading) change(() => daily = value ?? false);
+            },
+            child: Column(
+              children: [
+                for (final (value, title, price) in [
+                  (
+                    false,
+                    _t(
+                      context,
+                      'Подписка на $cycle дней',
+                      '$cycle күндік жазылым',
+                      '$cycle-day subscription',
+                    ),
+                    formatKzt(monthly),
+                  ),
+                  (
+                    true,
+                    _t(
+                      context,
+                      'Выбрать дни',
+                      'Күндерді таңдау',
+                      'Pick the days',
+                    ),
+                    _t(
+                      context,
+                      '${formatKzt(dailyPrice)} за день',
+                      'Күніне ${formatKzt(dailyPrice)}',
+                      '${formatKzt(dailyPrice)} a day',
+                    ),
+                  ),
+                ])
+                  RadioListTile<bool>(
+                    value: value,
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(title),
+                    subtitle: Text(price),
+                  ),
+              ],
+            ),
+          ),
+          if (daily) ...[
+            _gap(),
+            chips([
+              for (final (kind, label) in [
+                (
+                  'EVERY_OTHER_DAY',
+                  _t(context, 'Через день', 'Күнара', 'Every other day'),
+                ),
+                (
+                  'WEEKDAYS',
+                  _t(
+                    context,
+                    'По дням недели',
+                    'Апта күндері',
+                    'Days of the week',
+                  ),
+                ),
+                (
+                  'EVERY_DAY',
+                  _t(context, 'Каждый день', 'Күн сайын', 'Every day'),
+                ),
+              ])
+                (label, rhythm == kind, () => rhythm = kind),
+            ]),
+            if (rhythm == 'WEEKDAYS') ...[
+              _gap(16),
+              Text(
+                _t(context, 'В какие дни', 'Қай күндері', 'On which days'),
+                style: JantokType.action,
+              ),
+              _gap(8),
+              chips([
+                for (var day = 1; day <= 7; day++)
+                  (
+                    weekday(day),
+                    weekdays.contains(day),
+                    () => weekdays.contains(day)
+                        ? weekdays.remove(day)
+                        : weekdays.add(day),
+                  ),
+              ]),
+            ],
+            _gap(16),
+            Text(
+              _t(context, 'На какой срок', 'Қандай мерзімге', 'For how long'),
+              style: JantokType.action,
+            ),
+            _gap(8),
+            chips([
+              for (final (count, label) in [
+                (1, _t(context, '1 неделя', '1 апта', '1 week')),
+                (2, _t(context, '2 недели', '2 апта', '2 weeks')),
+                (4, _t(context, '4 недели', '4 апта', '4 weeks')),
+              ])
+                (label, weeks == count, () => weeks = count),
+            ]),
+          ],
+        ],
+      ),
     );
   }
 
@@ -678,17 +846,17 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
               title: Text(
                 _t(
                   context,
-                  'Начинаем ${shortDate(context, startDate)}',
-                  '${shortDate(context, startDate)} күні бастаймыз',
-                  'Starting ${shortDate(context, startDate)}',
+                  'Начинаем ${shortDate(context, firstDay)}',
+                  '${shortDate(context, firstDay)} күні бастаймыз',
+                  'Starting ${shortDate(context, firstDay)}',
                 ),
               ),
               subtitle: Text(
                 _t(
                   context,
-                  'Первая доставка ${deliveryEvening(context, startDate!)}',
-                  'Алғашқы жеткізу ${deliveryEvening(context, startDate!)}',
-                  'First delivery ${deliveryEvening(context, startDate!)}',
+                  'Первая доставка ${deliveryEvening(context, firstDay)}',
+                  'Алғашқы жеткізу ${deliveryEvening(context, firstDay)}',
+                  'First delivery ${deliveryEvening(context, firstDay)}',
                 ),
               ),
               trailing: const JantokIcon(Icons.edit_rounded, size: 18),
@@ -745,6 +913,12 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
   Widget _total() {
     final cash = quote?['cashKzt'];
     final days = options['serviceDaysPerCycle'] ?? 30;
+    final picked = mealDays;
+    final monthly = prices[minor ? 'teenMonthlyKzt' : 'adultMonthlyKzt'];
+    final cheaper =
+        picked.isNotEmpty &&
+        monthly is num &&
+        (num.tryParse('${quote?['subtotalKzt']}') ?? 0) > monthly;
     final deductions = [
       (_t(context, 'Скидка', 'Жеңілдік', 'Discount'), quote?['discountKzt']),
       (_t(context, 'Бонусы', 'Бонустар', 'Bonuses'), quote?['bonusKzt']),
@@ -755,24 +929,63 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            _t(
-              context,
-              'Подписка на $days дней',
-              '$days күндік жазылым',
-              '$days-day subscription',
-            ),
+            !daily
+                ? _t(
+                    context,
+                    'Подписка на $days дней',
+                    '$days күндік жазылым',
+                    '$days-day subscription',
+                  )
+                : picked.isEmpty
+                ? _t(
+                    context,
+                    'Питание по дням',
+                    'Күндер бойынша тамақтану',
+                    'Meals by the day',
+                  )
+                : _t(
+                    context,
+                    'Дней питания: ${picked.length}',
+                    'Тамақтану күндері: ${picked.length}',
+                    'Meal days: ${picked.length}',
+                  ),
             style: JantokType.card,
           ),
           const SizedBox(height: 4),
-          Text(
-            _t(
-              context,
-              'Завтрак, обед и ужин каждый день, доставка включена.',
-              'Күн сайын таңғы, түскі және кешкі ас, жеткізу кіреді.',
-              'Breakfast, lunch and dinner every day, delivery included.',
+          if (picked.isNotEmpty) ...[
+            Text(
+              picked.map((day) => shortDate(context, day, 'd MMM')).join(', '),
             ),
+            const SizedBox(height: 4),
+          ],
+          Text(
+            daily
+                ? _t(
+                    context,
+                    'Завтрак, обед и ужин на каждый выбранный день. Привозим вечером накануне, доставка включена.',
+                    'Әр таңдалған күнге таңғы, түскі және кешкі ас. Алдыңғы күні кешке жеткіземіз, жеткізу кіреді.',
+                    'Breakfast, lunch and dinner for every picked day. Delivered the evening before, delivery included.',
+                  )
+                : _t(
+                    context,
+                    'Завтрак, обед и ужин каждый день, доставка включена.',
+                    'Күн сайын таңғы, түскі және кешкі ас, жеткізу кіреді.',
+                    'Breakfast, lunch and dinner every day, delivery included.',
+                  ),
             style: JantokType.body.copyWith(color: JantokColors.muted),
           ),
+          if (cheaper) ...[
+            const SizedBox(height: 8),
+            Text(
+              _t(
+                context,
+                'Подписка на $days дней дешевле: ${formatKzt(monthly)}.',
+                '$days күндік жазылым арзанырақ: ${formatKzt(monthly)}.',
+                'The $days-day subscription costs less: ${formatKzt(monthly)}.',
+              ),
+              style: JantokType.action,
+            ),
+          ],
           for (final (label, value) in deductions)
             if ((num.tryParse('$value') ?? 0) > 0) ...[
               const SizedBox(height: 8),
@@ -817,7 +1030,7 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
               loading ? null : pay,
               icon: Icons.lock_rounded,
             ),
-          ] else if (addressId != null && slotId != null)
+          ] else if (ready)
             _button(
               _t(
                 context,
@@ -829,12 +1042,19 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
             )
           else
             Text(
-              _t(
-                context,
-                'Сумма появится, когда вы укажете адрес.',
-                'Мекенжайды көрсеткенде сома шығады.',
-                'The total appears once you give an address.',
-              ),
+              addressId != null
+                  ? _t(
+                      context,
+                      'Выберите хотя бы один день недели.',
+                      'Аптаның кемінде бір күнін таңдаңыз.',
+                      'Pick at least one day of the week.',
+                    )
+                  : _t(
+                      context,
+                      'Сумма появится, когда вы укажете адрес.',
+                      'Мекенжайды көрсеткенде сома шығады.',
+                      'The total appears once you give an address.',
+                    ),
               style: JantokType.body.copyWith(color: JantokColors.muted),
             ),
         ],
@@ -977,9 +1197,9 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
             Text(
               _t(
                 context,
-                'Дней питания: ${paid?['summary']?['remainingDays'] ?? 30}. Первая доставка ${deliveryEvening(context, startDate!)}.',
-                'Тамақтану күндері: ${paid?['summary']?['remainingDays'] ?? 30}. Алғашқы жеткізу ${deliveryEvening(context, startDate!)}.',
-                'Meal days: ${paid?['summary']?['remainingDays'] ?? 30}. First delivery ${deliveryEvening(context, startDate!)}.',
+                'Дней питания: ${paid?['summary']?['remainingDays'] ?? 30}. Первая доставка ${deliveryEvening(context, firstDay)}.',
+                'Тамақтану күндері: ${paid?['summary']?['remainingDays'] ?? 30}. Алғашқы жеткізу ${deliveryEvening(context, firstDay)}.',
+                'Meal days: ${paid?['summary']?['remainingDays'] ?? 30}. First delivery ${deliveryEvening(context, firstDay)}.',
               ),
             ),
             if ((num.tryParse('${paid?['cashbackKzt']}') ?? 0) > 0)

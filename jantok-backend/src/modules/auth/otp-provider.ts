@@ -1,10 +1,13 @@
 import {
+  BadRequestException,
   Inject,
   Injectable,
+  Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { REDIS } from '../../redis/redis.module.js';
+import { MobizonError, MobizonSmsClient } from './mobizon-sms.client.js';
 
 export const OTP_PROVIDER = Symbol('OTP_PROVIDER');
 
@@ -51,6 +54,55 @@ export class UnconfiguredOtpProvider implements OtpProvider {
       code: 'OTP_PROVIDER_NOT_CONFIGURED',
       message: 'The SMS provider has not been configured for this environment',
     });
+  }
+
+  async readDevelopmentInbox() {
+    return null;
+  }
+}
+
+/** Fits one 70-character Cyrillic segment; "код" reads the same in Kazakh. */
+export function otpSmsText(code: string) {
+  return `JanTok: код ${code}. Никому его не сообщайте.`;
+}
+
+@Injectable()
+export class MobizonOtpProvider implements OtpProvider {
+  private readonly logger = new Logger(MobizonOtpProvider.name);
+
+  async send(phone: string, challengeId: string, code: string) {
+    try {
+      const result = await MobizonSmsClient.fromEnvironment().send(
+        phone,
+        otpSmsText(code),
+      );
+      if (result.senderRejected)
+        this.logger.warn(
+          `SMS for challenge ${challengeId} used the shared sender: Mobizon refused MOBIZON_SENDER`,
+        );
+      if (result.awaitingModeration)
+        this.logger.warn(
+          `SMS for challenge ${challengeId} waits for Mobizon moderation (campaign ${result.campaignId})`,
+        );
+    } catch (error) {
+      // Neither the phone nor the code may reach the logs.
+      this.logger.error(
+        `SMS for challenge ${challengeId} was not sent: ${
+          error instanceof MobizonError
+            ? `code ${error.code ?? '-'}, ${error.message} ${error.fields.join(',')}`
+            : 'unexpected error'
+        }`,
+      );
+      if (error instanceof MobizonError && error.fields.includes('recipient'))
+        throw new BadRequestException({
+          code: 'INVALID_PHONE',
+          message: 'The SMS provider rejected this phone number',
+        });
+      throw new ServiceUnavailableException({
+        code: 'SMS_SEND_FAILED',
+        message: 'The SMS code could not be sent',
+      });
+    }
   }
 
   async readDevelopmentInbox() {

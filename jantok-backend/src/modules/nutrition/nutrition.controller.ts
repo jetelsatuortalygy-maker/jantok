@@ -10,6 +10,7 @@ import {
 import {
   CurrentAuth,
   Public,
+  RequestId,
   type AuthContext,
 } from '../../common/auth-context.js';
 import { NutritionService } from './nutrition.service.js';
@@ -18,11 +19,23 @@ import {
   RecommendationDto,
   SelectMealDto,
   ConfirmRecommendationDto,
+  GuestPlanDto,
 } from './nutrition.dto.js';
+import { FamilyAccessService } from '../family/family-access.service.js';
+import { AuditService } from '../audit/audit.service.js';
 @Controller()
 export class NutritionController {
-  constructor(private readonly service: NutritionService) {}
-  @Get('catalogs/allergy-search') allergySearch(@Query('q') q: string) {
+  constructor(
+    private readonly service: NutritionService,
+    private readonly family: FamilyAccessService,
+    private readonly audit: AuditService,
+  ) {}
+  @Public() @Post('public/plan') guestPlan(@Body() dto: GuestPlanDto) {
+    return this.service.previewForGuest(dto);
+  }
+  @Public() @Get('catalogs/allergy-search') allergySearch(
+    @Query('q') q: string,
+  ) {
     return this.service.searchAllergies(q);
   }
   @Post('members/:id/recommendations/confirm') confirm(
@@ -49,12 +62,28 @@ export class NutritionController {
   ) {
     return this.service.recommend(auth.userId, id, dto.serviceStartDate);
   }
-  @Post('members/:id/meal-selections') select(
+  @Post('members/:id/meal-selections') async select(
     @CurrentAuth() auth: AuthContext,
     @Param('id') id: string,
     @Body() dto: SelectMealDto,
+    @RequestId() requestId: string,
   ) {
-    return this.service.select(auth.userId, id, dto);
+    const ownerId = await this.family.familyOwnerId(auth.userId);
+    const result = await this.service.select(ownerId, id, dto);
+    if (ownerId !== auth.userId)
+      await this.audit.record({
+        actorUserId: auth.userId,
+        action: 'CO_ADULT_MEAL_SELECTED',
+        entityType: 'HouseholdMember',
+        entityId: id,
+        newValues: {
+          serviceDate: dto.serviceDate,
+          mealType: dto.mealType,
+          mealId: dto.mealId,
+        },
+        requestId,
+      });
+    return result;
   }
   @Post('meals/:id/reviews') review(
     @CurrentAuth() auth: AuthContext,

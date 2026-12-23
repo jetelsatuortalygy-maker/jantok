@@ -1,18 +1,36 @@
 import {
   ConflictException,
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { EmployeeStatus, Prisma, ReviewStatus } from '@prisma/client';
+import type {
+  Prisma,
+  PurchaseStatus,
+  RefundStatus,
+  ReviewStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { AuditService } from '../audit/audit.service.js';
+import { dashboardDays, isoDay } from './dashboard-days.js';
 import type {
   AdminBlockCustomerDto,
-  AdminEmployeeDto,
+  AdminCreateEmployeeDto,
   AdminNotificationTemplateDto,
   AdminReviewModerationDto,
+  AdminUpdateEmployeeDto,
 } from './admin.dto.js';
+import { normalizeCustomerPhone } from '../../common/phone.js';
+import { hashPassword } from '../auth/password.js';
+import {
+  endStaffSessions,
+  staffNames,
+  staffPasswordProblem,
+  writeStaffPassword,
+} from '../auth/staff-access.js';
+
+type StaffActor = { userId: string; employeeId: string; requestId: string };
 
 @Injectable()
 export class AdminGovernanceService {
@@ -21,28 +39,95 @@ export class AdminGovernanceService {
     private readonly audit: AuditService,
   ) {}
 
-  async dashboard() {
-    const today = new Date();
-    today.setUTCHours(0, 0, 0, 0);
+  async dashboard(now = new Date()) {
+    const days = dashboardDays(now);
+    // Meals for a service date are delivered the evening before it, so tonight's
+    // route is tomorrow's service date.
+    const delivery = days.tomorrow;
+    const awaitingRefund: RefundStatus[] = ['REQUESTED', 'FAILED'];
+    const paidStatuses: PurchaseStatus[] = [
+      'PAID',
+      'PARTIALLY_REFUNDED',
+      'REFUNDED',
+    ];
     const [
       customers,
+      newCustomers,
       activeSubscriptions,
-      todayOrders,
+      expiringSubscriptions,
       openSupport,
+      allergyChecks,
       paymentFailures,
+      refundsWaiting,
+      deliveryProblems,
+      deliveryStatuses,
+      upcoming,
+      revenueRows,
+      previousRevenue,
       lowStock,
     ] = await Promise.all([
       this.prisma.user.count({ where: { deletedAt: null } }),
+      this.prisma.user.count({
+        where: { deletedAt: null, createdAt: { gte: days.weekStart } },
+      }),
       this.prisma.subscription.count({ where: { status: 'ACTIVE' } }),
-      this.prisma.dailyFulfillment.count({ where: { serviceDate: today } }),
+      this.prisma.subscription.count({
+        where: {
+          status: 'ACTIVE',
+          autoRenew: false,
+          currentEndDate: { gte: days.today, lte: days.weekAhead },
+        },
+      }),
       this.prisma.supportThread.count({
         where: { status: { in: ['OPEN', 'WAITING_FOR_SUPPORT'] } },
       }),
+      this.prisma.staffTask.count({ where: { status: 'OPEN' } }),
       this.prisma.paymentAttempt.count({
         where: {
           status: { in: ['FAILED', 'UNKNOWN'] },
-          createdAt: { gte: today },
+          createdAt: { gte: days.dayStart },
         },
+      }),
+      this.prisma.refund.count({ where: { status: { in: awaitingRefund } } }),
+      this.prisma.dailyFulfillment.findMany({
+        where: {
+          status: { in: ['DELIVERY_FAILED', 'NO_ANSWER'] },
+          serviceDate: { gte: days.today, lte: days.tomorrow },
+        },
+        select: { serviceDate: true },
+        orderBy: { serviceDate: 'desc' },
+      }),
+      this.prisma.dailyFulfillment.groupBy({
+        by: ['status'],
+        where: {
+          serviceDate: delivery,
+          status: { notIn: ['SKIPPED', 'CANCELLED'] },
+        },
+        _count: true,
+      }),
+      this.prisma.subscriptionServiceDay.groupBy({
+        by: ['serviceDate'],
+        where: {
+          serviceDate: { gte: days.tomorrow, lte: days.weekAhead },
+          status: { in: ['PLANNED', 'DISPATCHED', 'DELIVERED'] },
+          subscription: { status: 'ACTIVE' },
+        },
+        _count: true,
+      }),
+      this.prisma.$queryRaw<Array<{ day: string; revenue: bigint }>>`
+        SELECT to_char(paid_at AT TIME ZONE 'Asia/Almaty', 'YYYY-MM-DD') AS day,
+               COALESCE(SUM(cash_kzt), 0) AS revenue
+        FROM purchases
+        WHERE paid_at >= ${days.monthStart}
+          AND status::text IN ('PAID', 'PARTIALLY_REFUNDED', 'REFUNDED')
+        GROUP BY 1
+      `,
+      this.prisma.purchase.aggregate({
+        where: {
+          paidAt: { gte: days.previousMonthStart, lt: days.monthStart },
+          status: { in: paidStatuses },
+        },
+        _sum: { cashKzt: true },
       }),
       this.prisma.inventoryBalance.count({
         where: {
@@ -52,15 +137,49 @@ export class AdminGovernanceService {
         },
       }),
     ]);
+    const revenueOn = new Map(
+      revenueRows.map((row) => [row.day, Number(row.revenue)]),
+    );
+    const revenueByDay = days.month.map((day) => ({
+      day,
+      revenueKzt: revenueOn.get(day) ?? 0,
+    }));
+    const deliveriesOn = new Map(
+      upcoming.map((row) => [isoDay(row.serviceDate), row._count]),
+    );
     return {
-      generatedAt: new Date(),
-      source: 'persisted-domain-data',
+      generatedAt: now,
       customers,
+      newCustomers,
       activeSubscriptions,
-      todayOrders,
-      openSupport,
-      paymentFailures,
-      lowStock,
+      revenue: {
+        todayKzt: revenueByDay.at(-1)?.revenueKzt ?? 0,
+        monthKzt: revenueByDay.reduce((sum, row) => sum + row.revenueKzt, 0),
+        previousMonthKzt: previousRevenue._sum.cashKzt ?? 0,
+        byDay: revenueByDay,
+      },
+      delivery: {
+        serviceDate: isoDay(delivery),
+        statuses: Object.fromEntries(
+          deliveryStatuses.map((row) => [row.status, row._count]),
+        ),
+      },
+      week: days.week.map((day) => ({
+        serviceDate: day,
+        count: deliveriesOn.get(day) ?? 0,
+      })),
+      attention: {
+        deliveryProblems: deliveryProblems.length,
+        deliveryProblemDate: deliveryProblems[0]
+          ? isoDay(deliveryProblems[0].serviceDate)
+          : null,
+        openSupport,
+        allergyChecks,
+        paymentFailures,
+        refundsWaiting,
+        expiringSubscriptions,
+        lowStock,
+      },
     };
   }
 
@@ -128,6 +247,16 @@ export class AdminGovernanceService {
   ) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('Customer not found');
+    const employee = await this.prisma.employee.findFirst({
+      where: { OR: [{ userId }, { phone: user.phone }] },
+      select: { id: true },
+    });
+    if (employee)
+      throw new ForbiddenException({
+        code: 'STAFF_ACCOUNT_PROTECTED',
+        message:
+          'Staff accounts cannot be blocked here; change the employee status instead',
+      });
     const status = dto.blocked ? 'BLOCKED' : 'ACTIVE';
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({
@@ -138,6 +267,11 @@ export class AdminGovernanceService {
         await tx.userSession.updateMany({
           where: { userId, revokedAt: null },
           data: { revokedAt: new Date(), revocationReason: 'CUSTOMER_BLOCKED' },
+        });
+      if (dto.blocked)
+        await tx.deviceToken.updateMany({
+          where: { userId, revokedAt: null },
+          data: { revokedAt: new Date() },
         });
       await this.audit.record(
         {
@@ -172,58 +306,117 @@ export class AdminGovernanceService {
       include: {
         user: { select: { firstName: true, lastName: true } },
         roles: { include: { role: true } },
+        credential: { select: { updatedAt: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  upsertEmployee(dto: AdminEmployeeDto) {
-    return this.prisma.employee.upsert({
-      where: { phone: dto.phone },
-      create: { phone: dto.phone, status: dto.status },
-      update: { status: dto.status },
+  /** New employee who signs in with this phone and password, without SMS. */
+  async createEmployee(actor: StaffActor, dto: AdminCreateEmployeeDto) {
+    const phone = normalizeCustomerPhone(dto.phone);
+    const passwordHash = await this.staffPasswordHash(dto.password, phone);
+    const existing = await this.prisma.employee.findUnique({
+      where: { phone },
+      select: { id: true },
     });
+    if (existing)
+      throw new ConflictException({
+        code: 'EMPLOYEE_EXISTS',
+        message: 'This phone already belongs to an employee',
+      });
+    const employee = await this.prisma.$transaction((tx) =>
+      writeStaffPassword(tx, phone, passwordHash, {
+        roleCode: dto.roleCode,
+        name: dto.name,
+        actor,
+      }),
+    );
+    return { id: employee.id };
   }
 
-  async setEmployeeStatus(
-    actorUserId: string,
-    actorEmployeeId: string,
+  /** The whole change is applied, or nothing is. */
+  async updateEmployee(
+    actor: StaffActor,
     employeeId: string,
-    status: EmployeeStatus,
-    reason: string,
-    requestId: string,
+    dto: AdminUpdateEmployeeDto,
   ) {
     const employee = await this.prisma.employee.findUnique({
       where: { id: employeeId },
       include: { roles: { include: { role: true } } },
     });
     if (!employee) throw new NotFoundException('Employee not found');
+    const roles = employee.roles.map((item) => item.role.code);
+    const roleChanged =
+      dto.roleCode !== undefined &&
+      (roles.length !== 1 || roles[0] !== dto.roleCode);
+    const status = dto.status ?? employee.status;
+    const statusChanged = status !== employee.status;
+    if (employeeId === actor.employeeId && (roleChanged || statusChanged))
+      throw new ForbiddenException({
+        code: 'OWN_ACCESS_PROTECTED',
+        message: 'You cannot change your own role or access',
+      });
     if (
-      status !== 'ACTIVE' &&
-      employee.roles.some((item) => item.role.code === 'SUPER_ADMIN')
+      roles.includes('SUPER_ADMIN') &&
+      ((roleChanged && dto.roleCode !== 'SUPER_ADMIN') ||
+        (statusChanged && status !== 'ACTIVE'))
     )
       await this.assertAnotherSuperAdmin(employeeId);
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.employee.update({
-        where: { id: employeeId },
-        data: { status },
-      });
-      await this.audit.record(
-        {
-          actorUserId,
-          actorEmployeeId,
-          action: 'EMPLOYEE_STATUS_CHANGED',
-          entityType: 'Employee',
-          entityId: employeeId,
-          oldValues: { status: employee.status },
-          newValues: { status },
-          reason,
-          requestId,
-        },
-        tx,
-      );
-      return updated;
+    const passwordHash = dto.password
+      ? await this.staffPasswordHash(dto.password, employee.phone)
+      : undefined;
+    const names = staffNames(dto.name);
+    await this.prisma.$transaction(async (tx) => {
+      if (passwordHash)
+        await writeStaffPassword(tx, employee.phone, passwordHash, {
+          name: dto.name,
+          actor,
+        });
+      else if (names && employee.userId)
+        await tx.user.update({ where: { id: employee.userId }, data: names });
+      if (roleChanged) {
+        const role = await tx.role.findUniqueOrThrow({
+          where: { code: dto.roleCode },
+        });
+        await tx.employeeRole.deleteMany({ where: { employeeId } });
+        await tx.employeeRole.create({
+          data: { employeeId, roleId: role.id },
+        });
+      }
+      // A new password alone must not reopen access that was closed.
+      await tx.employee.update({ where: { id: employeeId }, data: { status } });
+      if (statusChanged && status !== 'ACTIVE' && employee.userId)
+        await endStaffSessions(tx, employee.userId, 'ACCESS_REVOKED');
+      if (names || roleChanged || statusChanged)
+        await this.audit.record(
+          {
+            actorUserId: actor.userId,
+            actorEmployeeId: actor.employeeId,
+            action: 'EMPLOYEE_UPDATED',
+            entityType: 'Employee',
+            entityId: employeeId,
+            oldValues: { status: employee.status, roles },
+            newValues: {
+              status,
+              roles: roleChanged ? [dto.roleCode] : roles,
+            },
+            requestId: actor.requestId,
+          },
+          tx,
+        );
     });
+    return { id: employeeId };
+  }
+
+  private async staffPasswordHash(password: string, phone: string) {
+    const problem = staffPasswordProblem(password, phone);
+    if (problem)
+      throw new BadRequestException({
+        code: 'STAFF_PASSWORD_WEAK',
+        message: problem,
+      });
+    return hashPassword(password);
   }
 
   async assignRole(
@@ -453,6 +646,7 @@ export class AdminGovernanceService {
       where: {
         id: { not: employeeId },
         status: 'ACTIVE',
+        credential: { isNot: null },
         roles: { some: { role: { code: 'SUPER_ADMIN' } } },
       },
     });

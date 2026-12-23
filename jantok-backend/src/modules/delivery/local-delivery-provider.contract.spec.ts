@@ -3,6 +3,9 @@ import { LocalDeliveryProvider } from './local-delivery-provider.js';
 
 const request = {
   idempotencyKey: 'delivery:one',
+  orderNumber: '12345678',
+  rations: 1,
+  recipient: { name: 'Test', phone: '+77000000101' },
   due: '2026-09-25T01:00:00.000Z',
   pickup: {
     coordinates: [71.43, 51.13] as [number, number],

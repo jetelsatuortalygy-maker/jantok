@@ -25,8 +25,8 @@ login() {
 
 SUPPORT_ACCESS="$(login "$SUPPORT_PHONE" "$run_id-support" '=STAGE7_FORMULA')"
 SCOPED_ACCESS="$(login "$SCOPED_PHONE" "$run_id-scoped" Scoped)"
-SUPER_ACCESS="$(test_staff_login "$SUPER_PHONE" "$run_id-super" Super)"
-SECOND_SUPER_ACCESS="$(test_staff_login "$SECOND_SUPER_PHONE" "$run_id-second-super" Backup)"
+SUPER_ACCESS="$(test_staff_login "$SUPER_PHONE" "$run_id-super")"
+SECOND_SUPER_ACCESS="$(test_staff_login "$SECOND_SUPER_PHONE" "$run_id-second-super")"
 super_auth=(-H "authorization: Bearer $SUPER_ACCESS")
 second_super_auth=(-H "authorization: Bearer $SECOND_SUPER_ACCESS")
 
@@ -58,8 +58,8 @@ select e.id,r.id,now() from employees e cross join roles r
 where e.phone=:'scoped_phone' and r.code='ANALYST';
 SQL
 
-SUPPORT_ACCESS="$(test_staff_login "$SUPPORT_PHONE" "$run_id-support-staff" Support)"
-SCOPED_ACCESS="$(test_staff_login "$SCOPED_PHONE" "$run_id-scoped-staff" Scoped)"
+SUPPORT_ACCESS="$(test_staff_login "$SUPPORT_PHONE" "$run_id-support-staff")"
+SCOPED_ACCESS="$(test_staff_login "$SCOPED_PHONE" "$run_id-scoped-staff")"
 curl -fsS "$API_BASE_URL/staff/support/threads" -H "authorization: Bearer $SUPPORT_ACCESS" | jq -e 'type == "array"' >/dev/null
 support_denied="$(curl -sS -o /tmp/jantok-stage7-support-denied.json -w '%{http_code}' "$API_BASE_URL/staff/analytics/summary" -H "authorization: Bearer $SUPPORT_ACCESS")"
 test "$support_denied" = '403'

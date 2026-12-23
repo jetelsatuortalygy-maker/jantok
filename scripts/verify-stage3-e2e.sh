@@ -92,7 +92,7 @@ curl -fsS -X POST "$API_BASE_URL/payments/refunds" "${auth[@]}" -H 'content-type
   jq -e '.status == "SUCCEEDED" and .kind == "UNUSED_WITHIN_WINDOW" and .restoredServiceDays == 29 and .cashKzt > 0' >/dev/null
 
 read -r admin_purchase admin_subscription < <(checkout_cycle admin 0 true)
-ADMIN_ACCESS="$(test_staff_login "$ADMIN_PHONE" "$device-admin" Admin)"
+ADMIN_ACCESS="$(test_staff_login "$ADMIN_PHONE" "$device-admin")"
 curl -fsS -X POST "$API_BASE_URL/staff/payments/refunds" -H "authorization: Bearer $ADMIN_ACCESS" -H 'content-type: application/json' \
   --data "{\"purchaseId\":\"$admin_purchase\",\"idempotencyKey\":\"refund-admin-$device\",\"reason\":\"JANTOK quality compensation\",\"kind\":\"ADMIN_COMPENSATION\",\"cashKzt\":1000,\"bonusKzt\":0,\"restoredServiceDays\":0}" | \
   jq -e '.status == "SUCCEEDED" and .kind == "ADMIN_COMPENSATION"' >/dev/null

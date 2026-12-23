@@ -1,10 +1,11 @@
 import { Module } from '@nestjs/common';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
+import { AccountService } from './account.service.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
-import { DemoRegistrationService } from './demo-registration.service.js';
 import {
   LocalOtpProvider,
+  MobizonOtpProvider,
   OTP_PROVIDER,
   UnconfiguredOtpProvider,
 } from './otp-provider.js';
@@ -13,20 +14,23 @@ import {
   controllers: [AuthController],
   providers: [
     AuthService,
-    DemoRegistrationService,
+    AccountService,
     JwtAuthGuard,
     LocalOtpProvider,
+    MobizonOtpProvider,
     UnconfiguredOtpProvider,
     {
       provide: OTP_PROVIDER,
-      inject: [LocalOtpProvider, UnconfiguredOtpProvider],
+      inject: [LocalOtpProvider, MobizonOtpProvider, UnconfiguredOtpProvider],
       useFactory: (
         local: LocalOtpProvider,
+        mobizon: MobizonOtpProvider,
         unconfigured: UnconfiguredOtpProvider,
-      ) =>
-        (process.env.OTP_PROVIDER_MODE ?? 'local') === 'local'
-          ? local
-          : unconfigured,
+      ) => {
+        const mode = process.env.OTP_PROVIDER_MODE ?? 'local';
+        if (mode === 'local') return local;
+        return mode === 'mobizon' ? mobizon : unconfigured;
+      },
     },
   ],
   exports: [AuthService, JwtAuthGuard],

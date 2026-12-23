@@ -34,13 +34,16 @@ describe('production-only route safety', () => {
       handleWebhook: vi.fn(),
     } as never);
 
-    expect(() => controller.webhook({}, 'anything')).toThrow(NotFoundException);
+    expect(() => controller.webhook({} as never, {}, 'anything')).toThrow(
+      NotFoundException,
+    );
   });
 
   it('does not expose the delivery simulator webhook', () => {
-    const controller = new DeliveryController({
-      acceptProviderEvent: vi.fn(),
-    } as never);
+    const controller = new DeliveryController(
+      { acceptProviderEvent: vi.fn() } as never,
+      {} as never,
+    );
 
     expect(() => controller.webhook({} as never, 'anything')).toThrow(
       NotFoundException,

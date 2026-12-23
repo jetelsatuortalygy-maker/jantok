@@ -3,7 +3,9 @@ import 'package:intl/intl.dart';
 
 export 'jantok_icons.dart';
 export 'interactive.dart';
+export 'layout.dart';
 import 'jantok_icons.dart';
+import 'layout.dart';
 
 abstract final class JantokColors {
   static const progressGreen = Color(0xFF78C94A);
@@ -182,7 +184,19 @@ abstract final class JantokTheme {
       fontFamily: 'Onest',
       fontFamilyFallback: const [],
       colorScheme: scheme,
-      scaffoldBackgroundColor: JantokColors.ivory,
+      // Every page is painted on JantokBackdrop by the page transition, so the
+      // scaffolds and app bars themselves stay transparent.
+      scaffoldBackgroundColor: Colors.transparent,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: JantokPageTransitionsBuilder(),
+          TargetPlatform.iOS: JantokPageTransitionsBuilder(),
+          TargetPlatform.macOS: JantokPageTransitionsBuilder(),
+          TargetPlatform.windows: JantokPageTransitionsBuilder(),
+          TargetPlatform.linux: JantokPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: JantokPageTransitionsBuilder(),
+        },
+      ),
       textTheme: text.apply(
         bodyColor: JantokColors.ink,
         displayColor: JantokColors.forestDeep,
@@ -198,7 +212,8 @@ abstract final class JantokTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        backgroundColor: JantokColors.ivory,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         foregroundColor: JantokColors.forestDeep,
         titleTextStyle: JantokType.screen,
       ),
@@ -226,7 +241,52 @@ abstract final class JantokTheme {
         margin: const EdgeInsets.symmetric(vertical: 8),
         color: JantokColors.cream,
         surfaceTintColor: Colors.transparent,
+        // Ink from a tile inside a card must follow the card's corners.
+        clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: JantokColors.cream,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        menuPadding: EdgeInsets.zero,
+        labelTextStyle: WidgetStatePropertyAll(
+          JantokType.body.copyWith(color: JantokColors.ink),
+        ),
+        shape: shape,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: JantokColors.cream,
+        surfaceTintColor: Colors.transparent,
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 520),
+        titleTextStyle: JantokType.section.copyWith(color: JantokColors.ink),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: JantokColors.ivory,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        constraints: BoxConstraints(maxWidth: 640),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: JantokColors.forestDeep,
+        contentTextStyle: JantokType.body.copyWith(color: Colors.white),
+        shape: shape,
+      ),
+      expansionTileTheme: ExpansionTileThemeData(
+        shape: shape,
+        collapsedShape: shape,
+        clipBehavior: Clip.antiAlias,
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: JantokColors.forest,
+        foregroundColor: Colors.white,
+        extendedTextStyle: JantokType.action,
+        shape: shape,
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: buttons.copyWith(overlayColor: overlay(Colors.white)),
@@ -257,12 +317,17 @@ abstract final class JantokTheme {
           fontSize: 14,
           color: JantokColors.ink,
         ),
-        checkmarkColor: JantokColors.forest,
+        showCheckmark: false,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
         shape: const StadiumBorder(),
       ),
-      listTileTheme: const ListTileThemeData(
+      datePickerTheme: const DatePickerThemeData(
+        yearShape: WidgetStatePropertyAll(StadiumBorder()),
+      ),
+      listTileTheme: ListTileThemeData(
+        shape: shape,
         minTileHeight: 56,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16),
         titleTextStyle: JantokType.action,
         subtitleTextStyle: JantokType.caption,
       ),
@@ -277,7 +342,7 @@ class JantokWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'JANTOK — С заботой каждый день',
+    label: 'JanTok',
     header: true,
     child: compact
         ? Row(
@@ -285,11 +350,16 @@ class JantokWordmark extends StatelessWidget {
             children: [
               const JantokLogoMark(size: 36),
               const SizedBox(width: JantokSpace.xs),
-              Text(
-                'JANTOK',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  letterSpacing: 2.2,
-                  color: JantokColors.forestDeep,
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    'JanTok',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      letterSpacing: 2.2,
+                      color: JantokColors.forestDeep,
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -314,17 +384,6 @@ class JantokLogoMark extends StatelessWidget {
     height: size,
     fit: BoxFit.contain,
     filterQuality: FilterQuality.high,
-  );
-}
-
-class JantokBackdrop extends StatelessWidget {
-  const JantokBackdrop({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(color: JantokColors.ivory),
-    child: child,
   );
 }
 

@@ -16,10 +16,10 @@
 
 | Интеграция | Реализовано сейчас | Production blocker |
 | --- | --- | --- |
-| SMS/OTP | `OtpProvider`, secure challenge/expiry/attempt/rate limits, local Redis inbox, `UnconfiguredOtpProvider` | поставщик, договор, sender/template rules, API credentials |
+| SMS/OTP | `MobizonOtpProvider` (`OTP_PROVIDER_MODE=mobizon`), challenge/expiry/attempt/rate limits, local Redis inbox | API key, одобренный отправитель, баланс |
 | Acquiring | `PaymentProvider`, local provider, webhook verification, reconciliation, token/mandate metadata, contract tests | выбранный банк/PSP, merchant account, API/webhook contract |
 | Fiscalization | `FiscalizationProvider`, test non-fiscal documents, receipt lifecycle, manual real-document registration | выбранная ККМ/ОФД схема, account/keys, реквизиты и формат чека |
-| Delivery | `DeliveryProvider`, scheduler, attempts/events/reconciliation, local simulator | договор Яндекс Доставки для Казахстана, token, capabilities и production zone |
+| Delivery | `YandexDeliveryProvider` (`DELIVERY_PROVIDER_MODE=yandex`): цена, заказ, отмена, опрос статусов, ссылка, телефон, ETA; ручная ссылка из админки; local simulator | token, баланс, production zone |
 | Push | `PushProvider`, templates/consents/outbox/retries, local sink | Firebase/FCM+APNs либо другой поставщик и credentials |
 | Object storage | AWS S3-compatible client, private bucket, real upload, readiness, backup/restore | production bucket/endpoint/access policy/credentials |
 | Realtime | Socket.IO `/support`, JWT/session/RBAC/ownership, Nginx WebSocket proxy | production domain/TLS only |
@@ -32,15 +32,7 @@ Interface: `OtpProvider.send()` и local-only `readDevelopmentInbox()`.
 
 Local mode сохраняет plaintext OTP в Redis только на TTL challenge и только для allowlisted synthetic phones. PostgreSQL хранит HMAC, а не код. Dev inbox требует отдельный header token.
 
-Production adapter должен по официальной документации выбранного SMS provider:
-
-1. передавать нормализованный E.164;
-2. не логировать code/credentials;
-3. различать accepted/provider failure/timeout;
-4. применять согласованный sender/template;
-5. иметь contract tests и production config validation.
-
-Поставщик заказчиком не выбран, поэтому имена его credential fields не придуманы.
+Mobizon (<https://mobizon.kz/help/api-docs/message>): `POST /service/message/sendsmsmessage`. Ключ передаётся в query, поэтому URL никогда не логируется. Если СМС не ушла, challenge аннулируется и клиент может сразу повторить. Ошибки для клиента: `INVALID_PHONE`, `SMS_SEND_FAILED`. Причина с кодом Mobizon пишется в лог backend без номера и кода.
 
 ## Payments
 
@@ -66,17 +58,16 @@ Authoritative confirmation — provider server response, verified webhook или
 
 ## Яндекс Доставка
 
-Общий interface содержит `calculateDelivery`, `createDelivery`, `cancelDelivery`, `getStatus`, `getCourier`, `getTracking`, `getETA`. Не каждое поле считается доступным: capabilities включаются только после подтверждения договора JANTOK в Казахстане.
+Express API, claims v2: <https://yandex.ru/support/delivery-profile/ru/api/express/quickstart>. Для Казахстана порядок такой: `check-price`, `claims/create`, `claims/info`, `claims/accept`. Поиск курьера и оплата начинаются только после `accept`.
 
-По официальной инструкции Yandex Delivery token обычно получают в личном кабинете на вкладке Integration после выдачи доступа менеджером: <https://yandex.com/support/delivery-profile/en/api/express/quickstart>. Наличие метода в общей документации не доказывает его доступность конкретному договору.
+- `request_id` равен `delivery:create:<заказ>:<номер попытки>`: повтор после таймаута возвращает ту же заявку, а не второго курьера.
+- Если оценка не готова за 10 секунд, заявку подтверждает worker при следующем опросе (раз в минуту, предложение живёт 10 минут).
+- Курьер не найден или заявка отменена до забора: попытка закрывается, заказ возвращается в `READY`, следующего курьера вызывает сотрудник. После забора неудача означает `DELIVERY_FAILED`.
+- По умолчанию курьера вызывают из админки. `DELIVERY_AUTO_DISPATCH=true` включает вызов по расписанию.
+- Коды подтверждения забора и вручения отключены (`skip_confirmation`).
+- Координаты получателя не передаются, если в адресе сохранена точка-заглушка из центра города: Яндекс ищет адрес по тексту.
 
-До договора:
-
-- production adapter отсутствует намеренно;
-- callback signature/webhook не выдумывается;
-- используется polling contract с ограничениями только в simulator tests;
-- ETA/contact/location остаются `null`, если provider их не дал;
-- demo pickup/zone запрещены в production.
+Команды сотрудника: `GET|POST /staff/daily-orders/:id/courier[/quote|/order|/cancellation|/cancel]`, `PUT /staff/daily-orders/:id/courier/link`. Ссылка вручную создаёт попытку `MANUAL`, её статусы ведёт сотрудник.
 
 ## Push
 

@@ -14,7 +14,23 @@ import {
   MinLength,
   IsPositive,
   IsIn,
+  ValidateIf,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
+import { MEAL_SCHEDULE_KINDS } from './calendar-policy.js';
+
+export class MealScheduleDto {
+  @IsIn(MEAL_SCHEDULE_KINDS) kind!: (typeof MEAL_SCHEDULE_KINDS)[number];
+  @ValidateIf((dto: MealScheduleDto) => dto.kind === 'WEEKDAYS')
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(7, { each: true })
+  weekdays: number[] = [];
+  @IsInt() @Min(1) @Max(4) weeks!: number;
+}
 
 export class CreateQuoteDto {
   @IsUUID() addressId!: string;
@@ -26,6 +42,12 @@ export class CreateQuoteDto {
   @IsOptional() @IsInt() @Min(0) bonusKzt = 0;
   @IsOptional() @IsInt() @Min(0) @Max(30) guestDays = 0;
   @IsOptional() @IsString() @MaxLength(64) promoCode?: string;
+  /** Payment per day for the picked days; without it, the 30-day price. */
+  @IsOptional()
+  @IsObject()
+  @ValidateNested()
+  @Type(() => MealScheduleDto)
+  schedule?: MealScheduleDto;
 }
 
 export class CheckoutDto {

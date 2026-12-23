@@ -11,6 +11,8 @@ import { requestLogMiddleware } from './common/request-log.middleware.js';
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     bodyParser: false,
+    // Keeps the exact request bytes for provider webhook signatures.
+    rawBody: true,
   });
   app.useBodyParser('json', { limit: '1mb' });
   app.useBodyParser('urlencoded', { limit: '1mb', extended: true });
@@ -38,13 +40,18 @@ async function bootstrap() {
   );
 
   const openApiConfig = new DocumentBuilder()
-    .setTitle('JANTOK API')
-    .setDescription('Versioned API for JANTOK Food')
+    .setTitle('JanTok API')
+    .setDescription('Versioned API for JanTok Food')
     .setVersion('1.0')
     .build();
-  SwaggerModule.setup('api/docs', app, () =>
-    SwaggerModule.createDocument(app, openApiConfig),
-  );
+  const swaggerEnabled =
+    process.env.SWAGGER_ENABLED === 'true' ||
+    (process.env.SWAGGER_ENABLED !== 'false' &&
+      process.env.APP_ENV !== 'production');
+  if (swaggerEnabled)
+    SwaggerModule.setup('api/docs', app, () =>
+      SwaggerModule.createDocument(app, openApiConfig),
+    );
 
   await app.listen(Number(process.env.PORT ?? 3000), '0.0.0.0');
 }

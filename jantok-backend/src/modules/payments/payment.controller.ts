@@ -2,12 +2,20 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
+  HttpCode,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Post,
+  Query,
+  Req,
+  UnprocessableEntityException,
   UseGuards,
+  type RawBodyRequest,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   CurrentAuth,
   Public,
@@ -19,6 +27,8 @@ import {
 } from '../admin/permissions.guard.js';
 import {
   AdminRefundDto,
+  ConfirmPaidQuoteDto,
+  ConfirmRefundDto,
   PaymentCheckoutDto,
   RefundRequestDto,
   RegisterReceiptDto,
@@ -98,6 +108,7 @@ export class PaymentController {
   @Public()
   @Post('webhooks/local-simulator')
   webhook(
+    @Req() request: RawBodyRequest<Request>,
     @Body() body: Record<string, unknown>,
     @Headers('x-simulator-signature') signature = '',
   ) {
@@ -109,7 +120,49 @@ export class PaymentController {
         code: 'ROUTE_NOT_AVAILABLE',
         message: 'Local payment simulator is unavailable',
       });
-    return this.payments.handleWebhook(JSON.stringify(body), signature);
+    // The signature covers the exact bytes the provider sent.
+    const rawBody = request.rawBody?.toString('utf8') ?? JSON.stringify(body);
+    return this.payments.handleWebhook(rawBody, signature);
+  }
+
+  /** Robokassa calls this ResultURL after a successful payment (GET or POST). */
+  @Public()
+  @Post('webhooks/robokassa')
+  @HttpCode(200)
+  @Header('content-type', 'text/plain; charset=utf-8')
+  robokassa(@Body() body: Record<string, unknown>) {
+    return this.robokassaResult(body);
+  }
+
+  @Public()
+  @Get('webhooks/robokassa')
+  @Header('content-type', 'text/plain; charset=utf-8')
+  robokassaGet(@Query() query: Record<string, unknown>) {
+    return this.robokassaResult(query);
+  }
+
+  private async robokassaResult(input: Record<string, unknown>) {
+    if (process.env.PAYMENT_PROVIDER_MODE !== 'robokassa')
+      throw new NotFoundException({
+        code: 'ROUTE_NOT_AVAILABLE',
+        message: 'Robokassa is not enabled',
+      });
+    const fields = Object.fromEntries(
+      Object.entries(input ?? {}).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      ),
+    );
+    const result = await this.payments.handleWebhook(
+      new URLSearchParams(fields).toString(),
+      fields.SignatureValue ?? '',
+    );
+    // Anything but OK<InvId> tells Robokassa that the shop missed the payment.
+    if ('rejected' in result)
+      throw new UnprocessableEntityException({
+        code: 'PAYMENT_NOT_MATCHED',
+        message: 'The payment does not match an invoice of this shop',
+      });
+    return `OK${fields.InvId}`;
   }
 }
 
@@ -122,6 +175,26 @@ export class StaffPaymentController {
   @RequirePermission('refund.manage')
   refund(@CurrentAuth() auth: AuthContext, @Body() dto: AdminRefundDto) {
     return this.payments.adminRefund(auth.userId, dto);
+  }
+
+  @Post('refunds/:refundId/confirm')
+  @RequirePermission('refund.manage')
+  confirmRefund(
+    @CurrentAuth() auth: AuthContext,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() dto: ConfirmRefundDto,
+  ) {
+    return this.payments.confirmManualRefund(auth.userId, refundId, dto);
+  }
+
+  @Post('quotes/:quoteId/confirm')
+  @RequirePermission('subscriptions.create')
+  confirmPaidQuote(
+    @CurrentAuth() auth: AuthContext,
+    @Param('quoteId', ParseUUIDPipe) quoteId: string,
+    @Body() dto: ConfirmPaidQuoteDto,
+  ) {
+    return this.payments.confirmPaidQuote(auth.userId, quoteId, dto);
   }
 
   @Post('receipts/register')

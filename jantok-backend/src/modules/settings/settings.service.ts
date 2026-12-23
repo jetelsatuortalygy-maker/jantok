@@ -93,6 +93,9 @@ export class SettingsService {
               businessTimezone: delivery.businessTimezone,
             }
           : null,
+        support: {
+          whatsappPhone: supportWhatsappPhone(),
+        },
       },
     };
   }
@@ -226,6 +229,14 @@ export class SettingsService {
             'thirdPlusDiscountBps',
           ),
           guestDayKzt: integer(value.guestDayKzt, 'guestDayKzt'),
+          adultDailyKzt:
+            value.adultDailyKzt === undefined
+              ? latest?.adultDailyKzt
+              : integer(value.adultDailyKzt, 'adultDailyKzt'),
+          minorDailyKzt:
+            value.minorDailyKzt === undefined
+              ? latest?.minorDailyKzt
+              : integer(value.minorDailyKzt, 'minorDailyKzt'),
           effectiveFrom: dto.effectiveAt
             ? new Date(dto.effectiveAt)
             : new Date(),
@@ -287,4 +298,10 @@ export class SettingsService {
       }
     }
   }
+}
+
+/** Digits only, as wa.me expects; null when not configured or malformed. */
+export function supportWhatsappPhone() {
+  const digits = (process.env.SUPPORT_WHATSAPP_PHONE ?? '').replace(/\D/g, '');
+  return /^7\d{10}$/.test(digits) ? digits : null;
 }

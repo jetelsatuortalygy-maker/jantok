@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
 import { subscriptionSummary } from '../subscriptions/calendar-policy.js';
 
@@ -47,6 +48,21 @@ const RESOURCE_PERMISSION: Record<string, string> = {
   settings: 'settings.manage',
 };
 
+/** Every word must match the name or the phone, so "Асель 701" also works. */
+export function customerSearch(query: string): Prisma.UserWhereInput {
+  const words = query.trim().split(/\s+/).filter(Boolean).slice(0, 5);
+  return {
+    deletedAt: null,
+    AND: words.map((word) => ({
+      OR: [
+        { firstName: { contains: word, mode: 'insensitive' as const } },
+        { lastName: { contains: word, mode: 'insensitive' as const } },
+        { phone: { contains: word } },
+      ],
+    })),
+  };
+}
+
 @Injectable()
 export class AdminResourceService {
   constructor(private readonly prisma: PrismaService) {}
@@ -57,6 +73,7 @@ export class AdminResourceService {
     page = 1,
     pageSize = 25,
     date?: string,
+    query = '',
   ) {
     const required = RESOURCE_PERMISSION[resource];
     if (!required) throw new NotFoundException('Unknown admin resource');
@@ -76,6 +93,7 @@ export class AdminResourceService {
     switch (resource) {
       case 'customers':
         return this.prisma.user.findMany({
+          where: customerSearch(query),
           select: {
             id: true,
             phone: true,
@@ -84,6 +102,29 @@ export class AdminResourceService {
             status: true,
             locale: true,
             createdAt: true,
+            household: {
+              select: {
+                subscriptions: {
+                  select: { status: true, currentEndDate: true },
+                  orderBy: { createdAt: 'desc' },
+                  take: 1,
+                },
+                members: {
+                  where: { deletedAt: null },
+                  select: {
+                    id: true,
+                    firstName: true,
+                    birthDate: true,
+                    profile: {
+                      include: { activityLevel: true, dietType: true },
+                    },
+                    allergies: { include: { allergen: true } },
+                    foodPreferences: { include: { ingredient: true } },
+                  },
+                  orderBy: { createdAt: 'asc' },
+                },
+              },
+            },
           },
           orderBy: { createdAt: 'desc' },
           skip,
@@ -634,6 +675,7 @@ export class AdminResourceService {
               },
             },
             user: { select: { firstName: true, lastName: true } },
+            credential: { select: { updatedAt: true } },
           },
           orderBy: { createdAt: 'desc' },
           skip,

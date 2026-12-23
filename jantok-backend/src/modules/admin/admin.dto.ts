@@ -88,10 +88,30 @@ export class AdminAccessRequestDto {
   @IsString() @MinLength(8) @MaxLength(500) reason!: string;
 }
 
-export class AdminEmployeeDto {
-  @IsString() @MinLength(8) @MaxLength(20) phone!: string;
-  @IsIn(['INVITED', 'ACTIVE', 'SUSPENDED']) status!:
-    'INVITED' | 'ACTIVE' | 'SUSPENDED';
+export const STAFF_ROLES = [
+  'SUPER_ADMIN',
+  'ADMIN',
+  'KITCHEN_MANAGER',
+  'KITCHEN_WORKER',
+  'PACKING_WORKER',
+  'SUPPORT',
+  'MARKETING',
+  'FINANCE',
+  'ANALYST',
+];
+
+export class AdminCreateEmployeeDto {
+  @IsString() @MaxLength(24) phone!: string;
+  @IsString() @MinLength(2) @MaxLength(120) name!: string;
+  @IsIn(STAFF_ROLES) roleCode!: string;
+  @IsString() @MaxLength(128) password!: string;
+}
+
+export class AdminUpdateEmployeeDto {
+  @IsOptional() @IsString() @MinLength(2) @MaxLength(120) name?: string;
+  @IsOptional() @IsIn(STAFF_ROLES) roleCode?: string;
+  @IsOptional() @IsString() @MaxLength(128) password?: string;
+  @IsOptional() @IsIn(['ACTIVE', 'SUSPENDED']) status?: 'ACTIVE' | 'SUSPENDED';
 }
 
 export class AdminEmployeeRoleDto {

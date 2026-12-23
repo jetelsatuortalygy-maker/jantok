@@ -2,13 +2,20 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { CurrentAuth, type AuthContext } from '../../common/auth-context.js';
 import { MenuQueryDto } from './menu.dto.js';
 import { MenuService } from './menu.service.js';
+import { FamilyAccessService } from '../family/family-access.service.js';
 
 @Controller('menu')
 export class MenuController {
-  constructor(private readonly service: MenuService) {}
+  constructor(
+    private readonly service: MenuService,
+    private readonly family: FamilyAccessService,
+  ) {}
 
   @Get()
-  weekly(@CurrentAuth() auth: AuthContext, @Query() query: MenuQueryDto) {
-    return this.service.weekly(auth.userId, query.from);
+  async weekly(@CurrentAuth() auth: AuthContext, @Query() query: MenuQueryDto) {
+    return this.service.weekly(
+      await this.family.familyOwnerId(auth.userId),
+      query.from,
+    );
   }
 }

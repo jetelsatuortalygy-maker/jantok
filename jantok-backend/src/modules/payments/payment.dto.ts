@@ -34,6 +34,17 @@ export class AdminRefundDto extends RefundRequestDto {
   @IsOptional() @IsInt() @Min(0) restoredServiceDays = 0;
 }
 
+export class ConfirmRefundDto {
+  /** Number of the refund in the provider's cabinet, when it has one. */
+  @IsOptional() @IsString() @MaxLength(120) reference?: string;
+}
+
+export class ConfirmPaidQuoteDto {
+  /** Money staff have received; it must match the price in the request. */
+  @IsInt() @Min(1) amountKzt!: number;
+  @IsOptional() @IsString() @MaxLength(120) reference?: string;
+}
+
 export class ConfigureAutoRenewDto {
   @IsBoolean() enabled!: boolean;
   @IsOptional() @IsUUID() paymentMethodId?: string;

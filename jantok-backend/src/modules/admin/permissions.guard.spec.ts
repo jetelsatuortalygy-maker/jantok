@@ -25,7 +25,7 @@ describe('staff session assurance', () => {
     const reflector = { getAllAndOverride: () => 'staff.access' };
     const guard = new PermissionsGuard(reflector as never, prisma as never);
     await expect(guard.canActivate(context() as never)).rejects.toThrow(
-      'Staff access requires password and OTP in the same session',
+      'Sign in with the staff password',
     );
     expect(employee).not.toHaveBeenCalled();
   });

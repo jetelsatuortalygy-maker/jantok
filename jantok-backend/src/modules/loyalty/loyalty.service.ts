@@ -16,6 +16,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import { NutritionService } from '../nutrition/nutrition.service.js';
 import { CutoffService } from '../cutoff/cutoff.service.js';
 import type { RecurringAddonDto } from './loyalty.dto.js';
+import { selfReferralReason } from './referral-fraud.js';
 import {
   ledgerBalance,
   priceAfterPromoAndBonus,
@@ -303,7 +304,7 @@ export class LoyaltyService {
     if (purchase.bonusKzt > 0) {
       if (
         !bonusReservation ||
-        bonusReservation.status !== 'RESERVED' ||
+        !['RESERVED', 'RELEASED'].includes(bonusReservation.status) ||
         bonusReservation.amountKzt !== purchase.bonusKzt
       )
         throw new UnprocessableEntityException({
@@ -314,6 +315,8 @@ export class LoyaltyService {
         where: { id: bonusReservation.id },
         data: { status: 'CONSUMED', purchaseId: purchase.id },
       });
+      // Money may arrive after the reservation timed out; its release is
+      // already in the ledger then, only the debit is left.
       await tx.bonusLedgerEntry.createMany({
         data: [
           {
@@ -535,6 +538,23 @@ export class LoyaltyService {
       include: { referrer: { include: { household: true } } },
     });
     if (!referral || referral.status !== ReferralStatus.PENDING) return;
+    const fraudReason = await selfReferralReason(tx, {
+      referrerUserId: referral.referrerUserId,
+      inviteeUserId: household.ownerUserId,
+      referrerHouseholdId: referral.referrer.household?.id,
+      inviteeHouseholdId: household.id,
+    });
+    if (fraudReason) {
+      await tx.referral.update({
+        where: { id: referral.id },
+        data: {
+          status: ReferralStatus.REJECTED,
+          rejectionReason: fraudReason,
+          rejectedAt: paidAt,
+        },
+      });
+      return;
+    }
     const qualifiedCount =
       (await tx.referral.count({
         where: {

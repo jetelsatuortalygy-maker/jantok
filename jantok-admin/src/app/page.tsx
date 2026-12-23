@@ -3,218 +3,29 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import styles from "./page.module.css";
-import { staffColumns, staffFormat, staffRowStatus, staffTitle, staffValue, type StaffColumn } from "./staff-view";
+import { Dashboard, type DashboardData } from "./dashboard";
+import { formatDate } from "./dates";
+import { KitchenPlan } from "./kitchen";
+import { sectionGroups, sections, warehouseEnabled, type Section, type UiLocale } from "./navigation";
+import { EmployeeEditor } from "./employee-editor";
+import { roleName } from "./roles";
+import { slotWindowLabel, staffColumns, staffFormat, staffRowStatus, staffTitle, staffValue, type StaffColumn } from "./staff-view";
+import { CourierPanel, type CourierPanelContext } from "./delivery-courier";
 
 const api =
   process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1";
 type Employee = {
+  id: string;
   phone: string;
   user?: { firstName?: string; lastName?: string };
   roles: Array<{
     role: {
+      code: string;
       name: string;
       permissions: Array<{ permission: { code: string } }>;
     };
   }>;
 };
-type Section = {
-  id: string;
-  label: string;
-  group: string;
-  permission: string;
-  endpoint?: string;
-};
-
-const sections: Section[] = [
-  {
-    id: "dashboard",
-    label: "Dashboard",
-    group: "Обзор",
-    permission: "analytics.view",
-    endpoint: "/staff/dashboard",
-  },
-  { id: "tasks", label: "Checks", group: "Поддержка", permission: "support.manage" },
-  ...[
-    ["customers", "Customers"],
-    ["households", "Households"],
-    ["members", "Members"],
-  ].map(([id, label]) => ({
-    id,
-    label,
-    group: "Клиенты",
-    permission: "users.view",
-  })),
-  {
-    id: "subscriptions",
-    label: "Subscriptions",
-    group: "Подписки и заказы",
-    permission: "subscriptions.edit",
-  },
-  {
-    id: "orders",
-    label: "Orders and calendar",
-    group: "Подписки и заказы",
-    permission: "orders.edit",
-  },
-  ...[
-    ["menus", "Menu"],
-    ["meals", "Meals"],
-    ["ingredients", "Ingredients"],
-    ["allergens", "Allergens"],
-    ["nutrition", "Nutrition Rules"],
-  ].map(([id, label]) => ({
-    id,
-    label,
-    group: "Питание",
-    permission: "menu.edit",
-  })),
-  ...[
-    ["kitchen", "Kitchen"],
-    ["production", "Production"],
-    ["packing", "Packing"],
-    ["labels", "Labels"],
-  ].map(([id, label]) => ({
-    id,
-    label,
-    group: "Кухня",
-    permission: "kitchen.manage",
-  })),
-  ...[
-    ["inventory", "Inventory"],
-    ["suppliers", "Suppliers"],
-    ["purchases", "Purchases"],
-    ["waste", "Waste"],
-  ].map(([id, label]) => ({
-    id,
-    label,
-    group: "Склад",
-    permission: "inventory.manage",
-  })),
-  {
-    id: "deliveries",
-    label: "Deliveries",
-    group: "Доставка",
-    permission: "delivery.manage",
-  },
-  {
-    id: "payments",
-    label: "Payments",
-    group: "Деньги",
-    permission: "refund.manage",
-  },
-  {
-    id: "refunds",
-    label: "Refunds",
-    group: "Деньги",
-    permission: "refund.manage",
-  },
-  {
-    id: "receipts",
-    label: "Receipts",
-    group: "Деньги",
-    permission: "fiscalization.manage",
-  },
-  {
-    id: "addons",
-    label: "Add-ons",
-    group: "Дополнения",
-    permission: "menu.edit",
-  },
-  {
-    id: "promocodes",
-    label: "Promocodes",
-    group: "Лояльность",
-    permission: "promocodes.manage",
-  },
-  {
-    id: "club",
-    label: "JANTOK CLUB",
-    group: "Лояльность",
-    permission: "loyalty.manage",
-  },
-  {
-    id: "bonuses",
-    label: "Bonuses",
-    group: "Лояльность",
-    permission: "bonuses.adjust",
-  },
-  {
-    id: "referrals",
-    label: "Referrals",
-    group: "Лояльность",
-    permission: "loyalty.manage",
-  },
-  {
-    id: "reviews",
-    label: "Reviews",
-    group: "Обратная связь",
-    permission: "reviews.manage",
-  },
-  {
-    id: "support",
-    label: "Support",
-    group: "Обратная связь",
-    permission: "support.manage",
-  },
-  {
-    id: "notifications",
-    label: "Notifications",
-    group: "Коммуникации",
-    permission: "notifications.manage",
-  },
-  {
-    id: "notificationLog",
-    label: "Sent log",
-    group: "Коммуникации",
-    permission: "notifications.manage",
-  },
-  {
-    id: "analytics",
-    label: "Analytics",
-    group: "Отчётность",
-    permission: "analytics.view",
-    endpoint: "/staff/analytics/summary",
-  },
-  {
-    id: "exports",
-    label: "Exports",
-    group: "Отчётность",
-    permission: "exports.create",
-    endpoint: "/staff/analytics/exports",
-  },
-  {
-    id: "employees",
-    label: "Employees",
-    group: "Управление",
-    permission: "employees.manage",
-  },
-  {
-    id: "roles",
-    label: "Roles",
-    group: "Управление",
-    permission: "roles.manage",
-  },
-  {
-    id: "permissions",
-    label: "Permissions",
-    group: "Управление",
-    permission: "roles.manage",
-  },
-  {
-    id: "audit",
-    label: "Audit Logs",
-    group: "Управление",
-    permission: "audit.view",
-  },
-  {
-    id: "settings",
-    label: "System Settings",
-    group: "Управление",
-    permission: "settings.manage",
-    endpoint: "/staff/settings",
-  },
-];
-
 function short(value: unknown) {
   if (value === null || value === undefined) return "—";
   const text =
@@ -222,220 +33,142 @@ function short(value: unknown) {
   return text.length > 90 ? `${text.slice(0, 87)}…` : text;
 }
 
-type UiLocale = "kk" | "ru" | "en";
 const copy = {
   kk: {
-    admin: "Операциялық панель",
+    admin: "Басқару панелі",
     phone: "Телефон",
-    getOtp: "OTP алу",
-    code: "Код",
-    password: "Қызметкер құпиясөзі",
-    enrollPassword: "Құпиясөзді алғаш рет орнату",
-    enrollmentDone: "Құпиясөз орнатылды. Кодты қайта сұрап, құпиясөзбен кіріңіз.",
-    firstName: "Аты",
-    lastName: "Тегі",
+    password: "Құпиясөз",
+    wrongCredentials: "Телефон немесе құпиясөз қате.",
+    tooManyAttempts: "Әрекет тым көп. Бір сағаттан кейін қайталаңыз.",
+    loginFailed: "Кіру мүмкін болмады. Байланысты тексеріңіз.",
     login: "Кіру",
     logout: "Шығу",
     loggingOut: "Шығу орындалуда…",
     logoutOffline: "Бұл құрылғыдан шықтыңыз. Сервер сессияны аяқтағанын растамады. Байланысты тексеріңіз.",
     refresh: "Жаңарту",
-    realData: "● НАҚТЫ ДЕРЕКТЕР",
-    newSetting: "Жаңа баптау нұсқасы",
+    newSetting: "Шартты өзгерту (мамандарға)",
     secretWarning: "Провайдер құпиялары мен кілттерін сервер қабылдамайды.",
     group: "Топ",
     key: "Кілт",
     status: "Мәртебе",
     reason: "Себеп",
     save: "Тексеру және сақтау",
-    protectedExport: "Қорғалған экспорт",
+    protectedExport: "Жаңа есеп",
     exportHint:
-      "Сүзгілер, бірліктер, валюта және уақыт job пен файлда сақталады.",
+      "Файл 7 күн сақталады және оны тек жасаған адам ала алады.",
     report: "Есеп",
     format: "Формат",
     create: "Қалыптастыру",
     search: "Ағымдағы тізімнен іздеу",
-    rows: "жол",
-    page: "бет",
     loading: "Сақталған деректер жүктелуде…",
     noData: "Ағымдағы сүзгілер бойынша дерек жоқ.",
-    action: "Әрекет",
-    block: "Бұғаттау",
-    hide: "Жасыру",
-    reply: "Жауап беру",
     details: "Толығырақ",
     back: "Артқа",
     next: "Келесі",
+    searchCustomers: "Клиентті аты немесе телефоны бойынша іздеу",
+    download: "Файлды жүктеп алу",
+    noAccess: "Қолжетімді бөлімдер жоқ",
+    noAccessHint: "Құқықтарды панель иесі береді.",
+    loadFailed: "Деректер жүктелмеді.",
+    draft: "Жоба",
+    approved: "Қолданыста",
   },
   ru: {
-    admin: "Операционная панель",
+    admin: "Панель управления",
     phone: "Телефон",
-    getOtp: "Получить OTP",
-    code: "Код",
-    password: "Пароль сотрудника",
-    enrollPassword: "Первичная установка пароля",
-    enrollmentDone: "Пароль задан. Запросите новый код и войдите с паролем.",
-    firstName: "Имя",
-    lastName: "Фамилия",
+    password: "Пароль",
+    wrongCredentials: "Неверный телефон или пароль.",
+    tooManyAttempts: "Слишком много попыток. Попробуйте через час.",
+    loginFailed: "Не удалось войти. Проверьте соединение.",
     login: "Войти",
     logout: "Выйти",
     loggingOut: "Выходим…",
     logoutOffline: "Вы вышли на этом устройстве. Сервер не подтвердил завершение сессии. Проверьте соединение.",
     refresh: "Обновить",
-    realData: "● РЕАЛЬНЫЕ ДАННЫЕ",
-    newSetting: "Новая версия настройки",
+    newSetting: "Изменить условие (для специалиста)",
     secretWarning: "Секреты и ключи провайдеров сервер отклоняет.",
     group: "Группа",
     key: "Ключ",
     status: "Статус",
     reason: "Причина",
     save: "Проверить и сохранить",
-    protectedExport: "Защищённый экспорт",
-    exportHint: "Фильтры, единицы, валюта и время сохраняются в job и файле.",
+    protectedExport: "Новый отчёт",
+    exportHint: "Файл хранится 7 дней и доступен только тому, кто его сформировал.",
     report: "Отчёт",
     format: "Формат",
     create: "Сформировать",
     search: "Поиск в текущей выборке",
-    rows: "строк",
-    page: "стр.",
     loading: "Загрузка сохранённых данных…",
     noData: "По текущим фильтрам данных нет.",
-    action: "Действие",
-    block: "Блокировать",
-    hide: "Скрыть",
-    reply: "Ответить",
     details: "Детали",
     back: "Назад",
     next: "Далее",
+    searchCustomers: "Имя или телефон клиента",
+    download: "Скачать файл",
+    noAccess: "Нет доступных разделов",
+    noAccessHint: "Права выдаёт владелец панели.",
+    loadFailed: "Не удалось загрузить данные.",
+    draft: "Черновик",
+    approved: "Действует",
   },
   en: {
-    admin: "Operations panel",
+    admin: "Admin panel",
     phone: "Phone",
-    getOtp: "Get OTP",
-    code: "Code",
-    password: "Staff password",
-    enrollPassword: "Set password for the first time",
-    enrollmentDone: "Password set. Request a new code and sign in with it.",
-    firstName: "First name",
-    lastName: "Last name",
+    password: "Password",
+    wrongCredentials: "Wrong phone or password.",
+    tooManyAttempts: "Too many attempts. Try again in an hour.",
+    loginFailed: "Could not sign in. Check your connection.",
     login: "Sign in",
     logout: "Sign out",
     loggingOut: "Signing out…",
     logoutOffline: "Signed out on this device. The server did not confirm session revocation. Check your connection.",
     refresh: "Refresh",
-    realData: "● REAL DATA",
-    newSetting: "New settings version",
+    newSetting: "Change a term (advanced)",
     secretWarning: "The server rejects provider secrets and private keys.",
     group: "Group",
     key: "Key",
     status: "Status",
     reason: "Reason",
     save: "Validate and save",
-    protectedExport: "Protected export",
+    protectedExport: "New report",
     exportHint:
-      "Filters, units, currency and generation time are stored in the job and file.",
+      "The file is kept for 7 days and only its author can download it.",
     report: "Report",
     format: "Format",
     create: "Generate",
     search: "Search current result",
-    rows: "rows",
-    page: "page",
     loading: "Loading persisted data…",
     noData: "No data matches the current filters.",
-    action: "Action",
-    block: "Block",
-    hide: "Hide",
-    reply: "Reply",
     details: "Details",
     back: "Back",
     next: "Next",
+    searchCustomers: "Customer name or phone",
+    download: "Download file",
+    noAccess: "No sections available",
+    noAccessHint: "The panel owner grants access.",
+    loadFailed: "Could not load the data.",
+    draft: "Draft",
+    approved: "Active",
   },
 } as const;
 
-const sectionCopy: Record<string, Record<UiLocale, string>> = {
-  tasks: { kk: "Тексерулер", ru: "Проверки ограничений", en: "Restriction checks" },
-  dashboard: { kk: "Бақылау тақтасы", ru: "Панель", en: "Dashboard" },
-  customers: { kk: "Клиенттер", ru: "Клиенты", en: "Customers" },
-  households: { kk: "Отбасылар", ru: "Домохозяйства", en: "Households" },
-  members: { kk: "Қатысушылар", ru: "Участники", en: "Members" },
-  subscriptions: { kk: "Жазылымдар", ru: "Подписки", en: "Subscriptions" },
-  orders: {
-    kk: "Тапсырыстар және күнтізбе",
-    ru: "Заказы и календарь",
-    en: "Orders and calendar",
-  },
-  menus: { kk: "Мәзір", ru: "Меню", en: "Menu" },
-  meals: { kk: "Тағамдар", ru: "Блюда", en: "Meals" },
-  ingredients: { kk: "Ингредиенттер", ru: "Ингредиенты", en: "Ingredients" },
-  allergens: { kk: "Аллергендер", ru: "Аллергены", en: "Allergens" },
-  nutrition: {
-    kk: "Тамақтану ережелері",
-    ru: "Правила питания",
-    en: "Nutrition rules",
-  },
-  kitchen: { kk: "Ас үй", ru: "Кухня", en: "Kitchen" },
-  production: { kk: "Өндіріс", ru: "Производство", en: "Production" },
-  packing: { kk: "Жинақтау", ru: "Комплектация", en: "Packing" },
-  labels: { kk: "Жапсырмалар", ru: "Этикетки", en: "Labels" },
-  inventory: { kk: "Қалдықтар", ru: "Остатки", en: "Stock" },
-  suppliers: { kk: "Жеткізушілер", ru: "Поставщики", en: "Suppliers" },
-  purchases: { kk: "Қабылдау және сатып алу", ru: "Приёмка и закупки", en: "Receiving and purchases" },
-  waste: { kk: "Қалдықтар", ru: "Списания", en: "Waste" },
-  deliveries: { kk: "Күндік жоспар", ru: "План на день", en: "Daily plan" },
-  payments: { kk: "Төлемдер", ru: "Оплаты", en: "Payments" },
-  refunds: { kk: "Қайтарымдар", ru: "Возвраты", en: "Refunds" },
-  receipts: { kk: "Түбіртектер", ru: "Чеки", en: "Receipts" },
-  addons: { kk: "Қосымшалар", ru: "Дополнения", en: "Add-ons" },
-  promocodes: { kk: "Промокодтар", ru: "Промокоды", en: "Promocodes" },
-  club: { kk: "Бонустық бағдарламалар", ru: "Бонусные программы", en: "Bonus programs" },
-  bonuses: { kk: "Бонустар", ru: "Бонусы", en: "Bonuses" },
-  referrals: { kk: "Рефералдар", ru: "Рефералы", en: "Referrals" },
-  reviews: { kk: "Пікірлерді тексеру", ru: "Модерация отзывов", en: "Review moderation" },
-  support: { kk: "Өтініштер", ru: "Обращения", en: "Support tickets" },
-  notifications: { kk: "Мәтіндер", ru: "Тексты", en: "Templates" },
-  notificationLog: { kk: "Жіберілгендер журналы", ru: "Журнал отправленных", en: "Sent log" },
-  analytics: { kk: "Аналитика", ru: "Аналитика", en: "Analytics" },
-  exports: { kk: "Экспорт", ru: "Экспорт", en: "Exports" },
-  employees: { kk: "Қызметкерлер", ru: "Сотрудники", en: "Employees" },
-  roles: { kk: "Рөлдер", ru: "Роли", en: "Roles" },
-  permissions: { kk: "Рұқсаттар", ru: "Права", en: "Permissions" },
-  audit: { kk: "Әрекеттер журналы", ru: "Журнал действий", en: "Action log" },
-  settings: {
-    kk: "Жүйе баптаулары",
-    ru: "Бизнес-условия",
-    en: "System settings",
-  },
-};
+const sectionLabel = (section: Section, locale: UiLocale) => section.label[locale];
 
-const sectionLabel = (section: Section, locale: UiLocale) =>
-  sectionCopy[section.id]?.[locale] ?? section.label;
+/** Local calendar date in Kazakhstan, shifted by whole days. */
+const localDate = (shiftDays = 0) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Almaty", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(Date.now() + shiftDays * 86400000));
 
-const staffNavigation: Array<{
-  id: string;
-  sections: string[];
-  label: Record<UiLocale, string>;
-  icon: string;
-}> = [
-  { id: "overview", sections: ["dashboard"], label: { ru: "Обзор", kk: "Шолу", en: "Overview" }, icon: "M3 11l9-7 9 7v9H3z M9 20v-6h6v6" },
-  { id: "orders", sections: ["orders"], label: { ru: "Заказы", kk: "Тапсырыстар", en: "Orders" }, icon: "M5 6h14 M5 12h14 M5 18h14" },
-  { id: "customers", sections: ["customers", "households", "members", "subscriptions"], label: { ru: "Клиенты и подписки", kk: "Клиенттер және жазылымдар", en: "Customers and plans" }, icon: "M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2 M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8 M18 11a3 3 0 0 1 3 3v6" },
-  { id: "menu", sections: ["menus", "meals", "ingredients", "allergens", "nutrition"], label: { ru: "Меню и рационы", kk: "Мәзір мен рациондар", en: "Menu and meals" }, icon: "M5 3h14v18H5z M8 8h8 M8 12h8 M8 16h5" },
-  { id: "kitchen", sections: ["kitchen", "production", "packing", "labels"], label: { ru: "Кухня и план", kk: "Ас үй және жоспар", en: "Kitchen and plan" }, icon: "M4 11h16l-2 9H6z M7 11V5 M12 11V3 M17 11V5" },
-  { id: "warehouse", sections: ["inventory", "purchases", "suppliers", "waste"], label: { ru: "Склад и закупки", kk: "Қойма және сатып алу", en: "Warehouse and purchasing" }, icon: "M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10" },
-  { id: "delivery", sections: ["deliveries"], label: { ru: "Доставки", kk: "Жеткізу", en: "Deliveries" }, icon: "M2 7h12v10H2z M14 10h4l4 4v3h-8 M5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4 M18 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4" },
-  { id: "feedback", sections: ["support", "tasks", "reviews"], label: { ru: "Поддержка и отзывы", kk: "Қолдау және пікірлер", en: "Support and reviews" }, icon: "M4 5h16v12H9l-5 4z" },
-  { id: "addons", sections: ["addons"], label: { ru: "Дополнения", kk: "Қосымшалар", en: "Add-ons" }, icon: "M4 4h16v16H4z M12 8v8 M8 12h8" },
-  { id: "notifications", sections: ["notifications", "notificationLog"], label: { ru: "Уведомления", kk: "Хабарландырулар", en: "Notifications" }, icon: "M5 18h14l-2-3V9a5 5 0 0 0-10 0v6z M10 21h4" },
-  { id: "payments", sections: ["payments", "refunds", "receipts"], label: { ru: "Платежи и возвраты", kk: "Төлемдер және қайтарымдар", en: "Payments and refunds" }, icon: "M3 6h18v12H3z M3 10h18 M7 15h4" },
-  { id: "loyalty", sections: ["promocodes", "club", "bonuses", "referrals"], label: { ru: "Промокоды и CLUB", kk: "Промокодтар және CLUB", en: "Promocodes and CLUB" }, icon: "M3 8l18-5-5 18-4-7-7-3z" },
-  { id: "analytics", sections: ["analytics", "exports"], label: { ru: "Аналитика", kk: "Аналитика", en: "Analytics" }, icon: "M4 20V9 M10 20V4 M16 20v-8 M22 20V7" },
-  { id: "access", sections: ["employees", "roles", "permissions", "audit", "settings"], label: { ru: "Сотрудники и права", kk: "Қызметкерлер және құқықтар", en: "Staff and access" }, icon: "M12 3l8 3v6c0 5-3 8-8 10-5-2-8-5-8-10V6z M9 12l2 2 4-4" },
-];
+/** Refreshes the open record; a draft that is not saved yet survives background refreshes. */
+function keepSelected(rows: Record<string, unknown>[], previous: Record<string, unknown> | undefined, quiet: boolean) {
+  if (quiet && previous?.id === "new") return previous;
+  return rows.find((row) => row.id === previous?.id);
+}
 
 function StaffNavIcon({ path }: { path: string }) {
   return <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>;
 }
 
 function StatusBadge({ value, locale }: { value: unknown; locale: UiLocale }) {
+  if (value === undefined || value === null) return <>—</>;
   const status = short(value).toUpperCase();
   const translated: Record<string, Record<UiLocale, string>> = {
     ACTIVE: { ru: "Активен", kk: "Белсенді", en: "Active" },
@@ -474,7 +207,7 @@ function StatusBadge({ value, locale }: { value: unknown; locale: UiLocale }) {
     FAILED: { ru: "Ошибка", kk: "Қате", en: "Failed" },
     CANCELLED: { ru: "Отменён", kk: "Бас тартылды", en: "Cancelled" },
   };
-  const label = translated[status]?.[locale] ?? short(value);
+  const label = translated[status]?.[locale] ?? staffFormat(value, { key: "status", label: "", kind: "status" });
   const tone = status === "UNKNOWN" ? "unknown" : /FAIL|ERROR|BLOCK|CANCEL|REJECT|LOW|SHORT|FAILED|ОШИБ|ОТМЕН/.test(status)
     ? "alert"
     : /DONE|READY|PAID|ACTIVE|SUCCESS|SUCCEEDED|CAPTURED|DELIVERED|COMPLETED|ГОТОВ|АКТИВ/.test(status)
@@ -509,34 +242,6 @@ const columnCopy: Record<string, Record<UiLocale, string>> = {
   amountKzt: { kk: "Сома, ₸", ru: "Сумма, ₸", en: "Amount, ₸" },
   totalKzt: { kk: "Барлығы, ₸", ru: "Итого, ₸", en: "Total, ₸" },
   reason: { kk: "Себебі", ru: "Причина", en: "Reason" },
-  generatedAt: { kk: "Жаңартылған", ru: "Обновлено", en: "Updated" },
-  source: { kk: "Дерек көзі", ru: "Источник", en: "Source" },
-  customers: { kk: "Клиенттер", ru: "Клиенты", en: "Customers" },
-  activeSubscriptions: {
-    kk: "Белсенді жазылымдар",
-    ru: "Активные подписки",
-    en: "Active subscriptions",
-  },
-  todayOrders: {
-    kk: "Бүгінгі тапсырыстар",
-    ru: "Заказы сегодня",
-    en: "Today's orders",
-  },
-  openSupport: {
-    kk: "Ашық өтініштер",
-    ru: "Открытые обращения",
-    en: "Open support",
-  },
-  paymentFailures: {
-    kk: "Төлем қателері",
-    ru: "Ошибки оплаты",
-    en: "Payment failures",
-  },
-  lowStock: {
-    kk: "Аз қалдық",
-    ru: "Низкие остатки",
-    en: "Low stock",
-  },
 };
 
 const columnLabel = (column: string, locale: UiLocale) =>
@@ -544,72 +249,6 @@ const columnLabel = (column: string, locale: UiLocale) =>
   column
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/^./, (value) => value.toUpperCase());
-
-const summaryValue = (key: string, value: unknown, locale: UiLocale) => {
-  if (key === "source")
-    return {
-      kk: "Сақталған операциялық деректер",
-      ru: "Сохранённые операционные данные",
-      en: "Persisted operational data",
-    }[locale];
-  if (key === "generatedAt" && typeof value === "string")
-    return new Intl.DateTimeFormat(locale, {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Asia/Almaty",
-    }).format(new Date(value));
-  return short(value);
-};
-
-const kitchenCopy = {
-  kk: {
-    eyebrow: "БҮГІНГІ АУЫСЫМ",
-    title: "Ас үйдің жұмыс орталығы",
-    body: "Өндіріс, жинақтау және жапсырмаларды бір жерден бақылаңыз.",
-    live: "Ауысым белсенді",
-    all: "Барлық тапсырма",
-    ready: "Дайын",
-    progress: "Орындалуда",
-    attention: "Назар аудару",
-    flow: "Жұмыс кезеңдері",
-    queue: "Ағымдағы кезек",
-    empty: "Бұл кезеңде белсенді тапсырмалар жоқ.",
-    details: "Тапсырманы ашу",
-    tasks: "тапсырма",
-  },
-  ru: {
-    eyebrow: "СМЕНА СЕГОДНЯ",
-    title: "Рабочий центр кухни",
-    body: "Производство, комплектация и этикетки в одном понятном потоке.",
-    live: "Смена активна",
-    all: "Все задачи",
-    ready: "Готово",
-    progress: "В работе",
-    attention: "Требует внимания",
-    flow: "Этапы работы",
-    queue: "Текущая очередь",
-    empty: "На этом этапе нет активных задач.",
-    details: "Открыть задачу",
-    tasks: "задач",
-  },
-  en: {
-    eyebrow: "TODAY'S SHIFT",
-    title: "Kitchen workspace",
-    body: "Production, packing, and labels in one clear operational flow.",
-    live: "Shift active",
-    all: "All tasks",
-    ready: "Ready",
-    progress: "In progress",
-    attention: "Needs attention",
-    flow: "Workflow",
-    queue: "Current queue",
-    empty: "There are no active tasks at this stage.",
-    details: "Open task",
-    tasks: "tasks",
-  },
-} as const;
-
-const kitchenSections = ["kitchen", "production", "packing", "labels"];
 
 function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
   const periodDay = (value: unknown) => {
@@ -633,7 +272,6 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
   const deliverySlots = (Array.isArray(summary.deliveryBySlot) ? summary.deliveryBySlot : []) as Array<{ startMinutes: number | null; endMinutes: number | null; count: number }>;
   const revenueMax = Math.max(1, ...revenueSeries.map((entry) => Number(entry.revenueKzt)));
   const chartPoints = revenueSeries.map((entry, index) => `${22 + index / Math.max(1, revenueSeries.length - 1) * 376},${160 - Number(entry.revenueKzt) / revenueMax * 130}`).join(" ");
-  const slotClock = (minutes: number | null) => minutes === null ? "—" : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   const subscriptionEntries = Object.entries(subscriptions).filter(([, value]) => typeof value === "number") as Array<[string, number]>;
   const reasons = new Map<string, number>();
   if (Array.isArray(support.breakdown)) support.breakdown.forEach((entry) => {
@@ -648,7 +286,7 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
     ["ПОДПИСКИ", subscriptions.ACTIVE, "активных"],
     ["КУХНЯ", kitchen.producedPortions, "порций за период"],
     ["ДОСТАВКА", deliveryTotal ? `${Math.round(Number(delivery.DELIVERED ?? 0) / deliveryTotal * 100)}%` : "—", "доставлено"],
-    ["СКЛАД", inventory.balanceRows, "позиций на складе"],
+    ...(warehouseEnabled ? [["СКЛАД", inventory.balanceRows, "позиций на складе"] as [string, unknown, string]] : []),
     ["ДЕНЬГИ", finance.revenueKzt === undefined ? "—" : `${Number(finance.revenueKzt).toLocaleString("ru-RU")} ₸`, "оплачено за период"],
     ["ОБРАЩЕНИЯ", support.tickets, "за период"],
   ];
@@ -656,25 +294,22 @@ function AnalyticsBoard({ summary }: { summary: Record<string, unknown> }) {
     <div className={styles.analyticsPeriod}><span>Аналитика по сохранённым данным</span><strong>{summary.period && typeof summary.period === "object" ? `${periodDay((summary.period as Record<string, unknown>).from)} – ${periodDay((summary.period as Record<string, unknown>).to)}` : "Текущий период"}</strong></div>
     <div className={styles.analyticsCards}>{cards.map(([label, value, hint]) => <article key={String(label)}><small>{label}</small><strong>{value === undefined || value === null ? "—" : String(value)}</strong><span>{hint}</span></article>)}</div>
     <div className={styles.analyticsPanels}>
-      <article><h2>Выручка по дням</h2>{revenueSeries.length ? <div className={styles.revenueChart}><svg viewBox="0 0 420 185"><title>Выручка по дням</title><path d="M22 160 H398 M22 95 H398 M22 30 H398" stroke="#e1eae4" strokeWidth="1"/><polygon points={`22,160 ${chartPoints} 398,160`} fill="#ddf0e4"/><polyline points={chartPoints} fill="none" stroke="#1f7a4f" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/></svg><div><span>{revenueSeries[0]?.day}</span><span>{revenueSeries.at(-1)?.day}</span></div></div> : <p>За период нет оплат.</p>}</article>
-      <article><h2>Доставки по интервалам</h2>{deliverySlots.length ? <div className={styles.analyticsBars}>{deliverySlots.map((slot, index) => <div key={index}><span>{slotClock(slot.startMinutes)}–{slotClock(slot.endMinutes)}</span><div><i style={{ width: `${Math.max(3, slot.count / Math.max(1, ...deliverySlots.map((item) => item.count)) * 100)}%` }} /></div><b>{slot.count}</b></div>)}</div> : deliveryEntries.length ? <div className={styles.analyticsBars}>{deliveryEntries.map(([name, value]) => <div key={name}><span>{name.replaceAll("_", " ")}</span><div><i style={{ width: `${deliveryTotal ? Math.max(3, value / deliveryTotal * 100) : 0}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет доставок.</p>}</article>
+      <article><h2>Выручка по дням</h2>{revenueSeries.length ? <div className={styles.revenueChart}><svg viewBox="0 0 420 185"><title>Выручка по дням</title><path d="M22 160 H398 M22 95 H398 M22 30 H398" stroke="#e5dece" strokeWidth="1"/><polygon points={`22,160 ${chartPoints} 398,160`} fill="#e6e5d0"/><polyline points={chartPoints} fill="none" stroke="#434d30" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/></svg><div><span>{revenueSeries[0]?.day}</span><span>{revenueSeries.at(-1)?.day}</span></div></div> : <p>За период нет оплат.</p>}</article>
+      <article><h2>Доставки по интервалам</h2>{deliverySlots.length ? <div className={styles.analyticsBars}>{deliverySlots.map((slot, index) => <div key={index}><span>{slot.startMinutes === null || slot.endMinutes === null ? "—" : slotWindowLabel(slot.startMinutes, slot.endMinutes)}</span><div><i style={{ width: `${Math.max(3, slot.count / Math.max(1, ...deliverySlots.map((item) => item.count)) * 100)}%` }} /></div><b>{slot.count}</b></div>)}</div> : deliveryEntries.length ? <div className={styles.analyticsBars}>{deliveryEntries.map(([name, value]) => <div key={name}><span>{name.replaceAll("_", " ")}</span><div><i style={{ width: `${deliveryTotal ? Math.max(3, value / deliveryTotal * 100) : 0}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет доставок.</p>}</article>
       <article><h2>Обращения по причинам</h2>{reasons.size ? <table><thead><tr><th>Причина</th><th>Всего</th></tr></thead><tbody>{[...reasons].map(([reason, value]) => <tr key={reason}><td>{staffFormat(reason, { key: "reason", label: "Причина" })}</td><td>{value}</td></tr>)}</tbody></table> : <p>За период нет обращений.</p>}</article>
       <article><h2>Подписки по статусам</h2>{subscriptionEntries.length ? <div className={styles.analyticsBars}>{subscriptionEntries.map(([name, value]) => <div key={name}><span>{staffFormat(name, { key: "status", label: "Статус", kind: "status" })}</span><div><i style={{ width: `${Math.max(3, value / Math.max(1, ...subscriptionEntries.map(([, count]) => count)) * 100)}%` }} /></div><b>{value}</b></div>)}</div> : <p>За период нет подписок.</p>}</article>
     </div>
   </section>;
 }
 
-function DeliveryDetail({ delivery, onClose }: { delivery: Record<string, unknown>; onClose: () => void }) {
+function DeliveryDetail({ delivery, onClose, call, onChanged }: { delivery: Record<string, unknown>; onClose: () => void } & CourierPanelContext) {
   const events = (Array.isArray(delivery.events) ? delivery.events : []) as Array<Record<string, unknown>>;
   const attempt = (Array.isArray(delivery.deliveryAttempts) ? delivery.deliveryAttempts[0] : undefined) as Record<string, unknown> | undefined;
   const courier = attempt?.courierSnapshot as Record<string, unknown> | undefined;
-  const tracking = attempt?.trackingSnapshot as Record<string, unknown> | undefined;
-  const eta = attempt?.etaSnapshot as Record<string, unknown> | undefined;
   const owner = (delivery.household as Record<string, unknown> | undefined)?.owner as Record<string, unknown> | undefined;
   const address = delivery.addressSnapshot as Record<string, unknown> | undefined;
   const phone = String(owner?.phone ?? "");
   const [showPhone, setShowPhone] = useState(false);
-  const trackingUrl = tracking?.url ?? tracking?.trackingUrl;
   return <aside className={styles.deliveryDetail}>
     <header><small>Доставка по заказу</small><button onClick={onClose} aria-label="Закрыть">×</button></header>
     <h2>Заказ № {String(delivery.id ?? "").slice(0, 8)}</h2>
@@ -685,12 +320,12 @@ function DeliveryDetail({ delivery, onClose }: { delivery: Record<string, unknow
       <div><span>Курьер</span><strong>{String(courier?.name ?? courier?.displayName ?? "Пока не назначен")}</strong></div>
     </div>
     <div className={styles.deliveryTimeline}><h3>История статусов</h3><p>Записывается автоматически, правке не подлежит.</p>{events.length ? events.map((event) => <div key={String(event.id)}><time>{staffFormat(event.createdAt, { key: "createdAt", label: "Время", kind: "date" })}</time><span><strong>{staffFormat(event.toStatus ?? event.type, { key: "status", label: "Статус", kind: "status" })}</strong><small>{String(event.reason ?? event.actorType ?? "Система")}</small></span></div>) : <p>Событий пока нет.</p>}</div>
-    <div className={styles.deliveryTracking}><h3>Отслеживание партнёра</h3>{trackingUrl ? <a href={String(trackingUrl)} target="_blank" rel="noopener noreferrer">Открыть отслеживание</a> : <p>Партнёр не передал ссылку отслеживания.</p>}{eta?.eta ? <p>Прибытие по данным партнёра: {String(eta.eta)}</p> : <p>Время прибытия недоступно: партнёр пока не передал данные.</p>}</div>
+    <div className={styles.deliveryTracking}><CourierPanel deliveryId={String(delivery.id)} refreshKey={`${delivery.status}:${delivery.version}`} call={call} onChanged={onChanged} /></div>
     <div className={styles.deliveryContact}><h3>Контакты клиента</h3><strong>{[owner?.firstName, owner?.lastName].filter(Boolean).join(" ") || "—"}</strong><span>{showPhone ? phone : phone ? `${phone.slice(0, 5)} ••• ••-${phone.slice(-2)}` : "—"}</span><p>{String(address?.deliveryInstructions ?? address?.landmarks ?? "Комментарий к доставке отсутствует.")}</p><div><button onClick={() => setShowPhone((value) => !value)}>{showPhone ? "Скрыть номер" : "Показать номер"}</button>{phone && <a href={`tel:${phone}`}>Позвонить</a>}</div></div>
   </aside>;
 }
 
-function DeliveryBoard({ rows, selected, onSelect, loading, date, onDateChange }: { rows: Record<string, unknown>[]; selected?: Record<string, unknown>; onSelect: (row?: Record<string, unknown>) => void; loading: boolean; date: string; onDateChange: (date: string) => void }) {
+function DeliveryBoard({ rows, selected, onSelect, loading, date, onDateChange, call, onChanged }: CourierPanelContext & { rows: Record<string, unknown>[]; selected?: Record<string, unknown>; onSelect: (row?: Record<string, unknown>) => void; loading: boolean; date: string; onDateChange: (date: string) => void }) {
   const lanes = [
     { label: "Упаковывается", statuses: ["SCHEDULED", "LOCKED", "IN_PRODUCTION", "COOKED", "PACKING"] },
     { label: "Готов к передаче", statuses: ["READY"] },
@@ -699,10 +334,10 @@ function DeliveryBoard({ rows, selected, onSelect, loading, date, onDateChange }
     { label: "Доставлен", statuses: ["DELIVERED"] },
   ];
   const problems = rows.filter((row) => ["DELIVERY_FAILED", "NO_ANSWER"].includes(String(row.status)));
-  if (selected) return <section className={styles.deliverySelected}><button className={styles.deliveryBack} onClick={() => onSelect(undefined)}>← План на день</button><DeliveryDetail key={String(selected.id)} delivery={selected} onClose={() => onSelect(undefined)} /></section>;
+  if (selected) return <section className={styles.deliverySelected}><button className={styles.deliveryBack} onClick={() => onSelect(undefined)}>← План на день</button><DeliveryDetail key={String(selected.id)} delivery={selected} onClose={() => onSelect(undefined)} call={call} onChanged={onChanged} /></section>;
   return <section className={styles.deliveryBoard}>
     <div className={styles.deliverySummary}><strong>{rows.length} доставок в текущей выборке</strong><label>Дата <input type="date" value={date} onChange={(event) => onDateChange(event.target.value)} /></label><span>Проблемные заказы · {problems.length}</span></div>
-    <p className={styles.deliveryNote}>Упаковка не вызывает курьера сразу. Передача партнёру начинается отдельно после состояния «Готов к передаче».</p>
+    <p className={styles.deliveryNote}>Упаковка не вызывает курьера сразу. Откройте заказ в колонке «Готов к передаче», чтобы узнать цену и вызвать курьера.</p>
     {loading ? <div className={styles.state}>Загружаем доставки…</div> : <div className={styles.deliveryLanes}>
       {lanes.map((lane) => {
         const items = rows.filter((row) => lane.statuses.includes(String(row.status)));
@@ -776,11 +411,11 @@ function EmployeeRights({ employee }: { employee: Record<string, unknown> }) {
   const granted = new Set(roleEntries?.flatMap((entry) => entry.role?.permissions?.map((item) => item.permission?.code).filter((code): code is string => Boolean(code)) ?? []) ?? []);
   return <div className={styles.employeeRights}>
     <h3>Права по разделам</h3>
-    <table><thead><tr><th>Раздел</th><th>Просмотр</th><th>Изменение</th></tr></thead><tbody>{staffNavigation.filter((item) => item.id !== "overview").map((item) => {
-      const codes = item.sections.flatMap((id) => sections.filter((section) => section.id === id).map((section) => section.permission));
+    <table><thead><tr><th>Раздел</th><th>Просмотр</th><th>Изменение</th></tr></thead><tbody>{sectionGroups.filter((group) => group.label).map((item) => {
+      const codes = item.sections.map((section) => section.permission);
       const view = codes.some((code) => granted.has(code)) || granted.has("roles.manage");
       const edit = codes.some((code) => granted.has(code) && /\.(manage|edit|adjust|create)$/.test(code));
-      return <tr key={item.id}><td>{item.label.ru}</td><td>{view ? "✓" : "—"}</td><td>{edit ? "✓" : "—"}</td></tr>;
+      return <tr key={item.id}><td>{item.label?.ru}</td><td>{view ? "✓" : "—"}</td><td>{edit ? "✓" : "—"}</td></tr>;
     })}</tbody></table>
   </div>;
 }
@@ -799,31 +434,6 @@ function BusinessCondition({ selected, rows }: { selected: Record<string, unknow
     {draft && <p>Черновые значения не применяются к клиентам до утверждения.</p>}
     <table><thead><tr><th>Параметр</th><th>Действующее</th><th>Черновик</th></tr></thead><tbody>{keys.map((key) => <tr key={key}><td>{key}</td><td>{render(current[key])}</td><td>{render(proposed[key])}</td></tr>)}</tbody></table>
   </div>;
-}
-
-function AccessDenied({ title, permission, roles, onReturn, onRequest }: { title: string; permission: string; roles: string; onReturn: () => void; onRequest: (reason: string) => Promise<void> }) {
-  const [reason, setReason] = useState("");
-  const [sending, setSending] = useState(false);
-  const [recorded, setRecorded] = useState(false);
-  const [error, setError] = useState("");
-  const permissionNames: Record<string, string> = { "refund.manage": "Платежи: просмотр", "inventory.manage": "Склад и закупки", "delivery.manage": "Доставки", "support.manage": "Поддержка", "reviews.manage": "Модерация отзывов", "notifications.manage": "Уведомления", "employees.manage": "Сотрудники", "audit.view": "Журнал действий", "analytics.view": "Аналитика" };
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    if (reason.trim().length < 8) return;
-    setSending(true);
-    try { await onRequest(reason.trim()); setRecorded(true); setError(""); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "Не удалось сохранить запрос"); }
-    finally { setSending(false); }
-  }
-  return <div className={styles.accessBackdrop}><section className={styles.accessCard}>
-    <div className={styles.accessIcon}>!</div>
-    <h2>Нет доступа к разделу «{title}»</h2>
-    <p>Раздел открыт сотрудникам с отдельным правом. Доступ не выдаётся автоматически.</p>
-    <div className={styles.accessFacts}><div><small>НУЖНО ПРАВО</small><strong>{permissionNames[permission] ?? permission}</strong></div><div><small>ВАША РОЛЬ</small><strong>{roles || "Сотрудник"}</strong></div></div>
-    <form onSubmit={(event) => void submit(event)}><label>Зачем нужен доступ<textarea value={reason} onChange={(event) => setReason(event.target.value)} minLength={8} maxLength={500} rows={3} placeholder="Опишите рабочую задачу" /></label><div><button type="button" className={styles.secondary} onClick={onReturn}>На главную</button><button type="submit" disabled={sending || reason.trim().length < 8 || recorded}>{recorded ? "Запрос записан" : "Запросить доступ"}</button></div></form>
-    {recorded && <p className={styles.accessNotice}>Запрос сохранён в журнале действий. Владелец может рассмотреть его; право пока не выдано.</p>}
-    {error && <p className={styles.accessError}>{error}</p>}
-  </section></div>;
 }
 
 function PurchaseDetail({ purchase, call, onSaved, onError }: { purchase: Record<string, unknown>; call: (path: string, init?: RequestInit) => Promise<unknown>; onSaved: () => Promise<void>; onError: (message: string) => void }) {
@@ -861,11 +471,48 @@ function SupportConversation({ thread }: { thread: Record<string, unknown> }) {
   return <div className={styles.supportConversation}><h3>Переписка по обращению</h3>{messages.length ? messages.map((message) => <div key={String(message.id)} className={String(message.authorType).toUpperCase() === "EMPLOYEE" ? styles.staffMessage : styles.customerMessage}><small>{String(message.authorType).toUpperCase() === "EMPLOYEE" ? "Сотрудник" : String(message.authorType).toUpperCase() === "SYSTEM" ? "Система" : "Клиент"} · {staffFormat(message.createdAt, { key: "createdAt", label: "Время", kind: "date" })}</small><p>{String(message.body ?? "")}</p></div>) : <p>Сообщений пока нет.</p>}</div>;
 }
 
+/** A payment request from the app ends with the id of its price quote. */
+function requestedQuoteId(thread: Record<string, unknown>) {
+  const messages = (Array.isArray(thread.messages) ? thread.messages : []) as Array<Record<string, unknown>>;
+  return messages
+    .filter((message) => String(message.authorType).toUpperCase() === "CUSTOMER")
+    .map((message) => /(?:Расчёт|Есеп|Quote): ([0-9a-f-]{36})/.exec(String(message.body ?? ""))?.[1])
+    .findLast(Boolean);
+}
+
+function PaymentRequest({ quoteId, call, onSaved, onError }: { quoteId: string; call: (path: string, init?: RequestInit) => Promise<unknown>; onSaved: () => Promise<void>; onError: (message: string) => void }) {
+  const [amount, setAmount] = useState("");
+  const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await call(`/staff/payments/quotes/${quoteId}/confirm`, { method: "POST", body: JSON.stringify({ amountKzt: Number(amount), reference: reference.trim() || undefined }) });
+      setDone(true);
+      await onSaved();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Не удалось включить подписку");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <div className={styles.recordAction}>
+    <h3>Оплата по заявке</h3>
+    {done ? <p>Подписка включена на дни из заявки.</p> : <>
+      <p>Когда деньги пришли, введите полученную сумму. Подписка включится на дни из заявки.</p>
+      <input type="number" min="1" step="1" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Получено, ₸" aria-label="Получено, ₸" />
+      <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} placeholder="Номер перевода, если есть" aria-label="Номер перевода" />
+      <button disabled={busy || !(Number(amount) > 0)} onClick={() => void confirm()}>Включить подписку</button>
+    </>}
+  </div>;
+}
+
 function PromoEditor({ promo, call, onSaved, onError }: { promo: Record<string, unknown>; call: (path: string, init?: RequestInit) => Promise<unknown>; onSaved: () => Promise<void>; onError: (message: string) => void }) {
   const [code, setCode] = useState(String(promo.code ?? ""));
   const [mechanic, setMechanic] = useState(String(promo.mechanic ?? "PERCENT_DISCOUNT"));
   const [value, setValue] = useState(promo.value == null ? "" : String(promo.mechanic === "PERCENT_DISCOUNT" ? Number(promo.value) / 100 : promo.value));
-  const [status, setStatus] = useState(String(promo.status ?? "DRAFT"));
+  const [status, setStatus] = useState(promo.status === "ACTIVE" ? "ACTIVE" : "DRAFT");
   const [from, setFrom] = useState(String(promo.validFrom ?? "").slice(0, 10));
   const [to, setTo] = useState(String(promo.validTo ?? "").slice(0, 10));
   const [limit, setLimit] = useState(promo.totalUseLimit == null ? "" : String(promo.totalUseLimit));
@@ -892,7 +539,7 @@ function PromoEditor({ promo, call, onSaved, onError }: { promo: Record<string, 
     <div className={styles.promoFields}><label>Всего использований<input type="number" min="1" value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="Без лимита" /></label><label>На семью<input type="number" min="1" value={perHousehold} onChange={(event) => setPerHousehold(event.target.value)} required /></label></div>
     <label>Минимальная сумма, ₸<input type="number" min="0" value={minSubtotal} onChange={(event) => setMinSubtotal(event.target.value)} /></label>
     <label className={styles.promoCheck}><input type="checkbox" checked={firstOnly} onChange={(event) => setFirstOnly(event.target.checked)} /> Только первая подписка</label>
-    <label>Публикация<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="DRAFT">Черновик</option><option value="ACTIVE">Действует</option><option value="DEMO">Демо</option></select></label>
+    <label>Публикация<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="DRAFT">Черновик</option><option value="ACTIVE">Действует</option></select></label>
     <button type="submit" disabled={saving || code.trim().length < 2 || Number(value) <= 0 || (Boolean(from) && Boolean(to) && to < from)}>Сохранить промокод</button>
   </form>;
 }
@@ -921,7 +568,7 @@ function ClubEditor({ tier, call, onSaved, onError }: { tier: Record<string, unk
     <label>Название · RU<input value={nameRu} onChange={(event) => setNameRu(event.target.value)} required /></label>
     <div className={styles.promoFields}><label>Название · KK<input value={nameKk} onChange={(event) => setNameKk(event.target.value)} required /></label><label>Название · EN<input value={nameEn} onChange={(event) => setNameEn(event.target.value)} required /></label></div>
     <div className={styles.promoFields}><label>Оплаченных циклов<input type="number" min="0" step="1" value={threshold} onChange={(event) => setThreshold(event.target.value)} required /></label><label>Множитель бонусов, bps<input type="number" min="0" step="1" value={multiplier} onChange={(event) => setMultiplier(event.target.value)} required /></label></div>
-    <label>Статус<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="DRAFT">Черновик</option><option value="ACTIVE">Действует</option><option value="DEMO">Демо</option></select></label>
+    <label>Статус<select value={status} onChange={(event) => setStatus(event.target.value)}><option value="DRAFT">Черновик</option><option value="ACTIVE">Действует</option></select></label>
     <button type="submit" disabled={saving}>Сохранить уровень</button>
   </form>;
 }
@@ -987,193 +634,55 @@ function PaymentDetail({ payment }: { payment: Record<string, unknown> }) {
   </div>;
 }
 
-function RefundDetail({ refund }: { refund: Record<string, unknown> }) {
+function RefundDetail({ refund, call, canConfirm, onSaved, onError }: { refund: Record<string, unknown>; call: (path: string, init?: RequestInit) => Promise<unknown>; canConfirm: boolean; onSaved: () => Promise<void>; onError: (message: string) => void }) {
+  const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
   const money = (value: unknown) => `${Number(value ?? 0).toLocaleString("ru-RU")} ₸`;
   const provider = refund.providerResponseSnapshot as Record<string, unknown> | undefined;
+  const awaitsStaff = Boolean(provider?.manual) && refund.status === "PENDING";
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await call(`/staff/payments/refunds/${String(refund.id)}/confirm`, { method: "POST", body: JSON.stringify({ reference: reference.trim() || undefined }) });
+      await onSaved();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Не удалось подтвердить возврат");
+    } finally {
+      setBusy(false);
+    }
+  };
   return <div className={styles.paymentDetail}>
     <div className={styles.paymentIdentity}><StatusBadge value={refund.status} locale="ru" /><span>{staffFormat(refund.createdAt, { key: "createdAt", label: "Время", kind: "date" })} · {String(staffValue(refund, "customerName") ?? "—")}</span></div>
     <h3>Основание</h3><p>{String(refund.reason ?? "—")}</p>
     <div className={styles.refundAmounts}><div><small>На карту</small><strong>{money(refund.cashKzt)}</strong></div><div><small>Бонусами CLUB</small><strong>{money(refund.bonusKzt)}</strong></div></div>
     <div className={styles.paymentTotal}><span>Итого к возврату</span><strong>{money(staffValue(refund, "refundTotal"))}</strong></div>
     <p className={styles.paymentFootnote}>Возврат сохраняет историю прошлых доставок. Статус обновляется после ответа платёжного провайдера.</p>
+    {awaitsStaff && <div className={styles.recordAction}>
+      <h3>{provider?.invoiceId ? "Верните деньги в кабинете Робокассы" : "Верните деньги клиенту"}</h3>
+      <p>{provider?.invoiceId ? `Счёт № ${String(provider.invoiceId)}, сумма` : "Клиент платил не через Робокассу. Сумма"} {money(refund.cashKzt)}. После возврата подтвердите его здесь.</p>
+      {canConfirm && <>
+        <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} placeholder="Номер возврата, если есть" aria-label="Номер возврата" />
+        <button disabled={busy} onClick={() => void confirm()}>Деньги возвращены</button>
+      </>}
+    </div>}
     {Boolean(provider?.message) && <div className={styles.refundProviderError}><strong>Ответ банка</strong><p>{String(provider?.message)}</p></div>}
   </div>;
-}
-
-function KitchenBoard({
-  locale,
-  rows,
-  loading,
-  sectionId,
-  onNavigate,
-  onSelect,
-}: {
-  locale: UiLocale;
-  rows: Record<string, unknown>[];
-  loading: boolean;
-  sectionId: string;
-  onNavigate: (section: string) => void;
-  onSelect: (row: Record<string, unknown>) => void;
-}) {
-  const [today] = useState(() => new Date());
-  const text = kitchenCopy[locale];
-  const statuses = rows.map((row) =>
-    String(
-      row.status ?? row.state ?? row.productionStatus ?? row.packingStatus ?? "",
-    ).toUpperCase(),
-  );
-  const ready = statuses.filter((status) =>
-    ["READY", "COMPLETED", "PACKED", "PRINTED", "DONE"].some((value) =>
-      status.includes(value),
-    ),
-  ).length;
-  const progress = statuses.filter((status) =>
-    ["IN_PROGRESS", "COOKING", "ASSEMBLING", "PROCESSING"].some((value) =>
-      status.includes(value),
-    ),
-  ).length;
-  const attention = statuses.filter((status) =>
-    ["FAILED", "BLOCKED", "INCOMPLETE", "MISSING", "LOW"].some((value) =>
-      status.includes(value),
-    ),
-  ).length;
-  const now = new Intl.DateTimeFormat(locale, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "Asia/Almaty",
-  }).format(today);
-  const taskTitle = (row: Record<string, unknown>, index: number) =>
-    short(
-      row.nameRu ??
-        row.nameKk ??
-        row.name ??
-        row.mealName ??
-        row.recipeName ??
-        row.code ??
-        `${text.queue} ${index + 1}`,
-    );
-  const taskMeta = (row: Record<string, unknown>) =>
-    [row.serviceDate, row.quantity, row.portions, row.status]
-      .filter((value) => value !== undefined && value !== null)
-      .map(short)
-      .join(" · ");
-
-  return (
-    <section className={styles.kitchenBoard}>
-      <div className={styles.kitchenHero}>
-        <div className={styles.kitchenHeroCopy}>
-          <p className={styles.eyebrow}>{text.eyebrow}</p>
-          <h2>{text.title}</h2>
-          <p>{text.body}</p>
-          <div className={styles.shiftStatus}>
-            <span />
-            {text.live} · {now}
-          </div>
-        </div>
-        <div className={styles.kitchenMark} aria-hidden="true">
-          <Image
-            src="/brand/jantok-mark.png"
-            alt=""
-            width={210}
-            height={210}
-            priority
-          />
-        </div>
-      </div>
-
-      <div className={styles.kitchenStats}>
-        {[
-          [text.all, rows.length, "01"],
-          [text.ready, ready, "02"],
-          [text.progress, progress, "03"],
-          [text.attention, attention, "04"],
-        ].map(([label, value, number], index) => (
-          <article
-            className={`${styles.kitchenStat} ${index === 3 ? styles.kitchenAlert : ""}`}
-            key={String(label)}
-          >
-            <span>{number}</span>
-            <strong>{value}</strong>
-            <small>{label}</small>
-          </article>
-        ))}
-      </div>
-
-      <div className={styles.workflowCard}>
-        <div className={styles.sectionHeading}>
-          <div>
-            <p className={styles.eyebrow}>JANTOK FLOW</p>
-            <h3>{text.flow}</h3>
-          </div>
-          <span>
-            {rows.length} {text.tasks}
-          </span>
-        </div>
-        <div className={styles.workflowSteps}>
-          {kitchenSections.map((id, index) => (
-            <button
-              key={id}
-              className={id === sectionId ? styles.activeStep : styles.step}
-              onClick={() => onNavigate(id)}
-            >
-              <span>0{index + 1}</span>
-              <strong>{sectionCopy[id][locale]}</strong>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className={styles.queueHeader}>
-        <h3>{text.queue}</h3>
-        <span>{loading ? "…" : `${rows.length} ${text.tasks}`}</span>
-      </div>
-      {loading ? (
-        <div className={styles.kitchenEmpty}>…</div>
-      ) : rows.length === 0 ? (
-        <div className={styles.kitchenEmpty}>{text.empty}</div>
-      ) : (
-        <div className={styles.taskGrid}>
-          {rows.slice(0, 8).map((row, index) => (
-            <button
-              className={styles.taskCard}
-              key={String(row.id ?? index)}
-              onClick={() => onSelect(row)}
-            >
-              <span className={styles.taskNumber}>
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <div>
-                <strong>{taskTitle(row, index)}</strong>
-                <small>{taskMeta(row) || text.details}</small>
-              </div>
-              <span className={styles.taskArrow}>↗</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </section>
-  );
 }
 
 export default function Home() {
   const [locale, setLocale] = useState<UiLocale>("ru");
   const [phone, setPhone] = useState("");
   const [today] = useState(() => new Date());
-  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [enrollPassword, setEnrollPassword] = useState(false);
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
   const [accessToken, setAccessToken] = useState<string>();
   const [employee, setEmployee] = useState<Employee>();
   const [loggingOut, setLoggingOut] = useState(false);
   const [sectionId, setSectionId] = useState("dashboard");
-  const [deniedSectionId, setDeniedSectionId] = useState<string>();
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
   const [summary, setSummary] = useState<Record<string, unknown>>();
   const [selected, setSelected] = useState<Record<string, unknown>>();
   const [search, setSearch] = useState("");
+  const [customerQuery, setCustomerQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [actionReason, setActionReason] = useState("");
   const [customReason, setCustomReason] = useState("");
@@ -1183,7 +692,7 @@ export default function Home() {
   const [stockAction, setStockAction] = useState<"WASTE" | "CORRECTION_MINUS" | "CORRECTION_PLUS">("WASTE");
   const [stockQuantity, setStockQuantity] = useState("");
   const [stockReason, setStockReason] = useState("");
-  const [deliveryDate, setDeliveryDate] = useState(() => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Almaty", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
+  const [deliveryDate, setDeliveryDate] = useState(() => localDate(1));
   const [page, setPage] = useState(1);
   const [sortKey, setSortKey] = useState("");
   const [descending, setDescending] = useState(false);
@@ -1283,20 +792,21 @@ export default function Home() {
         ? await response.json()
         : await response.blob();
       if (!response.ok)
-        throw new Error(result?.error?.message ?? `HTTP ${response.status}`);
+        throw Object.assign(new Error(result?.error?.message ?? `HTTP ${response.status}`), { code: result?.error?.code as string | undefined });
       return result;
     },
     [accessToken],
   );
 
   const load = useCallback(async (quiet = false) => {
-    if (!accessToken) return;
+    // The kitchen plan loads its own data for the chosen day.
+    if (!accessToken || current.id === "kitchen") return;
     const generation = ++loadGeneration.current;
     if (!quiet) { setLoading(true); setLoadError(false); setMessage(""); }
     try {
       const endpoint =
         current.endpoint ??
-        `/staff/resources/${current.id}?page=${page}&pageSize=25${current.id === "deliveries" ? `&date=${deliveryDate}` : ""}`;
+        `/staff/resources/${current.id}?page=${page}&pageSize=25${current.id === "deliveries" ? `&date=${deliveryDate}` : ""}${current.id === "customers" && customerQuery ? `&q=${encodeURIComponent(customerQuery)}` : ""}`;
       const result = await call(endpoint);
       if (generation !== loadGeneration.current) return;
       if (refreshFailed.current) { refreshFailed.current = false; setMessage(""); }
@@ -1304,11 +814,11 @@ export default function Home() {
       if (Array.isArray(result)) {
         setRows(result);
         setSummary(undefined);
-        setSelected((previous) => editing ? previous : current.id === "deliveries" && !quiet ? undefined : result.find((row) => row.id === previous?.id) ?? result[0]);
+        setSelected((previous) => editing ? previous : keepSelected(result, previous, quiet));
       } else if (Array.isArray(result.items)) {
         setRows(result.items);
         setSummary(undefined);
-        setSelected((previous) => editing ? previous : current.id === "deliveries" && !quiet ? undefined : result.items.find((row: Record<string, unknown>) => row.id === previous?.id) ?? result.items[0]);
+        setSelected((previous) => editing ? previous : keepSelected(result.items, previous, quiet));
       } else {
         setRows([]);
         setSummary(result);
@@ -1325,12 +835,17 @@ export default function Home() {
     } finally {
       if (generation === loadGeneration.current) setLoading(false);
     }
-  }, [accessToken, call, current, page, deliveryDate]);
+  }, [accessToken, call, current, page, deliveryDate, customerQuery]);
   useEffect(() => {
     const timeout = window.setTimeout(() => void load(), 0);
-    const refresh = window.setInterval(() => { if (document.visibilityState === "visible") void load(true); }, 5000);
+    const refresh = window.setInterval(() => { if (document.visibilityState === "visible") void load(true); }, current.id === "dashboard" ? 30000 : 5000);
     return () => { window.clearTimeout(timeout); window.clearInterval(refresh); loadGeneration.current += 1; };
-  }, [load]);
+  }, [load, current.id]);
+  useEffect(() => {
+    if (sectionId !== "customers") return;
+    const timeout = window.setTimeout(() => { setCustomerQuery(search.trim()); setPage(1); }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [sectionId, search]);
   useEffect(() => {
     if (sectionId !== "inventory" || !selected?.ingredientId) return;
     let active = true;
@@ -1350,6 +865,31 @@ export default function Home() {
     return () => { active = false; };
   }, [sectionId, accessToken, call]);
 
+  function openSection(id: string, date?: string) {
+    if (id !== sectionId) { setRows([]); setSummary(undefined); setSelected(undefined); }
+    setSectionId(id);
+    if (date) setDeliveryDate(date);
+    setPage(1);
+    setSearch("");
+    setCustomerQuery("");
+    setStatusFilter("all");
+    setSortKey("");
+    setMessage("");
+  }
+  async function downloadExport(row: Record<string, unknown>) {
+    try {
+      const file = await call(`/staff/analytics/exports/${row.id}/download`) as Blob;
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = String(row.fileName ?? "report");
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Не удалось скачать отчёт");
+    }
+  }
+
   async function logout() {
     if (loggingOut) return;
     setLoggingOut(true);
@@ -1364,10 +904,6 @@ export default function Home() {
       setEmployee(undefined);
       setPhone("");
       setPassword("");
-      setCode("");
-      setFirstName("");
-      setLastName("");
-      setEnrollPassword(false);
       setRows([]);
       setSummary(undefined);
       setSelected(undefined);
@@ -1375,52 +911,41 @@ export default function Home() {
       setActionReason("");
       setCustomReason("");
       setReplyText("");
-      setDeniedSectionId(undefined);
       setMessage(failed ? c.logoutOffline : "");
       setLoggingOut(false);
     }
   }
 
-  async function requestOtp() {
-    const response = await fetch(`${api}/auth/otp/request`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ phone, deviceId }),
-    });
-    setMessage(response.ok ? "Код отправлен" : "Не удалось запросить код");
-  }
   async function login(event: FormEvent) {
     event.preventDefault();
     try {
-      const response = await fetch(`${api}/auth/otp/verify`, {
+      const response = await fetch(`${api}/auth/staff/login`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          phone,
-          code,
-          ...(enrollPassword ? { password } : { staffPassword: password }),
-          ...(enrollPassword ? { firstName, lastName } : {}),
-          deviceId,
-          deviceName: "Admin browser",
-        }),
+        body: JSON.stringify({ phone, password, deviceId, deviceName: "Admin browser" }),
       });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error?.message ?? "Ошибка входа");
-      setPassword("");
-      if (enrollPassword) {
-        setCode("");
-        setEnrollPassword(false);
-        setMessage(c.enrollmentDone);
+      if (!response.ok) {
+        // 400 is a phone or password of the wrong shape, so it cannot match either.
+        setMessage(
+          response.status === 429
+            ? c.tooManyAttempts
+            : [400, 401].includes(response.status)
+              ? c.wrongCredentials
+              : c.loginFailed,
+        );
         return;
       }
+      const result = await response.json();
+      setPassword("");
       const token = result.accessToken as string;
       const staffResponse = await fetch(`${api}/staff/me`, {
         headers: { authorization: `Bearer ${token}` },
       });
       const staff = await staffResponse.json();
-      if (!staffResponse.ok)
-        throw new Error(staff.error?.message ?? "Нет доступа персонала");
+      if (!staffResponse.ok) {
+        setMessage(`${c.noAccess}. ${c.noAccessHint}`);
+        return;
+      }
       setAccessToken(token);
       setEmployee(staff);
       const granted = new Set<string>(
@@ -1433,8 +958,8 @@ export default function Home() {
           "dashboard",
       );
       setMessage("");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Ошибка входа");
+    } catch {
+      setMessage(c.loginFailed);
     }
   }
   async function saveSetting(event: FormEvent) {
@@ -1452,7 +977,7 @@ export default function Home() {
         }),
       });
       setMessage(
-        "Версия сохранена; APPROVED сразу доступна mobile runtime config.",
+        "Версия условия сохранена.",
       );
       await load();
     } catch (error) {
@@ -1462,14 +987,15 @@ export default function Home() {
   async function createExport(event: FormEvent) {
     event.preventDefault();
     try {
-      await call("/staff/analytics/exports", {
+      const job = await call("/staff/analytics/exports", {
         method: "POST",
         body: JSON.stringify({ reportType: exportType, format: exportFormat }),
       });
-      setMessage(
-        "Экспорт построен из сохранённых данных и доступен владельцу job 7 дней.",
-      );
+      setSelected(job);
       await load();
+      setMessage(
+        "Отчёт готов. Его можно скачать в течение 7 дней.",
+      );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Ошибка экспорта");
     }
@@ -1522,7 +1048,7 @@ export default function Home() {
     const idempotencyKey = `staff-stock-${crypto.randomUUID()}`;
     try {
       if (stockAction === "WASTE") {
-        await call("/staff/kitchen/inventory/waste", { method: "POST", body: JSON.stringify({ ingredientId, storageLocationId, quantity, unit, reason: stockReason.trim(), wasteDate: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Almaty", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()), idempotencyKey }) });
+        await call("/staff/kitchen/inventory/waste", { method: "POST", body: JSON.stringify({ ingredientId, storageLocationId, quantity, unit, reason: stockReason.trim(), wasteDate: localDate(), idempotencyKey }) });
       } else {
         await call("/staff/kitchen/inventory/movements", { method: "POST", body: JSON.stringify({ ingredientId, type: "CORRECTION", quantity, unit, ...(stockAction === "CORRECTION_MINUS" ? { sourceLocationId: storageLocationId } : { targetLocationId: storageLocationId }), reason: stockReason.trim(), idempotencyKey }) });
       }
@@ -1536,7 +1062,8 @@ export default function Home() {
   }
 
   const visibleRows = useMemo(() => {
-    const needle = search.trim().toLowerCase();
+    // Customers are searched on the server, across all pages.
+    const needle = sectionId === "customers" ? "" : search.trim().toLowerCase();
     const matching = needle
       ? rows.filter((row) => JSON.stringify(row).toLowerCase().includes(needle))
       : rows;
@@ -1552,7 +1079,7 @@ export default function Home() {
           numeric: true,
         }),
     );
-  }, [rows, search, statusFilter, sortKey, descending]);
+  }, [rows, sectionId, search, statusFilter, sortKey, descending]);
   const columns = useMemo(() => {
     if (staffColumns[sectionId]) return sectionId === "meals" ? staffColumns[sectionId].map(column => ({...column,label:columnLabel(column.key,locale)})) : staffColumns[sectionId];
     const keys = new Set<string>();
@@ -1592,36 +1119,22 @@ export default function Home() {
           <div className={styles.loginBrand}>
             <Image
               src="/brand/jantok-logo-full.png"
-              alt="JANTOK — С заботой каждый день"
+              alt="JanTok — С заботой каждый день"
               width={220}
               height={216}
               priority
             />
           </div>
-          <p className={styles.eyebrow}>JANTOK FOOD · STAFF</p>
           <h1>{c.admin}</h1>
           {localeSelect}
           <label>
             {c.phone}
             <input
+              type="tel"
+              autoComplete="username"
+              placeholder="+7 701 123 45 67"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              required
-            />
-          </label>
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={requestOtp}
-          >
-            {c.getOtp}
-          </button>
-          <label>
-            {c.code}
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              inputMode="numeric"
               required
             />
           </label>
@@ -1632,77 +1145,48 @@ export default function Home() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
               required
             />
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={enrollPassword}
-              onChange={(e) => setEnrollPassword(e.target.checked)}
-            />
-            {c.enrollPassword}
-          </label>
-          {enrollPassword && (
-            <>
-              <label>
-                {c.firstName}
-                <input value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-              </label>
-              <label>
-                {c.lastName}
-                <input value={lastName} onChange={(e) => setLastName(e.target.value)} required />
-              </label>
-            </>
-          )}
           <button type="submit">{c.login}</button>
-          {message && <p className={styles.message}>{message}</p>}
+          {message && <p className={styles.message} role="alert">{message}</p>}
         </form>
       </main>
     );
 
-  const visibleNavigation = staffNavigation;
-  const activeNavigation =
-    visibleNavigation.find((item) => item.id === deniedSectionId || (!deniedSectionId && item.sections.includes(sectionId))) ??
-    visibleNavigation[0];
-  const sectionTabs = activeNavigation && !deniedSectionId
-    ? activeNavigation.sections.flatMap((id) => allowedSections.find((section) => section.id === id) ?? [])
-    : [];
+  const visibleGroups = sectionGroups
+    .map((group) => ({ ...group, sections: group.sections.filter((section) => allowedSections.includes(section)) }))
+    .filter((group) => group.sections.length > 0);
   return (
     <main className={styles.shell}>
       <aside className={styles.sidebar}>
         <div className={styles.brand}>
-          <span>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19.5 4.5C11.4 4.3 5.8 6.4 5.2 13.1c-.3 3.1 1.5 5.6 4.3 5.7 6.7.2 9.8-5.8 10-14.3Z" stroke="white" strokeWidth="1.55" strokeLinejoin="round"/><path d="M6.9 17.5c2.6-3.6 5.1-5.9 9.2-8.1M10.9 12.8l-2.7-1.6M13.5 10.5l.5 3.1" stroke="white" strokeWidth="1.25" strokeLinecap="round"/></svg>
-          </span>
+          <Image src="/brand/jantok-mark.png" alt="" width={34} height={34} />
           <div>
-            <strong>JANTOK</strong>
-            <small>Food · панель сотрудников</small>
+            <strong>JanTok</strong>
+            <small>{c.admin}</small>
           </div>
         </div>
         <div className={styles.identity}>
           <span className={styles.avatar}>{employee.user?.firstName?.[0] ?? "С"}{employee.user?.lastName?.[0] ?? ""}</span>
-          <div><strong>{[employee.user?.firstName, employee.user?.lastName].filter(Boolean).join(" ") || employee.phone}</strong><small>{employee.roles.map((item) => item.role.name).join(", ")}</small></div>
+          <div><strong>{[employee.user?.firstName, employee.user?.lastName].filter(Boolean).join(" ") || employee.phone}</strong><small>{employee.roles.map((item) => roleName(item.role, locale)).join(", ")}</small></div>
         </div>
         <nav aria-label={c.admin}>
-          {visibleNavigation.map((item) => (
-            <button
-              key={item.id}
-              className={item.id === activeNavigation?.id ? styles.activeNav : styles.navButton}
-              onClick={() => {
-                const first = item.sections.flatMap((id) => allowedSections.find((section) => section.id === id) ?? [])[0];
-                if (!first) { setDeniedSectionId(item.id); setMessage(""); return; }
-                setDeniedSectionId(undefined);
-                setSectionId(first.id);
-                setPage(1);
-                setSearch("");
-                setStatusFilter("all");
-              }}
-            >
-              <StaffNavIcon path={item.icon} />
-              <span>{item.label[locale]}</span>
-            </button>
+          {visibleGroups.map((group) => (
+            <div key={group.id} className={styles.navGroup}>
+              {group.label && <h2>{group.label[locale]}</h2>}
+              {group.sections.map((section) => (
+                <button
+                  key={section.id}
+                  className={section.id === current.id ? styles.activeNav : styles.navButton}
+                  aria-current={section.id === current.id ? "page" : undefined}
+                  onClick={() => openSection(section.id)}
+                >
+                  <StaffNavIcon path={section.icon} />
+                  <span>{sectionLabel(section, locale)}</span>
+                </button>
+              ))}
+            </div>
           ))}
         </nav>
         <button type="button" className={styles.logoutButton} onClick={() => void logout()} disabled={loggingOut}>
@@ -1713,28 +1197,11 @@ export default function Home() {
       <section className={styles.workspace}>
         <header className={styles.topbar}>
           <div className={styles.topbarMain}>
-            <h1>{activeNavigation?.label[locale] ?? sectionLabel(current, locale)}</h1>
-            {sectionTabs.length > 1 && (
-              <nav className={styles.sectionTabs} aria-label={activeNavigation?.label[locale]}>
-                {sectionTabs.map((item) => (
-                  <button
-                    key={item.id}
-                    className={item.id === sectionId ? styles.activeTab : styles.tab}
-                    onClick={() => {
-                      setSectionId(item.id);
-                      setPage(1);
-                      setSearch("");
-                      setStatusFilter("all");
-                    }}
-                  >
-                    {sectionLabel(item, locale)}
-                  </button>
-                ))}
-              </nav>
-            )}
+            <h1>{sectionLabel(current, locale)}</h1>
+            {current.hint && <p>{current.hint[locale]}</p>}
           </div>
           <div className={styles.headerActions}>
-            <time className={styles.headerDate} dateTime={today.toISOString()}>{new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Almaty" }).format(today)}</time>
+            <time className={styles.headerDate} dateTime={today.toISOString()}>{formatDate(today, locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Almaty" })}</time>
             <button className={styles.headerRefresh} onClick={() => void load()} aria-label={c.refresh} title={c.refresh}>↻</button>
             {localeSelect}
           </div>
@@ -1745,11 +1212,11 @@ export default function Home() {
             <button onClick={() => setMessage("")}>×</button>
           </div>
         )}
-        {deniedSectionId ? <AccessDenied key={deniedSectionId} title={activeNavigation?.label[locale] ?? "Раздел"} permission={sections.find((section) => section.id === activeNavigation?.sections[0])?.permission ?? "дополнительное право"} roles={employee.roles.map((entry) => entry.role.name).join(", ")} onReturn={() => { setDeniedSectionId(undefined); setSectionId(allowedSections.find((section) => section.id === "dashboard")?.id ?? allowedSections[0]?.id ?? "dashboard"); }} onRequest={async (reason) => { await call("/staff/access-requests", { method: "POST", body: JSON.stringify({ permission: sections.find((section) => section.id === activeNavigation?.sections[0])?.permission, reason }) }); }} /> : <>
+        {allowedSections.length === 0 ? <div className={styles.emptyState}><h3>{c.noAccess}</h3><p>{c.noAccessHint}</p></div> : <>
         {sectionId === "settings" && (
+          <details className={styles.advanced}><summary>{c.newSetting}</summary>
           <form className={styles.actionPanel} onSubmit={saveSetting}>
             <div>
-              <h2>{c.newSetting}</h2>
               <p>{c.secretWarning}</p>
             </div>
             <label>
@@ -1786,9 +1253,8 @@ export default function Home() {
                 value={settingStatus}
                 onChange={(e) => setSettingStatus(e.target.value)}
               >
-                <option>DRAFT</option>
-                <option>DEMO</option>
-                <option>APPROVED</option>
+                <option value="DRAFT">{c.draft}</option>
+                <option value="APPROVED">{c.approved}</option>
               </select>
             </label>
             <label className={styles.wide}>
@@ -1811,6 +1277,7 @@ export default function Home() {
             </label>
             <button type="submit">{c.save}</button>
           </form>
+          </details>
         )}
         {sectionId === "exports" && (
           <form className={styles.actionPanel} onSubmit={createExport}>
@@ -1827,14 +1294,13 @@ export default function Home() {
                 {[
                   "FINANCIAL",
                   "KITCHEN",
-                  "INVENTORY",
+                  ...(warehouseEnabled ? ["INVENTORY", "WASTE"] : []),
                   "CUSTOMERS",
                   "SUBSCRIPTIONS",
                   "DELIVERY",
-                  "WASTE",
                   "MEALS",
                 ].map((v) => (
-                  <option key={v}>{v}</option>
+                  <option key={v} value={v}>{staffFormat(v, { key: "reportType", label: "" })}</option>
                 ))}
               </select>
             </label>
@@ -1844,49 +1310,20 @@ export default function Home() {
                 value={exportFormat}
                 onChange={(e) => setExportFormat(e.target.value)}
               >
-                <option>XLSX</option>
+                <option value="XLSX">Excel</option>
                 <option>CSV</option>
               </select>
             </label>
             <button type="submit">{c.create}</button>
           </form>
         )}
-        {kitchenSections.includes(sectionId) && (
-          <KitchenBoard
-            locale={locale}
-            rows={visibleRows}
-            loading={loading}
-            sectionId={sectionId}
-            onNavigate={(id) => {
-              setSectionId(id);
-              setPage(1);
-              setSearch("");
-            }}
-            onSelect={setSelected}
-          />
-        )}
-        {sectionId === "notifications" ? <NotificationBoard rows={rows} selected={selected} onSelect={setSelected} call={call} onSaved={load} onError={setMessage} loading={loading} /> : sectionId === "deliveries" ? <DeliveryBoard rows={rows} selected={selected} onSelect={setSelected} loading={loading} date={deliveryDate} onDateChange={(date) => { setDeliveryDate(date); setPage(1); }} /> : summary && sectionId === "analytics" ? <AnalyticsBoard summary={summary} /> : summary ? (
-          <>
-            <div className={styles.summaryMeta}>
-              {summary.generatedAt != null && <span>{columnLabel("generatedAt", locale)}: {summaryValue("generatedAt", summary.generatedAt, locale)}</span>}
-              {summary.source != null && <span>{summaryValue("source", summary.source, locale)}</span>}
-            </div>
-            <section className={styles.summaryGrid}>
-              {Object.entries(summary).filter(([key]) => key !== "generatedAt" && key !== "source").map(([key, value]) => (
-                <article key={key} className={styles.metric}>
-                  <small>{columnLabel(key, locale)}</small>
-                  <strong>{summaryValue(key, value, locale)}</strong>
-                </article>
-              ))}
-            </section>
-          </>
-        ) : (
+        {sectionId === "kitchen" ? <KitchenPlan locale={locale} date={deliveryDate} onDateChange={setDeliveryDate} call={call} onError={setMessage} /> : sectionId === "notifications" ? <NotificationBoard rows={rows} selected={selected} onSelect={setSelected} call={call} onSaved={load} onError={setMessage} loading={loading} /> : sectionId === "deliveries" ? <DeliveryBoard rows={rows} selected={selected} onSelect={setSelected} loading={loading} date={deliveryDate} onDateChange={(date) => { setDeliveryDate(date); setPage(1); }} call={call} onChanged={() => load(true)} /> : summary && sectionId === "analytics" ? <AnalyticsBoard summary={summary} /> : summary && sectionId === "dashboard" ? <Dashboard data={summary as unknown as DashboardData} locale={locale} canOpen={(id) => allowedSections.some((section) => section.id === id)} onOpen={openSection} /> : sectionId === "dashboard" ? <div className={styles.emptyState}><p>{loadError ? c.loadFailed : c.loading}</p>{loadError && <button onClick={() => void load()}>{c.refresh}</button>}</div> : (
           <div className={styles.contentGrid}>
           <section className={styles.tableCard}>
             <div className={styles.toolbar}>
               <input
                 type="search"
-                placeholder={sectionId === "inventory" ? "Поиск ингредиента" : sectionId === "support" ? "Поиск обращения" : c.search}
+                placeholder={sectionId === "inventory" ? "Поиск ингредиента" : sectionId === "support" ? "Поиск обращения" : sectionId === "customers" ? c.searchCustomers : c.search}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -1896,6 +1333,7 @@ export default function Home() {
               </div>
               {sectionId === "promocodes" && permissions.has("loyalty.manage") && <button className={styles.newRecord} onClick={() => setSelected({ id: "new", code: "", mechanic: "PERCENT_DISCOUNT", status: "DRAFT" })}>Создать промокод</button>}
               {sectionId === "addons" && permissions.has("menu.edit") && <button className={styles.newRecord} onClick={() => setSelected({ id: "new", active: false })}>Новое дополнение</button>}
+              {sectionId === "employees" && permissions.has("roles.manage") && <button className={styles.newRecord} onClick={() => setSelected({ id: "new" })}>Добавить сотрудника</button>}
             </div>
             {loading ? (
               <div className={styles.skeletonState}><p>{c.loading}</p>{Array.from({ length: 8 }, (_, index) => <div key={index}><i /><i /><i /><i /></div>)}</div>
@@ -1970,7 +1408,7 @@ export default function Home() {
                 <small>{sectionId === "inventory" ? "Карточка ингредиента" : c.details}</small>
                 <button onClick={() => setSelected(undefined)} aria-label={c.back}>×</button>
               </header>
-              <h2>{selected.id === "new" ? sectionId === "addons" ? "Новое дополнение" : "Новый промокод" : sectionId === "payments" ? `Платёж ${String(selected.id).slice(0, 8)}` : sectionId === "refunds" ? `Возврат ${String(selected.id).slice(0, 8)}` : staffTitle(sectionId, selected, locale)}</h2>
+              <h2>{selected.id === "new" ? sectionId === "addons" ? "Новое дополнение" : sectionId === "employees" ? "Новый сотрудник" : "Новый промокод" : sectionId === "payments" ? `Платёж ${String(selected.id).slice(0, 8)}` : sectionId === "refunds" ? `Возврат ${String(selected.id).slice(0, 8)}` : staffTitle(sectionId, selected, locale)}</h2>
               {sectionId === "inventory" && <>
                 <p className={styles.detailSubtitle}>{staffFormat(staffValue(selected, "storageLocation.name"), { key: "storageLocation.name", label: "Хранение" })} · {staffFormat(staffValue(selected, "supplier.name"), { key: "supplier.name", label: "Поставщик" })}</p>
                 <div className={styles.stockStats}>
@@ -2005,8 +1443,10 @@ export default function Home() {
               {(sectionId === "meals" || sectionId === "addons") && typeof selected.photoUrl === "string" && /^(https?:\/\/|\/)/.test(selected.photoUrl) && <Image unoptimized src={selected.photoUrl} alt={staffTitle(sectionId, selected, locale)} width={420} height={280} style={{width:"100%",height:"auto",borderRadius:20,objectFit:"cover"}} />}
               {sectionId === "meals" && <p className={styles.detailSubtitle}>{((selected.translations as Array<{locale:string;description?:string}> | undefined)?.find(item=>item.locale===locale) ?? (selected.translations as Array<{locale:string;description?:string}> | undefined)?.find(item=>item.locale==="ru"))?.description}</p>}
               {sectionId === "subscriptions" && <details><summary>Календарь питания и переносы</summary><div className={styles.detailFields}>{((selected.serviceDays as Array<Record<string,unknown>> | undefined) ?? []).map((day) => <div key={String(day.id)}><span>{staffFormat(day.serviceDate,{key:"serviceDate",label:"Дата",kind:"date"})}{day.transferredFrom ? ` · перенесён с ${staffFormat(day.transferredFrom,{key:"serviceDate",label:"Дата",kind:"date"})}` : ""}</span><StatusBadge value={day.status} locale={locale} /></div>)}</div></details>}
-              {sectionId === "members" && <div className={styles.detailFields}>
+              {sectionId === "customers" && ((staffValue(selected, "household.members") as Array<Record<string, unknown>> | undefined) ?? []).map((member) => <div className={styles.detailFields} key={String(member.id)}>
+                <h3>Анкета · {String(member.firstName ?? "—")}</h3>
                 {[
+                  { key: "allergyNames", label: "Аллергии" },
                   { key: "birthDate", label: "Дата рождения", kind: "date" as const },
                   { key: "profile.heightCm", label: "Рост, см" },
                   { key: "profile.weightKg", label: "Вес, кг" },
@@ -2015,8 +1455,9 @@ export default function Home() {
                   { key: "profile.activityLevel.nameRu", label: "Активность" },
                   { key: "foodPreferenceNames", label: "Предпочтения" },
                   { key: "profile.notes", label: "Примечание" },
-                ].map((column) => <div key={column.key}><span>{column.label}</span><strong>{staffFormat(staffValue(selected, column.key, locale), column, locale)}</strong></div>)}
-              </div>}
+                ].map((column) => <div key={column.key}><span>{column.label}</span><strong>{staffFormat(staffValue(member, column.key, locale), column, locale)}</strong></div>)}
+              </div>)}
+              {sectionId === "exports" && <button className={styles.download} disabled={selected.status !== "COMPLETED"} onClick={() => void downloadExport(selected)}>{c.download}</button>}
               {sectionId === "tasks" && <div className={styles.detailSubtitle}><p>{String(((selected.details as Record<string, unknown> | undefined)?.reviewTexts as string[] | undefined)?.join(", ") ?? "Проверьте ограничения участника")}</p><p>Свяжитесь с клиентом через поддержку. Неподтверждённое ограничение блокирует неподходящий рацион.</p></div>}
               {sectionId === "reviews" && <div className={styles.recordAction}>
                 <h3>Модерация отзыва</h3>
@@ -2027,6 +1468,7 @@ export default function Home() {
               </div>}
               {sectionId === "purchases" && <PurchaseDetail key={String(selected.id)} purchase={selected} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "support" && <SupportConversation thread={selected} />}
+              {sectionId === "support" && permissions.has("subscriptions.create") && requestedQuoteId(selected) && <PaymentRequest key={requestedQuoteId(selected)} quoteId={requestedQuoteId(selected)!} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "support" && <div className={styles.recordAction}>
                 <h3>Ответ клиенту</h3>
                 <textarea value={replyText} onChange={(event) => setReplyText(event.target.value)} placeholder="Напишите ответ по обращению" rows={4} />
@@ -2038,13 +1480,14 @@ export default function Home() {
                 <textarea value={actionReason} onChange={(event) => setActionReason(event.target.value)} placeholder="Укажите причину" rows={3} />
                 <button disabled={actionReason.trim().length < 8 || String(selected.status).toUpperCase() === "BLOCKED"} onClick={() => void rowAction(selected)}>Заблокировать</button>
               </div>}
-              {sectionId === "employees" && <EmployeeRights employee={selected} />}
+              {sectionId === "employees" && permissions.has("roles.manage") && <EmployeeEditor key={String(selected.id)} employee={selected} isSelf={selected.id === employee.id} call={call} onSaved={load} onCreated={() => setSelected(undefined)} onOwnPasswordChanged={() => { setAccessToken(undefined); setEmployee(undefined); setSelected(undefined); setMessage("Пароль изменён. Войдите с новым паролем."); }} onMessage={setMessage} />}
+              {sectionId === "employees" && selected.id !== "new" && <EmployeeRights employee={selected} />}
               {sectionId === "settings" && <BusinessCondition selected={selected} rows={rows} />}
               {sectionId === "promocodes" && permissions.has("loyalty.manage") && <PromoEditor key={String(selected.id)} promo={selected} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "club" && permissions.has("loyalty.manage") && <ClubEditor key={String(selected.id)} tier={selected} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "addons" && permissions.has("menu.edit") && <AddonEditor key={String(selected.id)} addon={selected} categories={addonCategories} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "payments" && <PaymentDetail payment={selected} />}
-              {sectionId === "refunds" && <RefundDetail refund={selected} />}
+              {sectionId === "refunds" && <RefundDetail key={String(selected.id)} refund={selected} call={call} canConfirm={permissions.has("refund.manage")} onSaved={load} onError={setMessage} />}
             </aside>
           )}
           </div>

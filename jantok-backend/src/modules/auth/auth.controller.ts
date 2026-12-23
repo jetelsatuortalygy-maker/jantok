@@ -13,13 +13,13 @@ import type { Request } from 'express';
 import {
   CurrentAuth,
   Public,
+  RequestId,
   type AuthContext,
 } from '../../common/auth-context.js';
 import { AuthService } from './auth.service.js';
-import { DemoRegistrationService } from './demo-registration.service.js';
+import { AccountService } from './account.service.js';
 import {
   DeviceTokenDto,
-  DemoSessionDto,
   PasswordLoginDto,
   RefreshDto,
   RequestOtpDto,
@@ -30,14 +30,8 @@ import {
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
-    private readonly demo: DemoRegistrationService,
+    private readonly account: AccountService,
   ) {}
-  @Public() @Post('demo/session') demoSession(
-    @Body() dto: DemoSessionDto,
-    @Ip() ip: string,
-  ) {
-    return this.demo.allocate(dto.deviceId, ip);
-  }
   @Public() @Post('otp/request') request(
     @Body() dto: RequestOtpDto,
     @Ip() ip: string,
@@ -63,6 +57,13 @@ export class AuthController {
     @Req() req: Request,
   ) {
     return this.auth.login(dto, ip, req.headers['user-agent']);
+  }
+  @Public() @Post('staff/login') staffLogin(
+    @Body() dto: PasswordLoginDto,
+    @Ip() ip: string,
+    @Req() req: Request,
+  ) {
+    return this.auth.staffLogin(dto, ip, req.headers['user-agent']);
   }
   @Public() @Get('otp/dev-inbox/:phone') inbox(
     @Param('phone') phone: string,
@@ -90,5 +91,11 @@ export class AuthController {
     @Body() dto: DeviceTokenDto,
   ) {
     return this.auth.registerDevice(auth, dto);
+  }
+  @Delete('account') deleteAccount(
+    @CurrentAuth() auth: AuthContext,
+    @RequestId() requestId: string,
+  ) {
+    return this.account.deleteAccount(auth, requestId);
   }
 }

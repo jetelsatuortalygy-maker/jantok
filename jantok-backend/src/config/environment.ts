@@ -7,6 +7,92 @@ const allowedEnvironments = new Set<Environment>([
   'production',
 ]);
 
+function requireConfigured(
+  config: Record<string, unknown>,
+  mode: string,
+  names: string[],
+) {
+  for (const name of names) {
+    const value = String(config[name] ?? '').trim();
+    if (!value || /REPLACE|PLACEHOLDER/i.test(value))
+      throw new Error(`${mode} requires ${name}`);
+  }
+}
+
+/** Provider requests carry the API key, so plain HTTP is only for test stubs. */
+function requireHttpsOutsideTests(
+  config: Record<string, unknown>,
+  appEnv: Environment,
+  name: string,
+) {
+  const value = String(config[name] ?? '').trim();
+  if (value && appEnv !== 'test' && !value.startsWith('https://'))
+    throw new Error(`${name} must use HTTPS`);
+}
+
+function validateRobokassa(
+  config: Record<string, unknown>,
+  appEnv: Environment,
+) {
+  requireConfigured(config, 'PAYMENT_PROVIDER_MODE=robokassa', [
+    'ROBOKASSA_MERCHANT_LOGIN',
+    'ROBOKASSA_PASSWORD_1',
+    'ROBOKASSA_PASSWORD_2',
+  ]);
+  requireHttpsOutsideTests(config, appEnv, 'ROBOKASSA_API_URL');
+  // Equal passwords would let anyone who sees a return link forge a payment.
+  if (config.ROBOKASSA_PASSWORD_1 === config.ROBOKASSA_PASSWORD_2)
+    throw new Error('ROBOKASSA_PASSWORD_1 and _2 must differ');
+  if (!['', 'true', 'false'].includes(String(config.ROBOKASSA_TEST_MODE ?? '')))
+    throw new Error('ROBOKASSA_TEST_MODE must be true or false');
+  if (appEnv === 'production' && config.ROBOKASSA_TEST_MODE === 'true')
+    throw new Error('ROBOKASSA_TEST_MODE=true is forbidden in production');
+  if (
+    !['', 'md5', 'sha256'].includes(
+      String(config.ROBOKASSA_HASH_ALGORITHM ?? ''),
+    )
+  )
+    throw new Error('ROBOKASSA_HASH_ALGORITHM must be md5 or sha256');
+}
+
+function validateYandexDelivery(
+  config: Record<string, unknown>,
+  appEnv: Environment,
+) {
+  requireConfigured(config, 'DELIVERY_PROVIDER_MODE=yandex', [
+    'YANDEX_DELIVERY_API_TOKEN',
+    'YANDEX_DELIVERY_SOURCE_NAME',
+    'YANDEX_DELIVERY_SOURCE_PHONE',
+    'YANDEX_DELIVERY_SOURCE_EMAIL',
+    'DELIVERY_PICKUP_ADDRESS',
+    'DELIVERY_PICKUP_LATITUDE',
+    'DELIVERY_PICKUP_LONGITUDE',
+  ]);
+  requireHttpsOutsideTests(config, appEnv, 'YANDEX_DELIVERY_API_URL');
+  if (config.DELIVERY_PICKUP_ADDRESS === 'JANTOK DEMO KITCHEN')
+    throw new Error(
+      'DELIVERY_PROVIDER_MODE=yandex requires the real DELIVERY_PICKUP_ADDRESS',
+    );
+  if (!/^\+[1-9]\d{7,14}$/.test(String(config.YANDEX_DELIVERY_SOURCE_PHONE)))
+    throw new Error('YANDEX_DELIVERY_SOURCE_PHONE must be an E.164 phone');
+  for (const [name, limit] of [
+    ['DELIVERY_PICKUP_LATITUDE', 90],
+    ['DELIVERY_PICKUP_LONGITUDE', 180],
+  ] as const) {
+    const value = Number(config[name]);
+    if (!Number.isFinite(value) || Math.abs(value) > limit)
+      throw new Error(`${name} must be a WGS84 coordinate`);
+  }
+  if (
+    !['courier', 'express', 'cargo'].includes(
+      String(config.YANDEX_DELIVERY_TAXI_CLASS || 'express'),
+    )
+  )
+    throw new Error(
+      'YANDEX_DELIVERY_TAXI_CLASS must be courier, express or cargo',
+    );
+}
+
 export function validateEnvironment(config: Record<string, unknown>) {
   const appEnv = String(config.APP_ENV ?? 'local') as Environment;
   if (!allowedEnvironments.has(appEnv)) {
@@ -63,8 +149,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
     ['OTP_RATE_LIMIT_PER_PHONE', 1, 100],
     ['OTP_RATE_LIMIT_PER_IP', 1, 1000],
     ['OTP_RATE_LIMIT_PER_DEVICE', 1, 100],
-    ['STAFF_MFA_RATE_LIMIT_PER_PHONE', 1, 100],
-    ['STAFF_MFA_RATE_LIMIT_PER_IP', 1, 1000],
+    ['STAFF_LOGIN_RATE_LIMIT_PER_PHONE', 1, 100],
+    ['STAFF_LOGIN_RATE_LIMIT_PER_IP', 1, 1000],
   ];
   for (const [name, minimum, maximum] of numericPolicies) {
     const value = Number(config[name]);
@@ -96,29 +182,24 @@ export function validateEnvironment(config: Record<string, unknown>) {
       'DELIVERY_MAINTENANCE_INTERVAL_SECONDS must be an integer from 10 to 3600',
     );
   if (
-    !['local', 'unconfigured'].includes(
+    !['local', 'mobizon', 'unconfigured'].includes(
       String(config.OTP_PROVIDER_MODE ?? 'local'),
     )
   )
-    throw new Error('OTP_PROVIDER_MODE must be local or unconfigured');
-  if (appEnv === 'production' && config.OTP_PROVIDER_MODE !== 'unconfigured') {
+    throw new Error('OTP_PROVIDER_MODE must be local, mobizon or unconfigured');
+  if (
+    appEnv === 'production' &&
+    (config.OTP_PROVIDER_MODE ?? 'local') === 'local'
+  ) {
     throw new Error('OTP_PROVIDER_MODE=local is forbidden in production');
   }
-  const staticDemoOtps = String(config.DEMO_STATIC_OTP_CODES ?? '').trim();
-  const demoRegistration = String(config.DEMO_REGISTRATION_ENABLED ?? 'false');
-  if (!['true', 'false'].includes(demoRegistration))
-    throw new Error('DEMO_REGISTRATION_ENABLED must be true or false');
-  if (
-    demoRegistration === 'true' &&
-    (!['local', 'test'].includes(String(config.APP_ENV ?? '')) ||
-      config.OTP_PROVIDER_MODE !== 'local')
-  )
-    throw new Error(
-      'Demo registration requires explicit local/test environment and local OTP',
-    );
+  if (config.OTP_PROVIDER_MODE === 'mobizon') {
+    requireConfigured(config, 'OTP_PROVIDER_MODE=mobizon', ['MOBIZON_API_KEY']);
+    requireHttpsOutsideTests(config, appEnv, 'MOBIZON_API_URL');
+  }
   const demoStaffPassword = String(config.DEMO_STAFF_PASSWORD ?? '').trim();
   if (
-    (staticDemoOtps || demoStaffPassword) &&
+    demoStaffPassword &&
     (!['local', 'test'].includes(appEnv) ||
       (config.OTP_PROVIDER_MODE ?? 'local') !== 'local')
   )
@@ -127,35 +208,39 @@ export function validateEnvironment(config: Record<string, unknown>) {
     );
   if (demoStaffPassword && demoStaffPassword.length < 8)
     throw new Error('DEMO_STAFF_PASSWORD must contain at least 8 characters');
-  if (staticDemoOtps) {
-    const entries = staticDemoOtps.split(',').map((entry) => entry.trim());
-    const phones = new Set<string>();
-    for (const entry of entries) {
-      const match = /^(\+[1-9]\d{7,14}):(\d{6,8})$/.exec(entry);
-      if (!match || match[2].length !== Number(config.OTP_CODE_LENGTH))
-        throw new Error('DEMO_STATIC_OTP_CODES must contain phone:code pairs');
-      if (phones.has(match[1]))
-        throw new Error('DEMO_STATIC_OTP_CODES contains a duplicate phone');
-      phones.add(match[1]);
-    }
-  }
-  for (const name of ['PAYMENT_PROVIDER_MODE', 'FISCALIZATION_PROVIDER_MODE']) {
-    if (!['local', 'unconfigured'].includes(String(config[name] ?? 'local')))
-      throw new Error(`${name} must be local or unconfigured`);
-    if (appEnv === 'production' && config[name] !== 'unconfigured')
+  for (const [name, modes] of [
+    ['PAYMENT_PROVIDER_MODE', ['local', 'robokassa', 'unconfigured']],
+    ['FISCALIZATION_PROVIDER_MODE', ['local', 'unconfigured']],
+  ] as const) {
+    const mode = String(config[name] ?? 'local');
+    if (!(modes as readonly string[]).includes(mode))
+      throw new Error(`${name} must be one of: ${modes.join(', ')}`);
+    if (appEnv === 'production' && mode === 'local')
       throw new Error(`${name}=local is forbidden in production`);
   }
+  if (config.PAYMENT_PROVIDER_MODE === 'robokassa')
+    validateRobokassa(config, appEnv);
   if (
-    !['local', 'unconfigured'].includes(
+    !['local', 'yandex', 'unconfigured'].includes(
       String(config.DELIVERY_PROVIDER_MODE ?? 'local'),
     )
   )
-    throw new Error('DELIVERY_PROVIDER_MODE must be local or unconfigured');
+    throw new Error(
+      'DELIVERY_PROVIDER_MODE must be local, yandex or unconfigured',
+    );
   if (
     appEnv === 'production' &&
-    config.DELIVERY_PROVIDER_MODE !== 'unconfigured'
+    (config.DELIVERY_PROVIDER_MODE ?? 'local') === 'local'
   )
     throw new Error('DELIVERY_PROVIDER_MODE=local is forbidden in production');
+  if (config.DELIVERY_PROVIDER_MODE === 'yandex')
+    validateYandexDelivery(config, appEnv);
+  if (
+    !['true', 'false'].includes(
+      String(config.DELIVERY_AUTO_DISPATCH || 'false'),
+    )
+  )
+    throw new Error('DELIVERY_AUTO_DISPATCH must be true or false');
   if (
     !['local', 'unconfigured'].includes(
       String(config.PUSH_PROVIDER_MODE ?? 'local'),

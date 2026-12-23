@@ -114,6 +114,55 @@ describe.skipIf(!process.env.NUTRITION_TEST_DATABASE_URL)(
     afterAll(async () => {
       await db?.$disconnect();
     });
+    it('builds the same kind of plan for a visitor and stores nothing', async () => {
+      const [activity, diet, milk] = await Promise.all([
+        db.activityLevel.findUniqueOrThrow({ where: { code: 'MEDIUM' } }),
+        db.dietType.findUniqueOrThrow({ where: { code: 'BALANCED' } }),
+        db.allergen.findUniqueOrThrow({ where: { code: 'MILK' } }),
+      ]);
+      const before = [
+        await db.householdMember.count(),
+        await db.nutritionRecommendation.count(),
+        await db.staffTask.count(),
+      ];
+      const plan = await service.previewForGuest({
+        birthDate: '1990-01-01',
+        biologicalSex: 'UNSPECIFIED',
+        heightCm: 170,
+        weightKg: 70,
+        activityLevelId: activity.id,
+        sportIntensity: 'NONE',
+        sportHoursPerWeek: 0,
+        goal: 'MAINTAIN',
+        dietTypeId: diet.id,
+        allergyDeclarationStatus: 'DECLARED',
+        portionPreference: 'RECOMMENDED',
+        sportTypeIds: [],
+        allergies: [{ allergenId: milk.id }],
+        preferences: [],
+      });
+      const days = plan.menuProposal as {
+        meals: { mealId: string; mealType: string }[];
+      }[];
+      expect(days).toHaveLength(7);
+      expect(days.every((day) => day.meals.length === 3)).toBe(true);
+      const withMilk = await db.meal.count({
+        where: {
+          id: { in: days.flatMap((day) => day.meals.map((m) => m.mealId)) },
+          ingredients: {
+            some: {
+              ingredient: { allergens: { some: { allergenId: milk.id } } },
+            },
+          },
+        },
+      });
+      expect(withMilk).toBe(0);
+      expect([
+        await db.householdMember.count(),
+        await db.nutritionRecommendation.count(),
+        await db.staffTask.count(),
+      ]).toEqual(before);
+    });
     it('seeds 42 unique records and publishes a complete, repeatable per-person plan', async () => {
       expect(
         await db.meal.count({ where: { code: { startsWith: 'JTK_' } } }),
@@ -185,7 +234,11 @@ describe.skipIf(!process.env.NUTRITION_TEST_DATABASE_URL)(
         [memberId],
         start,
       );
-      const menu = await new MenuService(db, service).weekly(userId, start);
+      const menu = await new MenuService(
+        db,
+        service,
+        new CutoffService(db),
+      ).weekly(userId, start);
       expect(menu.days).toHaveLength(7);
       expect(menu.days[0].selections).toHaveLength(3);
       await db.memberProfile.update({

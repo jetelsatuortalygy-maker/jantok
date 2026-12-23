@@ -1,17 +1,16 @@
 {
-    "name": "JANTOK Preview",
-    "short_name": "JANTOK",
+    "name": "JanTok",
+    "short_name": "JanTok",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FFFFFF",
-    "theme_color": "#1E7B55",
-    "description": "Тестовая версия мобильного приложения JANTOK.",
-    "orientation": "portrait-primary",
+    "background_color": "#FAF7F0",
+    "theme_color": "#0F3D2E",
+    "description": "Готовые завтрак, обед и ужин под ваши цели и аллергии, с доставкой в Астане.",
     "prefer_related_applications": false,
     "icons": [
         {
-            "src": "jantok-mark.png",
-            "sizes": "1254x1254",
+            "src": "icon-512.png",
+            "sizes": "512x512",
             "type": "image/png"
         }
     ]

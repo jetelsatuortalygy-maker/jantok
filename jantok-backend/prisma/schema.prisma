@@ -519,6 +519,7 @@ enum ReferralStatus {
   PENDING
   QUALIFIED
   REVERSED
+  REJECTED
 
   @@map("referral_status")
 }
@@ -573,11 +574,14 @@ model User {
   lastName               String                  @map("last_name") @db.VarChar(100)
   status                 UserStatus              @default(ACTIVE)
   locale                 String                  @default("kk") @db.VarChar(5)
+  avatarKey              String?                 @map("avatar_key") @db.VarChar(255)
   createdAt              DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt              DateTime                @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt              DateTime?               @map("deleted_at") @db.Timestamptz(3)
   version                Int                     @default(0)
   household              Household?
+  coAdultAccess          HouseholdCoAdult[]      @relation("CoAdultUser")
+  coAdultInvites         HouseholdCoAdult[]      @relation("CoAdultInviter")
   sessions               UserSession[]
   deviceTokens           DeviceToken[]
   employee               Employee?
@@ -685,6 +689,7 @@ model Household {
   version               Int                         @default(0)
   owner                 User                        @relation(fields: [ownerUserId], references: [id], onDelete: Restrict)
   members               HouseholdMember[]
+  coAdults              HouseholdCoAdult[]
   addresses             HouseholdAddress[]
   quotes                PriceQuote[]
   purchases             Purchase[]
@@ -1205,6 +1210,7 @@ model Employee {
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
   user               User?              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  credential         StaffCredential?
   roles              EmployeeRole[]
   supportAssignments SupportThread[]    @relation("SupportAssignee")
   supportMessages    SupportMessage[]
@@ -1212,6 +1218,18 @@ model Employee {
   exportJobs         ExportJob[]
 
   @@map("employees")
+}
+
+/// Password for the admin panel. Separate from User.passwordHash so that a
+/// customer password never opens the admin, and never part of Employee reads.
+model StaffCredential {
+  employeeId   String   @id @map("employee_id") @db.Uuid
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@map("staff_credentials")
 }
 
 model Role {
@@ -1323,6 +1341,8 @@ model PricingRuleSet {
   secondMemberDiscountBps Int                @default(0) @map("second_member_discount_bps")
   thirdPlusDiscountBps    Int                @default(0) @map("third_plus_discount_bps")
   guestDayKzt             Int                @map("guest_day_kzt")
+  adultDailyKzt           Int                @default(3000) @map("adult_daily_kzt")
+  minorDailyKzt           Int                @default(2000) @map("minor_daily_kzt")
   effectiveFrom           DateTime?          @map("effective_from") @db.Timestamptz(3)
   createdAt               DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   quotes                  PriceQuote[]
@@ -1468,6 +1488,16 @@ model PaymentAttempt {
 
   @@index([purchaseId, status])
   @@map("payment_attempts")
+}
+
+/// Numbers for payment providers that identify a payment by an integer.
+model PaymentInvoice {
+  id             Int      @id @default(autoincrement())
+  idempotencyKey String   @unique @map("idempotency_key") @db.VarChar(160)
+  amountKzt      Int      @map("amount_kzt")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@map("payment_invoices")
 }
 
 model Subscription {
@@ -2253,6 +2283,8 @@ model Referral {
   rewardKzt            Int?           @map("reward_kzt")
   qualifiedAt          DateTime?      @map("qualified_at") @db.Timestamptz(3)
   reversedAt           DateTime?      @map("reversed_at") @db.Timestamptz(3)
+  rejectionReason      String?        @map("rejection_reason") @db.VarChar(64)
+  rejectedAt           DateTime?      @map("rejected_at") @db.Timestamptz(3)
   createdAt            DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
   referrer             User           @relation("ReferralReferrer", fields: [referrerUserId], references: [id], onDelete: Restrict)
   invitee              User           @relation("ReferralInvitee", fields: [inviteeUserId], references: [id], onDelete: Restrict)
@@ -2737,4 +2769,34 @@ model PrintDocument {
 
   @@index([type, generatedAt])
   @@map("print_documents")
+}
+
+enum CoAdultStatus {
+  INVITED
+  ACTIVE
+  REVOKED
+
+  @@map("co_adult_status")
+}
+
+/// A second adult who may view the family menu, swap meals and follow deliveries.
+/// Payment, addresses, health data edits and account actions stay with the owner.
+model HouseholdCoAdult {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId     String        @map("household_id") @db.Uuid
+  phone           String        @db.VarChar(20)
+  userId          String?       @map("user_id") @db.Uuid
+  invitedByUserId String        @map("invited_by_user_id") @db.Uuid
+  status          CoAdultStatus @default(INVITED)
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  acceptedAt      DateTime?     @map("accepted_at") @db.Timestamptz(3)
+  revokedAt       DateTime?     @map("revoked_at") @db.Timestamptz(3)
+  household       Household     @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  user            User?         @relation("CoAdultUser", fields: [userId], references: [id], onDelete: Restrict)
+  invitedBy       User          @relation("CoAdultInviter", fields: [invitedByUserId], references: [id], onDelete: Restrict)
+
+  @@index([householdId, status])
+  @@index([phone, status])
+  @@index([userId, status])
+  @@map("household_co_adults")
 }

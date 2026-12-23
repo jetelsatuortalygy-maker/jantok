@@ -6,7 +6,6 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  Optional,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Redis } from 'ioredis';
@@ -18,7 +17,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { SignJWT } from 'jose';
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { normalizeCustomerPhone } from '../../common/phone.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { REDIS } from '../../redis/redis.module.js';
 import type { AuthContext } from '../../common/auth-context.js';
@@ -30,7 +29,7 @@ import type {
 } from './auth.dto.js';
 import { OTP_PROVIDER, type OtpProvider } from './otp-provider.js';
 import { hashPassword, verifyPassword } from './password.js';
-import { DemoRegistrationService } from './demo-registration.service.js';
+import { ABSENT_PASSWORD_HASH, STAFF_AUTH_METHOD } from './staff-access.js';
 
 @Injectable()
 export class AuthService {
@@ -38,7 +37,6 @@ export class AuthService {
     private readonly prisma: PrismaService,
     @Inject(REDIS) private readonly redis: Redis,
     @Inject(OTP_PROVIDER) private readonly otpProvider: OtpProvider,
-    @Optional() private readonly demoRegistration?: DemoRegistrationService,
   ) {}
 
   private number(name: string, fallback: number) {
@@ -48,31 +46,7 @@ export class AuthService {
     return createHmac('sha256', secret).update(value).digest('hex');
   }
   private normalize(raw: string) {
-    const parsed = parsePhoneNumberFromString(raw, 'KZ');
-    if (!parsed?.isValid())
-      throw new BadRequestException({
-        code: 'INVALID_PHONE',
-        message: 'Phone must be a valid number',
-      });
-    return parsed.number;
-  }
-  private staticDemoOtp(phone: string) {
-    if (
-      !['local', 'test'].includes(process.env.APP_ENV ?? 'local') ||
-      (process.env.OTP_PROVIDER_MODE ?? 'local') !== 'local'
-    )
-      return undefined;
-    const allowed = (process.env.OTP_LOCAL_ALLOWED_PHONES ?? '')
-      .split(',')
-      .map((entry) => entry.trim());
-    if (!allowed.includes(phone)) return undefined;
-    for (const entry of (process.env.DEMO_STATIC_OTP_CODES ?? '').split(',')) {
-      const separator = entry.lastIndexOf(':');
-      if (separator < 0) continue;
-      if (entry.slice(0, separator).trim() === phone)
-        return entry.slice(separator + 1).trim();
-    }
-    return undefined;
+    return normalizeCustomerPhone(raw);
   }
   private async rateLimit(scope: string, value: string, limit: number) {
     const window = this.number('OTP_RATE_LIMIT_WINDOW_SECONDS', 3600);
@@ -92,15 +66,6 @@ export class AuthService {
 
   async requestOtp(dto: RequestOtpDto, ip: string) {
     const phone = this.normalize(dto.phone);
-    if (dto.demoSessionToken && !this.demoRegistration)
-      throw new NotFoundException();
-    const demoSession = dto.demoSessionToken
-      ? await this.demoRegistration!.validate(
-          dto.demoSessionToken,
-          phone,
-          dto.deviceId,
-        )
-      : null;
     if ((process.env.OTP_PROVIDER_MODE ?? 'local') === 'local') {
       const allowed = (process.env.OTP_LOCAL_ALLOWED_PHONES ?? '')
         .split(',')
@@ -145,9 +110,7 @@ export class AuthService {
         HttpStatus.TOO_MANY_REQUESTS,
       );
     const length = this.number('OTP_CODE_LENGTH', 6);
-    const code =
-      (demoSession ? undefined : this.staticDemoOtp(phone)) ??
-      String(randomInt(10 ** length)).padStart(length, '0');
+    const code = String(randomInt(10 ** length)).padStart(length, '0');
     const ttl = this.number('OTP_TTL_SECONDS', 300);
     const resend = this.number('OTP_RESEND_SECONDS', 60);
     const challenge = await this.prisma.$transaction(async (tx) => {
@@ -172,18 +135,20 @@ export class AuthService {
         },
       });
     });
-    await this.otpProvider.send(phone, challenge.id, code, ttl);
-    if (demoSession)
-      await this.demoRegistration!.bind(
-        dto.demoSessionToken!,
-        demoSession,
-        challenge.id,
-      );
+    try {
+      await this.otpProvider.send(phone, challenge.id, code, ttl);
+    } catch (error) {
+      // An unsent code must not hold the customer in the resend delay.
+      await this.prisma.otpChallenge.updateMany({
+        where: { id: challenge.id },
+        data: { invalidatedAt: new Date() },
+      });
+      throw error;
+    }
     return {
       challengeId: challenge.id,
       expiresInSeconds: ttl,
       resendAfterSeconds: resend,
-      ...(demoSession ? { demoCode: code } : {}),
     };
   }
 
@@ -214,113 +179,64 @@ export class AuthService {
 
   async verify(dto: VerifyOtpDto, ip: string, userAgent?: string) {
     const phone = this.normalize(dto.phone);
-    if (dto.demoSessionToken) {
-      if (!this.demoRegistration || !dto.challengeId)
-        throw new UnauthorizedException('Demo challenge is required');
-      await this.demoRegistration.validate(
-        dto.demoSessionToken,
+    await this.rateLimit(
+      'verify-phone',
+      phone,
+      this.number('OTP_VERIFY_RATE_LIMIT_PER_PHONE', 20),
+    );
+    await this.rateLimit(
+      'verify-ip',
+      ip,
+      this.number('OTP_VERIFY_RATE_LIMIT_PER_IP', 60),
+    );
+    const challenge = await this.prisma.otpChallenge.findFirst({
+      where: {
+        ...(dto.challengeId ? { id: dto.challengeId } : {}),
         phone,
-        dto.deviceId,
-        dto.challengeId,
-      );
-    }
-    const staticCode = dto.demoSessionToken
-      ? undefined
-      : this.staticDemoOtp(phone);
-    if (staticCode) {
-      await this.rateLimit('demo-verify-phone', phone, 30);
-      await this.rateLimit('demo-verify-ip', ip, 100);
-    }
-    const challenge = staticCode
-      ? null
-      : await this.prisma.otpChallenge.findFirst({
-          where: {
-            ...(dto.challengeId ? { id: dto.challengeId } : {}),
-            phone,
-            deviceId: dto.deviceId,
-            consumedAt: null,
-            invalidatedAt: null,
-          },
-          orderBy: { createdAt: 'desc' },
-        });
-    if (challenge && this.demoRegistration)
-      await this.demoRegistration.verifyBinding(
-        dto.demoSessionToken,
-        challenge.id,
-      );
+        deviceId: dto.deviceId,
+        consumedAt: null,
+        invalidatedAt: null,
+      },
+      orderBy: { createdAt: 'desc' },
+    });
     if (
-      !staticCode &&
-      (!challenge ||
-        challenge.expiresAt <= new Date() ||
-        challenge.attempts >= challenge.maxAttempts)
+      !challenge ||
+      challenge.expiresAt <= new Date() ||
+      challenge.attempts >= challenge.maxAttempts
     )
       throw new UnauthorizedException({
         code: 'OTP_INVALID_OR_EXPIRED',
         message: 'OTP is invalid or expired',
       });
-    const expected = Buffer.from(
-      staticCode ? this.hash(`${phone}:${staticCode}`) : challenge!.codeHash,
-      'hex',
-    );
+    // Reserve the attempt atomically before comparing the code, so that
+    // parallel guesses cannot all observe the same attempt counter.
+    const reserved = await this.prisma.otpChallenge.updateMany({
+      where: {
+        id: challenge.id,
+        consumedAt: null,
+        invalidatedAt: null,
+        expiresAt: { gt: new Date() },
+        attempts: { lt: challenge.maxAttempts },
+      },
+      data: { attempts: { increment: 1 } },
+    });
+    if (reserved.count !== 1)
+      throw new UnauthorizedException({
+        code: 'OTP_INVALID_OR_EXPIRED',
+        message: 'OTP is invalid or expired',
+      });
+    const expected = Buffer.from(challenge.codeHash, 'hex');
     const actual = Buffer.from(this.hash(`${phone}:${dto.code}`), 'hex');
     if (
       expected.length !== actual.length ||
       !timingSafeEqual(expected, actual)
     ) {
-      if (challenge)
-        await this.prisma.otpChallenge.update({
-          where: { id: challenge.id },
-          data: { attempts: { increment: 1 } },
-        });
       throw new UnauthorizedException({
         code: 'OTP_INVALID_OR_EXPIRED',
         message: 'OTP is invalid or expired',
       });
     }
     let user = await this.prisma.user.findUnique({ where: { phone } });
-    const staff = await this.prisma.employee.findFirst({
-      where: { phone, status: 'ACTIVE' },
-      select: { id: true },
-    });
-    if (staff && user?.passwordHash) {
-      await this.rateLimit(
-        'staff-password-phone',
-        phone,
-        this.number('STAFF_MFA_RATE_LIMIT_PER_PHONE', 10),
-      );
-      await this.rateLimit(
-        'staff-password-ip',
-        ip,
-        this.number('STAFF_MFA_RATE_LIMIT_PER_IP', 30),
-      );
-      if (dto.password)
-        throw new BadRequestException({
-          code: 'STAFF_PASSWORD_RESET_REQUIRES_REVIEW',
-          message: 'Staff password cannot be reset by SMS alone',
-        });
-      if (
-        !dto.staffPassword ||
-        !(await verifyPassword(dto.staffPassword, user.passwordHash))
-      ) {
-        if (challenge)
-          await this.prisma.otpChallenge.update({
-            where: { id: challenge.id },
-            data: { attempts: { increment: 1 } },
-          });
-        throw new UnauthorizedException({
-          code: 'STAFF_PASSWORD_REQUIRED',
-          message: 'A valid staff password is required with the OTP',
-        });
-      }
-    } else if (staff && !dto.password) {
-      throw new BadRequestException({
-        code: 'STAFF_PASSWORD_ENROLLMENT_REQUIRED',
-        message: 'Set a staff password before privileged access',
-      });
-    }
-    if (!staff && dto.staffPassword)
-      throw new BadRequestException('Staff password is only valid for staff');
-    const staffPasswordVerified = Boolean(staff && user?.passwordHash);
     if (!user && (!dto.firstName?.trim() || !dto.lastName?.trim()))
       throw new BadRequestException({
         code: 'NAMES_REQUIRED',
@@ -340,17 +256,15 @@ export class AuthService {
       ? await hashPassword(dto.password)
       : undefined;
     const result = await this.prisma.$transaction(async (tx) => {
-      if (challenge) {
-        const consumed = await tx.otpChallenge.updateMany({
-          where: { id: challenge.id, consumedAt: null, invalidatedAt: null },
-          data: { consumedAt: new Date() },
+      const consumed = await tx.otpChallenge.updateMany({
+        where: { id: challenge.id, consumedAt: null, invalidatedAt: null },
+        data: { consumedAt: new Date() },
+      });
+      if (consumed.count !== 1)
+        throw new ConflictException({
+          code: 'OTP_ALREADY_USED',
+          message: 'OTP was already used',
         });
-        if (consumed.count !== 1)
-          throw new ConflictException({
-            code: 'OTP_ALREADY_USED',
-            message: 'OTP was already used',
-          });
-      }
       user =
         user ??
         (await tx.user.create({
@@ -383,10 +297,6 @@ export class AuthService {
             referralCodeSnapshot: referralCode!,
           },
         });
-      await tx.employee.updateMany({
-        where: { phone, userId: null },
-        data: { userId: user.id, status: 'ACTIVE' },
-      });
       await tx.userSession.updateMany({
         where: {
           userId: user.id,
@@ -410,7 +320,7 @@ export class AuthService {
           deviceId: dto.deviceId,
           deviceName: dto.deviceName,
           refreshTokenHash: this.hash(refresh, process.env.JWT_REFRESH_SECRET),
-          authMethod: staffPasswordVerified ? 'PASSWORD_OTP' : 'OTP',
+          authMethod: 'OTP',
           userAgent,
           ipAddress: ip,
           expiresAt: new Date(
@@ -420,8 +330,6 @@ export class AuthService {
       });
       return { user, session, refresh };
     });
-    if (dto.demoSessionToken)
-      await this.demoRegistration!.consume(dto.demoSessionToken);
     return this.tokens(result.user, result.session.id, result.refresh);
   }
 
@@ -451,6 +359,59 @@ export class AuthService {
         code: 'USER_NOT_ACTIVE',
         message: 'User account is not active',
       });
+    return this.passwordSession(user, dto, 'PASSWORD', ip, userAgent);
+  }
+
+  /** Admin panel sign-in: phone and the password set for the employee, no SMS. */
+  async staffLogin(dto: PasswordLoginDto, ip: string, userAgent?: string) {
+    const phone = this.normalize(dto.phone);
+    // The address is checked first and has the lower limit, so one visitor
+    // cannot use up the attempts of an employee whose phone they know.
+    await this.rateLimit(
+      'staff-login-ip',
+      ip,
+      this.number('STAFF_LOGIN_RATE_LIMIT_PER_IP', 20),
+    );
+    await this.rateLimit(
+      'staff-login-phone',
+      phone,
+      this.number('STAFF_LOGIN_RATE_LIMIT_PER_PHONE', 60),
+    );
+    const employee = await this.prisma.employee.findUnique({
+      where: { phone },
+      include: { credential: true, user: true },
+    });
+    // The hash is always computed: the response time must not tell which
+    // phones belong to employees.
+    const matches = await verifyPassword(
+      dto.password,
+      employee?.credential?.passwordHash ?? ABSENT_PASSWORD_HASH,
+    );
+    if (
+      !matches ||
+      employee?.status !== 'ACTIVE' ||
+      employee.user?.status !== 'ACTIVE'
+    )
+      throw new UnauthorizedException({
+        code: 'INVALID_CREDENTIALS',
+        message: 'Phone or password is incorrect',
+      });
+    return this.passwordSession(
+      employee.user,
+      dto,
+      STAFF_AUTH_METHOD,
+      ip,
+      userAgent,
+    );
+  }
+
+  private async passwordSession(
+    user: { id: string; phone: string; firstName: string; lastName: string },
+    dto: PasswordLoginDto,
+    authMethod: string,
+    ip: string,
+    userAgent?: string,
+  ) {
     const refresh = this.newRefresh();
     const session = await this.prisma.$transaction(async (tx) => {
       await tx.userSession.updateMany({
@@ -463,7 +424,7 @@ export class AuthService {
           deviceId: dto.deviceId,
           deviceName: dto.deviceName,
           refreshTokenHash: this.hash(refresh, process.env.JWT_REFRESH_SECRET),
-          authMethod: 'PASSWORD',
+          authMethod,
           userAgent,
           ipAddress: ip,
           expiresAt: new Date(

@@ -11,22 +11,12 @@ import {
 export class RequestOtpDto {
   @IsString() @MaxLength(24) phone!: string;
   @IsString() @Length(1, 128) deviceId!: string;
-  @IsOptional() @IsString() @Length(64, 64) demoSessionToken?: string;
-}
-
-export class DemoSessionDto {
-  @IsString() @Length(1, 128) deviceId!: string;
 }
 
 export class VerifyOtpDto extends RequestOtpDto {
   @IsOptional() @IsUUID() challengeId?: string;
   @IsString() @Length(4, 10) code!: string;
   @IsOptional() @IsString() @MinLength(8) @MaxLength(128) password?: string;
-  @IsOptional()
-  @IsString()
-  @MinLength(8)
-  @MaxLength(128)
-  staffPassword?: string;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) firstName?: string;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) lastName?: string;
   @IsOptional() @IsString() @MaxLength(160) deviceName?: string;

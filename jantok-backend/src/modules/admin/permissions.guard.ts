@@ -8,6 +8,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../database/prisma.service.js';
 import type { AuthContext } from '../../common/auth-context.js';
+import { STAFF_AUTH_METHOD } from '../auth/staff-access.js';
 export const REQUIRED_PERMISSION = 'requiredPermission';
 export const RequirePermission = (permission: string) =>
   SetMetadata(REQUIRED_PERMISSION, permission);
@@ -30,10 +31,10 @@ export class PermissionsGuard implements CanActivate {
       where: { id: auth.sessionId },
       select: { authMethod: true },
     });
-    if (session?.authMethod !== 'PASSWORD_OTP')
+    if (session?.authMethod !== STAFF_AUTH_METHOD)
       throw new ForbiddenException({
-        code: 'STAFF_MFA_REQUIRED',
-        message: 'Staff access requires password and OTP in the same session',
+        code: 'STAFF_LOGIN_REQUIRED',
+        message: 'Sign in with the staff password',
       });
     const employee = await this.prisma.employee.findFirst({
       where: {

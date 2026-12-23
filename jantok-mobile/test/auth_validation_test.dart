@@ -36,8 +36,10 @@ void main() {
     testWidgets('empty phone shows localized guidance before login in $code', (
       tester,
     ) async {
-      await tester.binding.setSurfaceSize(const Size(390, 844));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+      tester.view
+        ..physicalSize = const Size(390, 1400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
@@ -49,7 +51,17 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final button = find.byType(FilledButton).first;
+      await tester.tap(find.byKey(const ValueKey('main-nav-3')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.widgetWithText(OutlinedButton, switch (code) {
+          'ru' => 'Войти',
+          'kk' => 'Кіру',
+          _ => 'Sign in',
+        }),
+      );
+      await tester.pumpAndSettle();
+      final button = find.byType(FilledButton);
       await tester.ensureVisible(button);
       await tester.tap(button);
       await tester.pumpAndSettle();

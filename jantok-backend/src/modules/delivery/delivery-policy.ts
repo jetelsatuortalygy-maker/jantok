@@ -73,6 +73,25 @@ export const DAILY_FULFILLMENT_TRANSITIONS: readonly TransitionRule[] = [
     actors: ['DELIVERY_PROVIDER', 'STAFF'],
     retryable: true,
   },
+  // Staff close deliveries whose courier was called outside the API.
+  ...[
+    s.DELIVERY_CREATED,
+    s.COURIER_ASSIGNED,
+    s.COURIER_PICKED_UP,
+    s.ON_THE_WAY,
+  ].map((from) => ({
+    from,
+    to: s.DELIVERED,
+    actors: ['STAFF'] as const,
+    retryable: true,
+  })),
+  // No courier came: the packed order waits for another one.
+  ...[s.DELIVERY_CREATED, s.COURIER_ASSIGNED].map((from) => ({
+    from,
+    to: s.READY,
+    actors: ['SYSTEM'] as const,
+    retryable: true,
+  })),
   {
     from: s.COURIER_ASSIGNED,
     to: s.NO_ANSWER,
@@ -168,6 +187,9 @@ export function transitionRule(
 export function mapProviderStatus(status: string) {
   const normalized = status.toLowerCase();
   const mapping: Record<string, DailyFulfillmentStatus | undefined> = {
+    new: s.DELIVERY_CREATED,
+    estimating: s.DELIVERY_CREATED,
+    ready_for_approval: s.DELIVERY_CREATED,
     accepted: s.DELIVERY_CREATED,
     performer_lookup: s.DELIVERY_CREATED,
     performer_draft: s.DELIVERY_CREATED,
@@ -180,6 +202,17 @@ export function mapProviderStatus(status: string) {
     delivered: s.DELIVERED,
     delivered_finish: s.DELIVERED,
     failed: s.DELIVERY_FAILED,
+    estimating_failed: s.DELIVERY_FAILED,
+    performer_not_found: s.DELIVERY_FAILED,
+    cancelled: s.DELIVERY_FAILED,
+    cancelled_with_payment: s.DELIVERY_FAILED,
+    cancelled_by_taxi: s.DELIVERY_FAILED,
+    cancelled_with_items_on_hands: s.DELIVERY_FAILED,
+    returning: s.DELIVERY_FAILED,
+    return_arrived: s.DELIVERY_FAILED,
+    ready_for_return_confirmation: s.DELIVERY_FAILED,
+    returned: s.DELIVERY_FAILED,
+    returned_finish: s.DELIVERY_FAILED,
   };
   return mapping[normalized];
 }

@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   ConflictException,
   Inject,
@@ -14,6 +15,8 @@ import {
 import { PrismaService } from '../../database/prisma.service.js';
 import {
   DELIVERY_PROVIDER,
+  DeliveryProviderError,
+  isPlaceholderPoint,
   type DeliveryCreateRequest,
   type DeliveryProvider,
   type ProviderDeliveryStatus,
@@ -43,6 +46,28 @@ type AddressSnapshot = {
   deliverySlotId?: string | null;
 };
 type SlotSnapshot = { startMinutes: number; endMinutes: number; code: string };
+
+/** A courier link pasted by staff, without a provider order behind it. */
+export const MANUAL_DELIVERY = 'MANUAL';
+
+/** The courier has not taken the parcel, so another one may be called. */
+export const beforePickup: readonly DailyFulfillmentStatus[] = [
+  DailyFulfillmentStatus.DELIVERY_CREATED,
+  DailyFulfillmentStatus.COURIER_ASSIGNED,
+];
+
+const dispatchInclude = {
+  deliveryAttempts: { orderBy: { attemptNumber: 'desc' } },
+  household: {
+    select: {
+      owner: { select: { firstName: true, lastName: true, phone: true } },
+    },
+  },
+  _count: { select: { mealOrders: true } },
+} satisfies Prisma.DailyFulfillmentInclude;
+type DispatchFulfillment = Prisma.DailyFulfillmentGetPayload<{
+  include: typeof dispatchInclude;
+}>;
 
 const providerProgress = [
   DailyFulfillmentStatus.READY,
@@ -224,6 +249,12 @@ export class DeliveryService {
           reason: dto.reason,
         },
       });
+      if (isFinalFulfillmentStatus(dto.to))
+        // Provider attempts are closed by polling; a pasted link has no poll.
+        await tx.deliveryAttempt.updateMany({
+          where: { fulfillmentId, provider: MANUAL_DELIVERY, terminalAt: null },
+          data: { status: this.attemptStatus(dto.to), terminalAt: new Date() },
+        });
       if (dto.to === DailyFulfillmentStatus.DELIVERED) {
         await this.completeAddons(tx, current.serviceDayId);
         await tx.subscriptionServiceDay.update({
@@ -264,22 +295,33 @@ export class DeliveryService {
   async runMaintenance(now = new Date()) {
     const generated = await this.generateMissing();
     const finalized = await this.finalizeDue(now);
-    const jobs = await this.prisma.deliveryJob.findMany({
-      where: {
-        status: { in: [DeliveryJobStatus.SCHEDULED, DeliveryJobStatus.RETRY] },
-        dispatchAt: { lte: now },
-        OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
-      },
-      select: { id: true },
-      orderBy: { dispatchAt: 'asc' },
-      take: 50,
-    });
+    const jobs = !this.autoDispatch()
+      ? []
+      : await this.prisma.deliveryJob.findMany({
+          where: {
+            status: {
+              in: [DeliveryJobStatus.SCHEDULED, DeliveryJobStatus.RETRY],
+            },
+            dispatchAt: { lte: now },
+            OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
+          },
+          select: { id: true },
+          orderBy: { dispatchAt: 'asc' },
+          take: 50,
+        });
     let processed = 0;
     for (const job of jobs) {
       if (await this.processJob(job.id, now)) processed += 1;
     }
     const reconciled = await this.reconcileActive(now);
     return { ...generated, finalized, processed, reconciled };
+  }
+
+  autoDispatch() {
+    return (
+      !this.provider.manualDispatchByDefault ||
+      process.env.DELIVERY_AUTO_DISPATCH === 'true'
+    );
   }
 
   async finalizeDue(now = new Date()) {
@@ -339,9 +381,79 @@ export class DeliveryService {
       },
     });
     if (claimed.count !== 1) return false;
+    return (await this.dispatch(jobId, now)) === null;
+  }
+
+  /** Calls a courier for a READY order right now, on a staff command. */
+  async dispatchNow(fulfillmentId: string, actorUserId: string) {
+    const now = new Date();
+    const fulfillment = await this.prisma.dailyFulfillment.findUnique({
+      where: { id: fulfillmentId },
+    });
+    if (!fulfillment) throw new NotFoundException('Daily order not found');
+    if (fulfillment.status !== DailyFulfillmentStatus.READY)
+      throw new ConflictException({
+        code: 'DAILY_ORDER_NOT_READY',
+        message:
+          'Курьера можно вызвать, когда заказ в статусе «Готов к передаче».',
+      });
+    const job = await this.prisma.deliveryJob.upsert({
+      where: { fulfillmentId },
+      create: {
+        fulfillmentId,
+        idempotencyKey: `delivery:create:${fulfillmentId}:1`,
+        dispatchAt: fulfillment.dispatchAt,
+      },
+      update: {},
+    });
+    // Two clicks, or a click and the worker, must not call two couriers.
+    const claimed = await this.prisma.deliveryJob.updateMany({
+      where: {
+        id: job.id,
+        OR: [
+          { status: { not: DeliveryJobStatus.PROCESSING } },
+          { lockedAt: { lt: new Date(now.getTime() - 5 * 60_000) } },
+        ],
+      },
+      data: {
+        status: DeliveryJobStatus.PROCESSING,
+        lockedAt: now,
+        attempts: { increment: 1 },
+      },
+    });
+    if (claimed.count !== 1)
+      throw new ConflictException({
+        code: 'COURIER_ORDER_IN_PROGRESS',
+        message: 'Курьера по этому заказу уже вызывают.',
+      });
+    const failure = await this.dispatch(job.id, now, actorUserId);
+    if (failure)
+      throw new BadGatewayException({
+        code: 'COURIER_ORDER_FAILED',
+        message: failure,
+      });
+  }
+
+  async quote(fulfillmentId: string) {
+    const fulfillment = await this.prisma.dailyFulfillment.findUnique({
+      where: { id: fulfillmentId },
+      include: dispatchInclude,
+    });
+    if (!fulfillment) throw new NotFoundException('Daily order not found');
+    return this.provider.calculateDelivery(
+      this.providerRequest(fulfillment, `quote:${fulfillmentId}`),
+    );
+  }
+
+  /** Returns null on success, otherwise the reason. */
+  private async dispatch(
+    jobId: string,
+    now: Date,
+    actorUserId?: string,
+  ): Promise<string | null> {
     const job = await this.prisma.deliveryJob.findUniqueOrThrow({
       where: { id: jobId },
-      include: { fulfillment: { include: { deliveryAttempts: true } } },
+      include: { fulfillment: { include: dispatchInclude } },
     });
     if (job.fulfillment.status !== DailyFulfillmentStatus.READY) {
       await this.prisma.deliveryJob.update({
@@ -349,9 +461,10 @@ export class DeliveryService {
         data: {
           status: DeliveryJobStatus.CANCELLED,
           lastError: 'Fulfillment is no longer READY',
+          lockedAt: null,
         },
       });
-      return false;
+      return 'Заказ уже не в статусе «Готов к передаче».';
     }
     try {
       await this.prisma.$transaction((tx) =>
@@ -378,35 +491,57 @@ export class DeliveryService {
           },
         });
       });
-      return false;
+      return 'Заказ остановлен проверкой аллергий. Нужна ручная проверка состава.';
     }
-    const active = job.fulfillment.deliveryAttempts.find(
-      (attempt) => !attempt.terminalAt,
+    const attempts = job.fulfillment.deliveryAttempts;
+    // An unfinished attempt keeps its key: after a timeout the provider must
+    // return the same order instead of creating a second one.
+    let attempt = attempts.find(
+      (item) => !item.terminalAt && item.provider === this.provider.name,
     );
-    const request = this.providerRequest(job.fulfillment, job.idempotencyKey);
+    const attemptNumber =
+      attempt?.attemptNumber ?? (attempts[0]?.attemptNumber ?? 0) + 1;
+    const request = this.providerRequest(
+      job.fulfillment,
+      attempt?.idempotencyKey ??
+        `delivery:create:${job.fulfillmentId}:${attemptNumber}`,
+    );
     try {
-      const attempt =
-        active ??
-        (await this.prisma.deliveryAttempt.create({
+      const quote = await this.provider.calculateDelivery(request);
+      if (!attempt) {
+        const { recipient: _recipient, ...snapshot } = request;
+        attempt = await this.prisma.deliveryAttempt.create({
           data: {
             fulfillmentId: job.fulfillmentId,
-            attemptNumber: 1,
+            attemptNumber,
             provider: this.provider.name,
-            idempotencyKey: job.idempotencyKey,
-            requestSnapshot: request as unknown as Prisma.InputJsonValue,
+            idempotencyKey: request.idempotencyKey,
+            requestSnapshot: snapshot as unknown as Prisma.InputJsonValue,
           },
-        }));
-      await this.provider.calculateDelivery(request);
+        });
+      }
+      const attemptId = attempt.id;
       const result = await this.provider.createDelivery(request);
+      if (result.reorderable)
+        throw new DeliveryProviderError(
+          result.error ?? 'Служба доставки отклонила заказ.',
+          result.status,
+          true,
+        );
       await this.prisma.$transaction(async (tx) => {
         await tx.deliveryAttempt.update({
-          where: { id: attempt.id },
+          where: { id: attemptId },
           data: {
             providerReference: result.providerReference,
             providerStatus: result.status,
             providerUpdatedAt: new Date(result.updatedAt),
             status: DeliveryAttemptStatus.CREATED,
-            responseSnapshot: (result.raw ?? {}) as Prisma.InputJsonValue,
+            responseSnapshot: {
+              price: quote.price,
+              currency: quote.currency,
+              ...result.raw,
+              error: result.error,
+            } as Prisma.InputJsonValue,
           },
         });
         const current = await tx.dailyFulfillment.findUniqueOrThrow({
@@ -423,12 +558,15 @@ export class DeliveryService {
           await tx.dailyFulfillmentEvent.create({
             data: {
               fulfillmentId: current.id,
-              idempotencyKey: `${job.idempotencyKey}:created`,
+              idempotencyKey: `${request.idempotencyKey}:created`,
               type: 'STATUS_TRANSITION',
               fromStatus: current.status,
               toStatus: DailyFulfillmentStatus.DELIVERY_CREATED,
-              actorType: 'SYSTEM',
-              reason: 'Scheduled provider delivery created',
+              actorType: actorUserId ? 'STAFF' : 'SYSTEM',
+              actorUserId,
+              reason: actorUserId
+                ? 'Курьер заказан из админки'
+                : 'Scheduled provider delivery created',
             },
           });
         }
@@ -441,8 +579,18 @@ export class DeliveryService {
           },
         });
       });
-      return true;
+      return null;
     } catch (error) {
+      if (attempt && error instanceof DeliveryProviderError && error.definitive)
+        // Nothing was ordered: the next try is a new order with a new key.
+        await this.prisma.deliveryAttempt.updateMany({
+          where: { id: attempt.id, providerReference: null },
+          data: {
+            status: DeliveryAttemptStatus.FAILED,
+            terminalAt: now,
+            responseSnapshot: { error: error.message },
+          },
+        });
       const message =
         error instanceof Error
           ? error.message.slice(0, 500)
@@ -467,14 +615,21 @@ export class DeliveryService {
           lockedAt: null,
         },
       });
-      return false;
+      return error instanceof DeliveryProviderError
+        ? message
+        : 'Не удалось вызвать курьера. Повторите попытку.';
     }
   }
 
   async reconcileActive(now = new Date()) {
     const settings = await this.zone.settings();
     const attempts = await this.prisma.deliveryAttempt.findMany({
-      where: { terminalAt: null, providerReference: { not: null } },
+      where: {
+        terminalAt: null,
+        providerReference: { not: null },
+        // References of another provider mean nothing to this one.
+        provider: this.provider.name,
+      },
       take: 100,
       orderBy: { updatedAt: 'asc' },
     });
@@ -490,6 +645,10 @@ export class DeliveryService {
           result,
           now,
         );
+        if (result.terminal) {
+          count += 1;
+          continue;
+        }
         const [courier, tracking, eta] = await Promise.all([
           settings.courierPhoneEnabled || settings.courierLocationEnabled
             ? this.provider.getCourier(attempt.providerReference!)
@@ -513,11 +672,26 @@ export class DeliveryService {
             etaSnapshot: eta
               ? (eta as unknown as Prisma.InputJsonValue)
               : undefined,
+            responseSnapshot: {
+              ...(attempt.responseSnapshot as Prisma.JsonObject | null),
+              ...result.raw,
+              error: result.error,
+            } as Prisma.InputJsonValue,
           },
         });
         count += 1;
-      } catch {
+      } catch (error) {
         // A later run retries reconciliation; never create another courier here.
+        if (error instanceof DeliveryProviderError)
+          await this.prisma.deliveryAttempt.update({
+            where: { id: attempt.id },
+            data: {
+              responseSnapshot: {
+                ...(attempt.responseSnapshot as Prisma.JsonObject | null),
+                error: error.message,
+              },
+            },
+          });
       }
     }
     return count;
@@ -567,10 +741,7 @@ export class DeliveryService {
         attempt.providerUpdatedAt && updatedAt < attempt.providerUpdatedAt,
       );
       const target = mapProviderStatus(result.status);
-      const ignored =
-        stale ||
-        !target ||
-        isFinalFulfillmentStatus(attempt.fulfillment.status);
+      const ignored = stale || !target;
       await tx.deliveryProviderEvent.create({
         data: {
           deliveryAttemptId: attempt.id,
@@ -594,8 +765,26 @@ export class DeliveryService {
           providerUpdatedAt: updatedAt,
           status: this.attemptStatus(target!),
           terminalAt: result.terminal ? now : null,
+          responseSnapshot: {
+            ...(attempt.responseSnapshot as Prisma.JsonObject | null),
+            ...result.raw,
+            error: result.error,
+          } as Prisma.InputJsonValue,
         },
       });
+      // The parcel is still in the kitchen: give it back for another courier.
+      if (
+        result.reorderable &&
+        beforePickup.includes(attempt.fulfillment.status)
+      ) {
+        await this.releaseToReady(tx, attempt.fulfillment, {
+          idempotencyKey: `courier:released:${attempt.id}`,
+          reason: result.error ?? 'Служба доставки не нашла курьера',
+        });
+        return { duplicate: false, result: 'PROCESSED' };
+      }
+      if (isFinalFulfillmentStatus(attempt.fulfillment.status))
+        return { duplicate: false, result: 'PROCESSED' };
       await this.advanceProviderState(
         tx,
         attempt.fulfillment,
@@ -603,6 +792,43 @@ export class DeliveryService {
         eventId,
       );
       return { duplicate: false, result: 'PROCESSED' };
+    });
+  }
+
+  /** Returns an order without a courier to "ready for handover". */
+  async releaseToReady(
+    tx: Prisma.TransactionClient,
+    fulfillment: { id: string; status: DailyFulfillmentStatus },
+    event: { idempotencyKey: string; reason: string; actorUserId?: string },
+  ) {
+    const changed = await tx.dailyFulfillment.updateMany({
+      where: { id: fulfillment.id, status: fulfillment.status },
+      data: {
+        status: DailyFulfillmentStatus.READY,
+        version: { increment: 1 },
+      },
+    });
+    if (changed.count !== 1)
+      throw new ConflictException({
+        code: 'STALE_DAILY_ORDER_VERSION',
+        message: 'Concurrent update detected',
+      });
+    await tx.dailyFulfillmentEvent.create({
+      data: {
+        fulfillmentId: fulfillment.id,
+        idempotencyKey: event.idempotencyKey,
+        type: 'COURIER_RELEASED',
+        fromStatus: fulfillment.status,
+        toStatus: DailyFulfillmentStatus.READY,
+        actorType: event.actorUserId ? 'STAFF' : 'DELIVERY_PROVIDER',
+        actorUserId: event.actorUserId,
+        reason: event.reason.slice(0, 500),
+      },
+    });
+    // The worker must not call the next courier by itself.
+    await tx.deliveryJob.updateMany({
+      where: { fulfillmentId: fulfillment.id },
+      data: { status: DeliveryJobStatus.CANCELLED, lockedAt: null },
     });
   }
 
@@ -731,12 +957,15 @@ export class DeliveryService {
     const fulfillment = await this.prisma.dailyFulfillment.findFirst({
       where: { id: fulfillmentId, household: { ownerUserId: userId } },
       include: {
-        deliveryAttempts: { orderBy: { attemptNumber: 'desc' }, take: 1 },
+        deliveryAttempts: { orderBy: { attemptNumber: 'desc' } },
       },
     });
     if (!fulfillment) throw new NotFoundException('Daily order not found');
     const settings = await this.zone.settings();
-    const attempt = fulfillment.deliveryAttempts[0];
+    // A courier who dropped the order must not stay on the customer's screen.
+    const attempt = fulfillment.deliveryAttempts.find(
+      (item) => !['FAILED', 'CANCELLED'].includes(item.status),
+    );
     return {
       id: fulfillment.id,
       serviceDate: fulfillment.serviceDate,
@@ -885,11 +1114,7 @@ export class DeliveryService {
   }
 
   private providerRequest(
-    fulfillment: {
-      addressSnapshot: Prisma.JsonValue;
-      dispatchAt: Date;
-      id: string;
-    },
+    fulfillment: DispatchFulfillment,
     idempotencyKey: string,
   ): DeliveryCreateRequest {
     const address = fulfillment.addressSnapshot as AddressSnapshot;
@@ -899,15 +1124,31 @@ export class DeliveryService {
     const pickupLatitude = Number(
       process.env.DELIVERY_PICKUP_LATITUDE ?? '51.1282',
     );
+    const owner = fulfillment.household.owner;
+    const orderNumber = fulfillment.id.slice(0, 8);
     return {
       idempotencyKey,
+      orderNumber,
+      rations: Math.max(1, fulfillment._count.mealOrders),
+      recipient: {
+        name:
+          [owner.firstName, owner.lastName].filter(Boolean).join(' ') ||
+          'Получатель',
+        phone: owner.phone,
+      },
       due: fulfillment.dispatchAt.toISOString(),
       pickup: {
         coordinates: [pickupLongitude, pickupLatitude],
         address: process.env.DELIVERY_PICKUP_ADDRESS ?? 'JANTOK DEMO KITCHEN',
       },
       destination: {
-        coordinates: [Number(address.longitude), Number(address.latitude)],
+        // The placeholder would send every courier to the city centre.
+        coordinates: isPlaceholderPoint(
+          Number(address.longitude),
+          Number(address.latitude),
+        )
+          ? undefined
+          : [Number(address.longitude), Number(address.latitude)],
         address: address.streetAddress,
         entrance: address.entrance ?? undefined,
         floor: address.floor ?? undefined,
@@ -915,7 +1156,7 @@ export class DeliveryService {
         intercom: address.intercom ?? undefined,
         instructions: address.deliveryInstructions ?? undefined,
       },
-      comment: `JANTOK daily order ${fulfillment.id}`,
+      comment: `JanTok, готовая еда, заказ ${orderNumber}`,
     };
   }
 

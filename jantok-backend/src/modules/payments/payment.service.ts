@@ -23,6 +23,8 @@ import {
 import { PrismaService } from '../../database/prisma.service.js';
 import type {
   AdminRefundDto,
+  ConfirmPaidQuoteDto,
+  ConfirmRefundDto,
   ConfigureAutoRenewDto,
   PaymentCheckoutDto,
   RefundRequestDto,
@@ -36,11 +38,15 @@ import {
   PAYMENT_PROVIDER,
   type PaymentProvider,
   type ProviderPayment,
+  type ProviderRefund,
 } from './payment-provider.js';
 import { calculateStandardRefund, renewalSchedule } from './payment-policy.js';
 import { LoyaltyService } from '../loyalty/loyalty.service.js';
 import { NutritionService } from '../nutrition/nutrition.service.js';
-import { subscriptionSummary } from '../subscriptions/calendar-policy.js';
+import {
+  savedSchedule,
+  subscriptionSummary,
+} from '../subscriptions/calendar-policy.js';
 import type {
   RecurringAddonDto,
   RecurringAddonRefundDto,
@@ -60,6 +66,18 @@ const providerStatus = (status: ProviderPayment['status']) =>
     UNKNOWN: PaymentAttemptStatus.UNKNOWN,
   })[status];
 
+/** Provider code of money that staff received without the payment page. */
+const STAFF_PAYMENT = 'STAFF';
+
+type QuoteInput = {
+  memberIds: string[];
+  cutoffPolicyVersion: number;
+  planDays?: number;
+  planRefs?: Parameters<NutritionService['validatePlanForPurchase']>[4];
+  /** Meal days picked by the customer; absent for the 30-day subscription. */
+  serviceDates?: string[];
+};
+
 @Injectable()
 export class PaymentService {
   constructor(
@@ -70,6 +88,15 @@ export class PaymentService {
     private readonly loyalty: LoyaltyService,
     private readonly nutrition: NutritionService,
   ) {}
+
+  /** The simulator takes no money, so it works only outside production. */
+  private canCharge() {
+    return (
+      this.provider.code !== 'UNCONFIGURED' &&
+      (this.provider.code !== 'LOCAL_SIMULATOR' ||
+        ['local', 'test'].includes(process.env.APP_ENV ?? 'local'))
+    );
+  }
 
   async captureDemoChangePayment(chargeId: string, amountKzt: number) {
     if (
@@ -134,10 +161,7 @@ export class PaymentService {
       return plan;
     if (plan.cashKzt === 0)
       return this.loyalty.finalizeRecurringAddon(plan.id, now);
-    if (
-      !['local', 'test'].includes(process.env.APP_ENV ?? 'local') ||
-      this.provider.code === 'UNCONFIGURED'
-    )
+    if (!this.canCharge())
       throw new UnprocessableEntityException({
         code: 'PAYMENT_PROVIDER_NOT_CONFIGURED',
         message: 'Production payment provider is not configured',
@@ -170,7 +194,10 @@ export class PaymentService {
         action: 'WAIT_FOR_RECONCILIATION',
       };
     }
-    return this.loyalty.recordAddonPayment(plan.id, result);
+    const recorded = await this.loyalty.recordAddonPayment(plan.id, result);
+    return result.checkoutUrl
+      ? { ...recorded, checkoutUrl: result.checkoutUrl }
+      : recorded;
   }
 
   async refundRecurringAddon(userId: string, dto: RecurringAddonRefundDto) {
@@ -453,27 +480,26 @@ export class PaymentService {
         code: 'QUOTE_EXPIRED',
         message: 'Quote payment deadline has passed',
       });
-    if (
-      quote.cashKzt > 0 &&
-      (!['local', 'test'].includes(process.env.APP_ENV ?? 'local') ||
-        this.provider.code === 'UNCONFIGURED')
-    )
+    if (quote.cashKzt > 0 && !this.canCharge())
       throw new UnprocessableEntityException({
         code: 'PAYMENT_PROVIDER_NOT_CONFIGURED',
         message: 'Production payment provider is not configured',
       });
 
-    const planInput = quote.inputSnapshot as {
-      memberIds: string[];
-      planRefs?: Parameters<NutritionService['validatePlanForPurchase']>[4];
-    };
+    if (dto.autoRenew && savedSchedule(quote.breakdownSnapshot))
+      throw new UnprocessableEntityException({
+        code: 'RENEWAL_NOT_AVAILABLE',
+        message: 'Payment per day has no automatic renewal',
+      });
+    const planInput = quote.inputSnapshot as unknown as QuoteInput;
     await this.nutrition.validatePlanForPurchase(
       userId,
       planInput.memberIds,
       dayString(quote.startDate),
-      quote.serviceDayCount,
+      planInput.planDays ?? quote.serviceDayCount,
       planInput.planRefs,
     );
+    await this.closeUnpaidPurchases(quote.householdId);
     const purchase = await this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`checkout:${quote.householdId}`}, 0))`;
       const retried = await tx.purchase.findUnique({
@@ -487,31 +513,7 @@ export class PaymentService {
           throw new ConflictException('Idempotency key reused');
         return retried;
       }
-      const overlapping = await tx.purchase.findFirst({
-        where: {
-          householdId: quote.householdId,
-          status: { in: [PurchaseStatus.PENDING, PurchaseStatus.PAID] },
-          OR: [
-            { subscription: null },
-            {
-              subscription: {
-                status: {
-                  in: [
-                    SubscriptionStatus.PENDING_PAYMENT,
-                    SubscriptionStatus.ACTIVE,
-                    SubscriptionStatus.PAUSED,
-                  ],
-                },
-              },
-            },
-          ],
-        },
-      });
-      if (overlapping)
-        throw new ConflictException({
-          code: 'OVERLAPPING_PURCHASE_EXISTS',
-          message: 'A payment or active subscription already exists',
-        });
+      await this.assertNoOpenPurchase(tx, quote.householdId);
       const created = await tx.purchase.create({
         data: {
           householdId: quote.householdId,
@@ -636,6 +638,231 @@ export class PaymentService {
     };
   }
 
+  /**
+   * Staff received the money outside the payment page (transfer, cash) and
+   * start exactly what the customer asked for: same days, address and price.
+   */
+  async confirmPaidQuote(
+    actorUserId: string,
+    quoteId: string,
+    dto: ConfirmPaidQuoteDto,
+    now = new Date(),
+  ) {
+    const employee = await this.prisma.employee.findFirstOrThrow({
+      where: { userId: actorUserId, status: 'ACTIVE' },
+    });
+    const quote = await this.prisma.priceQuote.findUnique({
+      where: { id: quoteId },
+      include: {
+        household: true,
+        purchase: { include: { attempts: true, subscription: true } },
+      },
+    });
+    if (!quote) throw new NotFoundException('Quote not found');
+    if (dto.amountKzt !== quote.cashKzt)
+      throw new UnprocessableEntityException({
+        code: 'PAYMENT_AMOUNT_MISMATCH',
+        message: `The request is for ${quote.cashKzt} KZT`,
+      });
+    if (quote.purchase?.subscription)
+      return this.subscriptionResult(quote.purchase.id);
+    const received = quote.purchase?.attempts.some(
+      (item) => item.status === PaymentAttemptStatus.CAPTURED,
+    );
+    if (quote.purchase && received)
+      return this.activatePurchase(quote.purchase.id, actorUserId, false, now);
+    if (quote.purchase)
+      throw new ConflictException({
+        code: 'ONLINE_PAYMENT_STARTED',
+        message: 'The customer is paying this request online',
+      });
+    if (quote.status !== QuoteStatus.ACTIVE || now >= quote.expiresAt)
+      throw new UnprocessableEntityException({
+        code: 'QUOTE_EXPIRED',
+        message: 'The start date has passed; the customer needs a new request',
+      });
+    const input = quote.inputSnapshot as unknown as QuoteInput;
+    await this.nutrition.validatePlanForPurchase(
+      quote.household.ownerUserId,
+      input.memberIds,
+      dayString(quote.startDate),
+      input.planDays ?? quote.serviceDayCount,
+      input.planRefs,
+    );
+    await this.closeUnpaidPurchases(quote.householdId);
+    const reference = dto.reference?.trim() || null;
+    const purchase = await this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`checkout:${quote.householdId}`}, 0))`;
+      await this.assertNoOpenPurchase(tx, quote.householdId);
+      const created = await tx.purchase.create({
+        data: {
+          householdId: quote.householdId,
+          quoteId,
+          idempotencyKey: `staff-payment:${quoteId}`,
+          cashKzt: quote.cashKzt,
+          bonusKzt: quote.bonusKzt,
+          attempts: {
+            create: {
+              idempotencyKey: `payment:staff:${quoteId}`,
+              provider: STAFF_PAYMENT,
+              providerReference: `staff:${quoteId}`,
+              providerEventTime: now,
+              amountKzt: quote.cashKzt,
+              status: PaymentAttemptStatus.CAPTURED,
+              authoritativeAt: now,
+              responseSnapshot: {
+                reference,
+                confirmedByEmployeeId: employee.id,
+              },
+            },
+          },
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId,
+          actorEmployeeId: employee.id,
+          action: 'payment.confirm',
+          entityType: 'Purchase',
+          entityId: created.id,
+          newValues: { quoteId, amountKzt: quote.cashKzt, reference },
+          reason: 'Money received outside the payment page',
+          requestId: `payment-confirm:${quoteId}`,
+        },
+      });
+      return created;
+    });
+    return this.activatePurchase(purchase.id, actorUserId, false, now);
+  }
+
+  private async assertNoOpenPurchase(
+    tx: Prisma.TransactionClient,
+    householdId: string,
+  ) {
+    const overlapping = await tx.purchase.findFirst({
+      where: {
+        householdId,
+        status: { in: [PurchaseStatus.PENDING, PurchaseStatus.PAID] },
+        OR: [
+          { subscription: null },
+          {
+            subscription: {
+              status: {
+                in: [
+                  SubscriptionStatus.PENDING_PAYMENT,
+                  SubscriptionStatus.ACTIVE,
+                  SubscriptionStatus.PAUSED,
+                ],
+              },
+            },
+          },
+        ],
+      },
+    });
+    if (overlapping)
+      throw new ConflictException({
+        code: 'OVERLAPPING_PURCHASE_EXISTS',
+        message: 'A payment or active subscription already exists',
+      });
+  }
+
+  /**
+   * A customer may leave the payment page and come back with another date or
+   * address. The unpaid purchase is closed so that it does not block the new
+   * one; money that still arrives for it is handled by settleCapture.
+   */
+  private async closeUnpaidPurchases(householdId: string) {
+    const unpaid = await this.prisma.purchase.findMany({
+      where: {
+        householdId,
+        status: PurchaseStatus.PENDING,
+        subscription: null,
+        renewalOfSubscriptionId: null,
+        cashKzt: { gt: 0 },
+        attempts: {
+          some: { providerReference: { not: null } },
+          every: {
+            status: {
+              in: [
+                PaymentAttemptStatus.REQUIRES_ACTION,
+                PaymentAttemptStatus.CANCELLED,
+                PaymentAttemptStatus.FAILED,
+              ],
+            },
+          },
+        },
+      },
+      select: { id: true, quoteId: true },
+    });
+    for (const purchase of unpaid) {
+      const current = await this.reconcilePurchase(purchase.id);
+      if (
+        !['REQUIRES_ACTION', 'CANCELLED', 'FAILED'].includes(
+          String(current.status),
+        )
+      )
+        continue;
+      await this.prisma.$transaction(async (tx) => {
+        const closed = await tx.purchase.updateMany({
+          where: {
+            id: purchase.id,
+            status: PurchaseStatus.PENDING,
+            attempts: { none: { status: PaymentAttemptStatus.CAPTURED } },
+          },
+          data: { status: PurchaseStatus.CANCELLED },
+        });
+        if (closed.count)
+          await tx.priceQuote.update({
+            where: { id: purchase.quoteId },
+            data: { status: QuoteStatus.CANCELLED },
+          });
+      });
+    }
+  }
+
+  /**
+   * Starts the subscription for received money. When the household already has
+   * a subscription, the second payment is put into the refund queue instead.
+   */
+  private async settleCapture(
+    purchaseId: string,
+    autoRenew: boolean,
+    paidAt: Date,
+  ) {
+    const purchase = await this.prisma.purchase.findUniqueOrThrow({
+      where: { id: purchaseId },
+      include: { subscription: true, household: true },
+    });
+    if (
+      !purchase.subscription &&
+      purchase.status === PurchaseStatus.CANCELLED
+    ) {
+      const other = await this.prisma.subscription.findFirst({
+        where: {
+          householdId: purchase.householdId,
+          status: {
+            in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAUSED],
+          },
+        },
+      });
+      if (other) {
+        await this.executeRefund({
+          purchase: await this.refundContext(purchaseId),
+          idempotencyKey: `duplicate-payment:${purchaseId}`,
+          kind: RefundKind.BEFORE_FIRST_DELIVERY,
+          cashKzt: purchase.cashKzt,
+          bonusKzt: 0,
+          restoredServiceDays: 0,
+          reason: 'Повторная оплата: у клиента уже есть подписка',
+          actorUserId: purchase.household.ownerUserId,
+          policySnapshot: { duplicatePayment: true },
+        });
+        return { purchaseId, status: 'REFUND_PENDING' };
+      }
+    }
+    return this.activatePurchase(purchaseId, null, autoRenew, paidAt);
+  }
+
   private async activatePurchase(
     purchaseId: string,
     actorUserId: string | null,
@@ -661,10 +888,7 @@ export class PaymentService {
         code: 'AUTHORITATIVE_PAYMENT_REQUIRED',
         message: 'A return/deep link cannot activate a subscription',
       });
-    const input = purchase.quote.inputSnapshot as {
-      memberIds: string[];
-      cutoffPolicyVersion: number;
-    };
+    const input = purchase.quote.inputSnapshot as unknown as QuoteInput;
     await this.prisma.$transaction(
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`checkout:${purchase.householdId}`}, 0))`;
@@ -675,8 +899,12 @@ export class PaymentService {
         const cutoff = await tx.cutoffPolicy.findUniqueOrThrow({
           where: { version: input.cutoffPolicyVersion },
         });
-        const serviceDayCount = purchase.quote.serviceDayCount;
-        const end = plusDays(purchase.quote.startDate, serviceDayCount - 1);
+        const serviceDates =
+          input.serviceDates?.map((day) => new Date(`${day}T00:00:00.000Z`)) ??
+          Array.from({ length: purchase.quote.serviceDayCount }, (_, index) =>
+            plusDays(purchase.quote.startDate, index),
+          );
+        const end = serviceDates[serviceDates.length - 1];
         const subscription = await tx.subscription.create({
           data: {
             householdId: purchase.householdId,
@@ -685,6 +913,7 @@ export class PaymentService {
             status: SubscriptionStatus.ACTIVE,
             startDate: purchase.quote.startDate,
             currentEndDate: end,
+            paidServiceDays: serviceDates.length,
             autoRenew,
             pricingSnapshot: purchase.quote
               .breakdownSnapshot as Prisma.InputJsonValue,
@@ -715,8 +944,8 @@ export class PaymentService {
               }),
             },
             serviceDays: {
-              create: Array.from({ length: serviceDayCount }, (_, index) => ({
-                serviceDate: plusDays(purchase.quote.startDate, index),
+              create: serviceDates.map((serviceDate, index) => ({
+                serviceDate,
                 sequence: index + 1,
                 events: {
                   create: {
@@ -867,17 +1096,28 @@ export class PaymentService {
     if (!attempt?.providerReference)
       return { purchaseId, status: 'PENDING', action: 'RETRY_SAME_OPERATION' };
     if (attempt.status === PaymentAttemptStatus.CAPTURED)
-      return this.activatePurchase(
+      return this.settleCapture(
         purchase.id,
-        null,
         Boolean(attempt.paymentMethodId),
         attempt.authoritativeAt ?? new Date(),
       );
     const providerResult = await this.provider.getPayment(
       attempt.providerReference,
     );
-    await this.prisma.paymentAttempt.update({
-      where: { id: attempt.id },
+    if (
+      providerResult.status === 'CAPTURED' &&
+      providerResult.amountKzt !== attempt.amountKzt
+    )
+      throw new ConflictException({
+        code: 'PAYMENT_AMOUNT_MISMATCH',
+        message: 'The paid amount differs from the purchase',
+      });
+    // A webhook may have confirmed the payment while the provider answered.
+    await this.prisma.paymentAttempt.updateMany({
+      where: {
+        id: attempt.id,
+        status: { not: PaymentAttemptStatus.CAPTURED },
+      },
       data: {
         status: providerStatus(providerResult.status),
         providerEventTime: providerResult.occurredAt,
@@ -889,12 +1129,18 @@ export class PaymentService {
       },
     });
     if (providerResult.status === 'CAPTURED')
-      return this.activatePurchase(
+      return this.settleCapture(
         purchase.id,
-        null,
         Boolean(attempt.paymentMethodId),
+        providerResult.occurredAt,
       );
-    return { purchaseId, status: providerResult.status };
+    if (purchase.status === PurchaseStatus.CANCELLED)
+      return { purchaseId, status: 'CANCELLED' };
+    return {
+      purchaseId,
+      status: providerResult.status,
+      checkoutUrl: providerResult.checkoutUrl,
+    };
   }
 
   async handleWebhook(rawBody: string, signature: string) {
@@ -907,18 +1153,39 @@ export class PaymentService {
         },
       },
     });
-    if (prior) return { duplicate: true, status: prior.status };
-    const stored = await this.prisma.providerWebhookEvent.create({
-      data: {
-        provider: this.provider.code,
-        providerEventId: event.eventId,
-        providerOperationId: event.operationId,
-        eventType: event.eventType,
-        signatureValid: true,
-        payloadSnapshot: event.safePayload as Prisma.InputJsonValue,
-        providerOccurredAt: event.occurredAt,
-      },
-    });
+    if (prior && prior.status !== ProviderEventStatus.RECEIVED) {
+      // The provider repeats the call when the subscription failed to start.
+      const paid = await this.prisma.paymentAttempt.findUnique({
+        where: { providerReference: event.operationId },
+      });
+      if (paid?.status === PaymentAttemptStatus.CAPTURED)
+        await this.reconcilePurchase(paid.purchaseId);
+      return { duplicate: true, status: prior.status };
+    }
+    const stored =
+      prior ??
+      (await this.prisma.providerWebhookEvent.create({
+        data: {
+          provider: this.provider.code,
+          providerEventId: event.eventId,
+          providerOperationId: event.operationId,
+          eventType: event.eventType,
+          signatureValid: true,
+          payloadSnapshot: event.safePayload as Prisma.InputJsonValue,
+          providerOccurredAt: event.occurredAt,
+        },
+      }));
+    const reject = async (reason: string) => {
+      await this.prisma.providerWebhookEvent.update({
+        where: { id: stored.id },
+        data: {
+          status: ProviderEventStatus.FAILED,
+          processedAt: new Date(),
+          resultSnapshot: { reason },
+        },
+      });
+      return { accepted: false, rejected: true };
+    };
     const attempt = await this.prisma.paymentAttempt.findUnique({
       where: { providerReference: event.operationId },
     });
@@ -937,17 +1204,12 @@ export class PaymentService {
       const addonPlan = await this.prisma.recurringAddonPlan.findUnique({
         where: { providerReference: event.operationId },
       });
-      if (!addonPlan) {
-        await this.prisma.providerWebhookEvent.update({
-          where: { id: stored.id },
-          data: {
-            status: ProviderEventStatus.IGNORED,
-            processedAt: new Date(),
-            resultSnapshot: { reason: 'operation_not_found' },
-          },
-        });
-        return { accepted: true, ignored: true };
-      }
+      if (!addonPlan) return reject('operation_not_found');
+      if (
+        event.payment.status === 'CAPTURED' &&
+        event.payment.amountKzt !== addonPlan.cashKzt
+      )
+        return reject('amount_mismatch');
       if (
         ['CAPTURED', 'FAILED', 'CANCELLED'].includes(addonPlan.paymentStatus) ||
         (addonPlan.providerEventTime &&
@@ -975,9 +1237,16 @@ export class PaymentService {
       return { accepted: true, duplicate: false };
     }
     if (
+      event.payment.status === 'CAPTURED' &&
+      event.payment.amountKzt !== attempt.amountKzt
+    )
+      return reject('amount_mismatch');
+    // Received money outranks an earlier failure or timeout.
+    if (
       attempt.status === PaymentAttemptStatus.CAPTURED ||
-      attempt.status === PaymentAttemptStatus.FAILED ||
-      attempt.status === PaymentAttemptStatus.CANCELLED
+      (event.payment.status !== 'CAPTURED' &&
+        (attempt.status === PaymentAttemptStatus.FAILED ||
+          attempt.status === PaymentAttemptStatus.CANCELLED))
     ) {
       await this.prisma.providerWebhookEvent.update({
         where: { id: stored.id },
@@ -1024,9 +1293,8 @@ export class PaymentService {
       }),
     ]);
     if (event.payment.status === 'CAPTURED')
-      await this.activatePurchase(
+      await this.settleCapture(
         attempt.purchaseId,
-        null,
         Boolean(attempt.paymentMethodId),
         event.occurredAt,
       );
@@ -1137,6 +1405,64 @@ export class PaymentService {
       actorEmployeeId: employee.id,
       policySnapshot: { administrativeException: true },
     });
+  }
+
+  /** Staff returned the money in the provider's cabinet. */
+  async confirmManualRefund(
+    actorUserId: string,
+    refundId: string,
+    dto: ConfirmRefundDto,
+  ) {
+    const employee = await this.prisma.employee.findFirstOrThrow({
+      where: { userId: actorUserId, status: 'ACTIVE' },
+    });
+    const refund = await this.prisma.refund.findUnique({
+      where: { id: refundId },
+    });
+    if (!refund) throw new NotFoundException('Refund not found');
+    const snapshot = refund.providerResponseSnapshot as {
+      manual?: boolean;
+    } | null;
+    if (refund.status === RefundStatus.PENDING) {
+      if (!snapshot?.manual)
+        throw new ConflictException({
+          code: 'REFUND_NOT_MANUAL',
+          message: 'The payment provider confirms this refund by itself',
+        });
+      await this.prisma.$transaction([
+        this.prisma.refund.update({
+          where: { id: refundId },
+          data: {
+            status: RefundStatus.SUCCEEDED,
+            authoritativeAt: new Date(),
+            providerResponseSnapshot: {
+              ...snapshot,
+              reference: dto.reference?.trim() || null,
+              confirmedByEmployeeId: employee.id,
+            },
+          },
+        }),
+        this.prisma.auditLog.create({
+          data: {
+            actorEmployeeId: employee.id,
+            action: 'refund.confirm',
+            entityType: 'Refund',
+            entityId: refundId,
+            newValues: {
+              cashKzt: refund.cashKzt,
+              reference: dto.reference?.trim() || null,
+            },
+            reason: 'Money returned in the payment provider cabinet',
+            requestId: `refund-confirm:${refundId}`,
+          },
+        }),
+      ]);
+    }
+    const receipt = await this.prisma.receipt.findUnique({
+      where: { idempotencyKey: `receipt:refund:${refundId}` },
+    });
+    if (receipt) return refund;
+    return this.finalizeRefund(refundId);
   }
 
   private async refundContext(purchaseId: string, ownerUserId?: string) {
@@ -1253,12 +1579,21 @@ export class PaymentService {
     });
     if (input.cashKzt > 0) {
       try {
-        const result = await this.provider.refund({
-          idempotencyKey: `refund:${input.idempotencyKey}`,
-          operationId: attempt!.providerReference!,
-          amountKzt: input.cashKzt,
-          reason: input.reason,
-        });
+        const result: ProviderRefund =
+          attempt!.provider === STAFF_PAYMENT
+            ? {
+                refundId: `staff:${refund.id}`,
+                status: 'PENDING',
+                manual: true,
+                occurredAt: new Date(),
+                safeSnapshot: { manual: true, amountKzt: input.cashKzt },
+              }
+            : await this.provider.refund({
+                idempotencyKey: `refund:${input.idempotencyKey}`,
+                operationId: attempt!.providerReference!,
+                amountKzt: input.cashKzt,
+                reason: input.reason,
+              });
         await this.prisma.$transaction([
           this.prisma.refund.update({
             where: { id: refund.id },
@@ -1282,11 +1617,14 @@ export class PaymentService {
             },
             data: {
               status:
-                result.status === 'SUCCEEDED'
+                result.status === 'SUCCEEDED' || result.manual
                   ? OutboxStatus.SENT
                   : OutboxStatus.FAILED,
               attempts: { increment: 1 },
-              processedAt: result.status === 'SUCCEEDED' ? new Date() : null,
+              processedAt:
+                result.status === 'SUCCEEDED' || result.manual
+                  ? new Date()
+                  : null,
             },
           }),
         ]);
@@ -1467,6 +1805,14 @@ export class PaymentService {
       where: { idempotencyKey: `receipt:sale:${purchaseId}` },
       include: { purchase: true },
     });
+    if (this.fiscalization.code === 'UNCONFIGURED') {
+      // Receipts are registered by staff; there is nothing to retry.
+      await this.prisma.paymentOutbox.update({
+        where: { idempotencyKey: `outbox:receipt:sale:${purchaseId}` },
+        data: { status: OutboxStatus.SENT, processedAt: new Date() },
+      });
+      return;
+    }
     try {
       const document = await this.fiscalization.issueSale({
         idempotencyKey: receipt.idempotencyKey,
@@ -1504,6 +1850,14 @@ export class PaymentService {
     });
     const receipt = refund.receipts[0];
     if (!receipt) return;
+    if (this.fiscalization.code === 'UNCONFIGURED') {
+      // Receipts are registered by staff; there is nothing to retry.
+      await this.prisma.paymentOutbox.update({
+        where: { idempotencyKey: `outbox:receipt:refund:${refundId}` },
+        data: { status: OutboxStatus.SENT, processedAt: new Date() },
+      });
+      return;
+    }
     try {
       const document = await this.fiscalization.issueRefund({
         idempotencyKey: receipt.idempotencyKey,
@@ -1573,6 +1927,11 @@ export class PaymentService {
         currentEndDate: subscription.currentEndDate,
       };
     }
+    if (savedSchedule(subscription.pricingSnapshot))
+      throw new UnprocessableEntityException({
+        code: 'RENEWAL_NOT_AVAILABLE',
+        message: 'Payment per day has no automatic renewal',
+      });
     if (!dto.termsAccepted || !dto.paymentMethodId)
       throw new UnprocessableEntityException({
         code: 'RENEWAL_CONSENT_REQUIRED',
@@ -1684,16 +2043,51 @@ export class PaymentService {
     }
     const unresolved = await this.prisma.paymentAttempt.findMany({
       where: {
-        status: {
-          in: [PaymentAttemptStatus.PENDING, PaymentAttemptStatus.UNKNOWN],
-        },
         providerReference: { not: null },
+        provider: { not: STAFF_PAYMENT },
+        OR: [
+          {
+            status: {
+              in: [PaymentAttemptStatus.PENDING, PaymentAttemptStatus.UNKNOWN],
+            },
+          },
+          // The confirmation call can get lost: ask about recent payment pages.
+          {
+            status: PaymentAttemptStatus.REQUIRES_ACTION,
+            createdAt: { gte: new Date(now.getTime() - DAY) },
+          },
+          // Paid, but the subscription failed to start.
+          {
+            status: PaymentAttemptStatus.CAPTURED,
+            refunds: { none: {} },
+            purchase: {
+              subscription: null,
+              renewalOfSubscriptionId: null,
+              status: {
+                in: [PurchaseStatus.PENDING, PurchaseStatus.CANCELLED],
+              },
+            },
+          },
+        ],
       },
       select: { purchaseId: true },
+      orderBy: { createdAt: 'desc' },
       take: 50,
     });
-    for (const attempt of unresolved)
-      await this.reconcilePurchase(attempt.purchaseId);
+    for (const attempt of unresolved) {
+      try {
+        await this.reconcilePurchase(attempt.purchaseId);
+      } catch (error) {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            event: 'payment.reconcile_failed',
+            purchaseId: attempt.purchaseId,
+            message: error instanceof Error ? error.message : 'error',
+          }),
+        );
+      }
+    }
     const unresolvedAddons = await this.prisma.recurringAddonPlan.findMany({
       where: {
         status: 'PENDING_PAYMENT',
@@ -1938,11 +2332,12 @@ export class PaymentService {
         where: { idempotencyKey: `outbox:refund:${refund.idempotencyKey}` },
         data: {
           status:
-            result.status === 'SUCCEEDED'
+            result.status === 'SUCCEEDED' || result.manual
               ? OutboxStatus.SENT
               : OutboxStatus.FAILED,
           attempts: { increment: 1 },
-          processedAt: result.status === 'SUCCEEDED' ? new Date() : null,
+          processedAt:
+            result.status === 'SUCCEEDED' || result.manual ? new Date() : null,
         },
       }),
     ]);

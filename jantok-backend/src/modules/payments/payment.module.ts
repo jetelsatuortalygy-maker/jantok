@@ -13,6 +13,7 @@ import {
   StaffPaymentController,
 } from './payment.controller.js';
 import { PAYMENT_PROVIDER } from './payment-provider.js';
+import { RobokassaPaymentProvider } from './robokassa-payment-provider.js';
 import { PaymentService } from './payment.service.js';
 import { LoyaltyModule } from '../loyalty/loyalty.module.js';
 import { NutritionModule } from '../nutrition/nutrition.module.js';
@@ -25,18 +26,23 @@ import { NutritionModule } from '../nutrition/nutrition.module.js';
     LocalPaymentProvider,
     LocalFiscalizationProvider,
     UnconfiguredPaymentProvider,
+    RobokassaPaymentProvider,
     UnconfiguredFiscalizationProvider,
     PermissionsGuard,
     {
       provide: PAYMENT_PROVIDER,
-      inject: [LocalPaymentProvider, UnconfiguredPaymentProvider],
+      inject: [
+        LocalPaymentProvider,
+        RobokassaPaymentProvider,
+        UnconfiguredPaymentProvider,
+      ],
       useFactory: (
         local: LocalPaymentProvider,
+        robokassa: RobokassaPaymentProvider,
         unavailable: UnconfiguredPaymentProvider,
       ) =>
-        (process.env.PAYMENT_PROVIDER_MODE ?? 'local') === 'local'
-          ? local
-          : unavailable,
+        ({ local, robokassa })[process.env.PAYMENT_PROVIDER_MODE ?? 'local'] ??
+        unavailable,
     },
     {
       provide: FISCALIZATION_PROVIDER,

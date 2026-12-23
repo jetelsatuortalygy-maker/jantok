@@ -91,7 +91,7 @@ Verify the Stage 2 path (itemized quote/payment freeze, menu snapshots, 30-day a
 Stage 2 client/API entry points:
 
 - Mobile: after login, use the restaurant icon on “Моя семья” for the seven-day menu, quote and current subscription calendar.
-- Admin: after staff OTP login, the dashboard shows immutable pricing/cut-off versions.
+- Admin: after staff phone and password login, the dashboard shows immutable pricing/cut-off versions.
 - API: `/api/v1/menu`, `/api/v1/subscriptions/*`, and permission-protected `/api/v1/staff/subscriptions/*` operations are visible in OpenAPI.
 
 Stage 3 API entry points are `/api/v1/payments/checkout`, `/api/v1/payments/history`, `/api/v1/payments/methods`, `/api/v1/payments/refunds`, the authenticated provider webhook, and permission-protected `/api/v1/staff/payments/*`. Local receipts are deliberately labelled test/non-fiscal.
@@ -124,7 +124,6 @@ Run the Stage 9 real-API path—OTP through delivery, review, photo support, ref
 
 Stage 6 staff entry points are under `/api/v1/staff/kitchen/*`; implementation rules and lifecycle details are in `docs/STAGE6_KITCHEN_INVENTORY.md`.
 
-The latest Stage 9 commands, per-step results, backup/restore drill and known local-tooling warnings are recorded in [`docs/TEST_REPORT.md`](docs/TEST_REPORT.md).
 
 Run all Stage 10 invariants against disposable PostgreSQL/Redis/LocalStack volumes, then execute the Flutter visual/resilience suite, build the Android ARM64 debug APK and run the first-client load profile:
 
@@ -188,5 +187,5 @@ Do not commit `.env`. Technical environment fields are listed in [`docs/ENV_REQU
 - [Assumptions and external blockers](docs/ASSUMPTIONS.md)
 - [Deployment and rollback](docs/DEPLOYMENT.md)
 - [iOS readiness](docs/IOS_READINESS.md)
-- [Stage 10/11 test report](docs/TEST_REPORT.md)
+
 - [Owner data request](docs/CLIENT_DATA_REQUEST.md)

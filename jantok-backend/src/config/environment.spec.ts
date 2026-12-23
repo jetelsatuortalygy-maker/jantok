@@ -22,8 +22,8 @@ const base = {
   OTP_RATE_LIMIT_PER_PHONE: '5',
   OTP_RATE_LIMIT_PER_IP: '20',
   OTP_RATE_LIMIT_PER_DEVICE: '10',
-  STAFF_MFA_RATE_LIMIT_PER_PHONE: '10',
-  STAFF_MFA_RATE_LIMIT_PER_IP: '30',
+  STAFF_LOGIN_RATE_LIMIT_PER_PHONE: '60',
+  STAFF_LOGIN_RATE_LIMIT_PER_IP: '20',
   PAYMENT_PROVIDER_MODE: 'unconfigured',
   FISCALIZATION_PROVIDER_MODE: 'unconfigured',
   DELIVERY_PROVIDER_MODE: 'unconfigured',
@@ -44,26 +44,13 @@ const productionBase = {
 };
 
 describe('environment safety', () => {
-  it.each(['production', 'staging', undefined])(
-    'rejects demo registration without explicit local/test environment (%s)',
-    (appEnv) => {
-      expect(() =>
-        validateEnvironment({
-          ...base,
-          APP_ENV: appEnv,
-          OTP_PROVIDER_MODE: appEnv === 'production' ? 'unconfigured' : 'local',
-          DEMO_REGISTRATION_ENABLED: 'true',
-        }),
-      ).toThrow('Demo registration requires explicit');
-    },
-  );
   it('rejects preview credentials outside local/test', () => {
     expect(() =>
       validateEnvironment({
         ...base,
         APP_ENV: 'staging',
         OTP_PROVIDER_MODE: 'local',
-        DEMO_STATIC_OTP_CODES: '+77000000101:482731',
+        DEMO_STAFF_PASSWORD: 'JantokDemo2026!',
       }),
     ).toThrow('Demo credentials are allowed only');
     expect(() =>
@@ -133,7 +120,51 @@ describe('environment safety', () => {
         APP_ENV: 'staging',
         OTP_PROVIDER_MODE: 'invented-vendor',
       }),
-    ).toThrow('local or unconfigured');
+    ).toThrow('OTP_PROVIDER_MODE must be');
+  });
+  const yandex = {
+    DELIVERY_PROVIDER_MODE: 'yandex',
+    YANDEX_DELIVERY_API_TOKEN: 'token',
+    YANDEX_DELIVERY_SOURCE_NAME: 'Кухня',
+    YANDEX_DELIVERY_SOURCE_PHONE: '+77010000000',
+    YANDEX_DELIVERY_SOURCE_EMAIL: 'kitchen@example.kz',
+    DELIVERY_PICKUP_ADDRESS: 'Астана, улица Кенесары, 1',
+    DELIVERY_PICKUP_LATITUDE: '51.16',
+    DELIVERY_PICKUP_LONGITUDE: '71.42',
+  };
+  it('accepts real SMS and courier providers in production', () => {
+    expect(() =>
+      validateEnvironment({
+        ...productionBase,
+        ...yandex,
+        OTP_PROVIDER_MODE: 'mobizon',
+        MOBIZON_API_KEY: 'key',
+      }),
+    ).not.toThrow();
+  });
+  it('names the variable a real provider is missing', () => {
+    expect(() =>
+      validateEnvironment({
+        ...productionBase,
+        OTP_PROVIDER_MODE: 'mobizon',
+        MOBIZON_API_KEY: '',
+      }),
+    ).toThrow('requires MOBIZON_API_KEY');
+    for (const [name, value, message] of [
+      ['YANDEX_DELIVERY_API_TOKEN', 'REPLACE_ME', 'YANDEX_DELIVERY_API_TOKEN'],
+      [
+        'DELIVERY_PICKUP_ADDRESS',
+        'JANTOK DEMO KITCHEN',
+        'real DELIVERY_PICKUP',
+      ],
+      ['DELIVERY_PICKUP_LATITUDE', 'north', 'WGS84'],
+      ['YANDEX_DELIVERY_SOURCE_PHONE', '8701', 'E.164'],
+      ['YANDEX_DELIVERY_API_URL', 'http://proxy', 'HTTPS'],
+      ['YANDEX_DELIVERY_TAXI_CLASS', 'truck', 'TAXI_CLASS'],
+    ])
+      expect(() =>
+        validateEnvironment({ ...productionBase, ...yandex, [name]: value }),
+      ).toThrow(message);
   });
   it('rejects a production template until external endpoints are set', () => {
     expect(() =>

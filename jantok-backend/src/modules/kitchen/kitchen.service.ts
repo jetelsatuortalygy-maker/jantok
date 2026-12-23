@@ -25,6 +25,7 @@ import type {
 } from './kitchen.dto.js';
 import { normalizeQuantity } from './inventory-policy.js';
 import { productionVariantKey, stableJson } from './production-policy.js';
+import { restrictionNames } from './restriction-names.js';
 import { OrderSafetyService } from '../nutrition/order-safety.service.js';
 
 type JsonMap = Record<string, unknown>;
@@ -45,6 +46,11 @@ type AggregateLine = {
 const asMap = (value: Prisma.JsonValue): JsonMap => value as JsonMap;
 const json = (value: unknown) =>
   JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+/** Stock reservations and decrements; off until the warehouse is run in the system. */
+export function inventoryTrackingEnabled() {
+  return process.env.INVENTORY_TRACKING_ENABLED === 'true';
+}
+
 @Injectable()
 export class KitchenService {
   constructor(
@@ -53,7 +59,7 @@ export class KitchenService {
   ) {}
 
   async list(serviceDate: string) {
-    return this.prisma.productionRevision.findMany({
+    const revisions = await this.prisma.productionRevision.findMany({
       where: { serviceDate: this.date(serviceDate) },
       include: {
         lines: { orderBy: [{ lineKind: 'asc' }, { itemCode: 'asc' }] },
@@ -68,6 +74,28 @@ export class KitchenService {
       },
       orderBy: { revision: 'desc' },
     });
+    return this.withRestrictionNames(revisions);
+  }
+
+  /** Cooks need names, not codes and ids, for allergens and changed products. */
+  private async withRestrictionNames<
+    T extends { lines: Array<{ restrictionSnapshot: Prisma.JsonValue }> },
+  >(revisions: T[]) {
+    const [allergens, ingredients] = await Promise.all([
+      this.prisma.allergen.findMany({ select: { code: true, nameRu: true } }),
+      this.prisma.ingredient.findMany({ select: { id: true, nameRu: true } }),
+    ]);
+    const names = {
+      allergens: new Map(allergens.map((item) => [item.code, item.nameRu])),
+      ingredients: new Map(ingredients.map((item) => [item.id, item.nameRu])),
+    };
+    return revisions.map((revision) => ({
+      ...revision,
+      lines: revision.lines.map((line) => ({
+        ...line,
+        restrictions: restrictionNames(line.restrictionSnapshot, names),
+      })),
+    }));
   }
 
   async generate(actorUserId: string, dto: GenerateProductionDto) {
@@ -304,6 +332,9 @@ export class KitchenService {
       ]);
       let totalCost = 0;
       const lineCosts = new Map<string, number>();
+      // Without stock tracking the kitchen still records what was used and its
+      // cost, but production is never blocked by empty warehouse balances.
+      const tracking = inventoryTrackingEnabled();
       for (const ingredientId of [...ingredientIds].sort()) {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`${ingredientId}:${location.id}`}))`;
         const balance = await tx.inventoryBalance.upsert({
@@ -323,11 +354,11 @@ export class KitchenService {
         const changed = await tx.inventoryBalance.updateMany({
           where: {
             id: balance.id,
-            onHandQuantity: { gte: actual },
+            ...(tracking ? { onHandQuantity: { gte: actual } } : {}),
             reservedQuantity: { gte: Math.max(0, reserved) },
           },
           data: {
-            onHandQuantity: { decrement: actual },
+            ...(tracking ? { onHandQuantity: { decrement: actual } } : {}),
             reservedQuantity: { decrement: reserved },
             version: { increment: 1 },
           },
@@ -348,7 +379,7 @@ export class KitchenService {
               Number(component.quantity) * Number(balance.averageCostKzt),
           );
         }
-        if (actual > 0)
+        if (actual > 0 && tracking)
           await tx.inventoryMovement.create({
             data: {
               ingredientId,
@@ -825,6 +856,7 @@ export class KitchenService {
       unit: string;
     }>,
   ) {
+    if (!inventoryTrackingEnabled()) return;
     const location = await this.mainLocation(tx);
     const active = await tx.inventoryReservation.findMany({
       where: {

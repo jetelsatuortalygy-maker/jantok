@@ -3,11 +3,33 @@ import { HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
 import { Redis } from 'ioredis';
 import { PrismaService } from '../database/prisma.service.js';
 
+type ReadinessResult = {
+  status: string;
+  checks: Record<string, string>;
+  timestamp: string;
+};
+
 @Injectable()
 export class HealthService {
+  private cached?: { expiresAt: number; result: Promise<ReadinessResult> };
+
   constructor(private readonly prisma: PrismaService) {}
 
-  async checkReadiness() {
+  /**
+   * The probe is public, so concurrent and repeated calls share one
+   * dependency check for a few seconds instead of opening new Redis and S3
+   * connections on every request.
+   */
+  checkReadiness(): Promise<ReadinessResult> {
+    const now = Date.now();
+    if (this.cached && this.cached.expiresAt > now) return this.cached.result;
+    const ttl = Number(process.env.READINESS_CACHE_MS ?? 5_000);
+    const result = this.probe();
+    this.cached = { expiresAt: now + ttl, result };
+    return result;
+  }
+
+  private async probe(): Promise<ReadinessResult> {
     const redisUrl = process.env.REDIS_URL;
     const s3Endpoint = process.env.S3_ENDPOINT;
     const s3Bucket = process.env.S3_BUCKET;

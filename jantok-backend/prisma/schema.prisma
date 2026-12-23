@@ -1210,6 +1210,7 @@ model Employee {
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
   user               User?              @relation(fields: [userId], references: [id], onDelete: Restrict)
+  credential         StaffCredential?
   roles              EmployeeRole[]
   supportAssignments SupportThread[]    @relation("SupportAssignee")
   supportMessages    SupportMessage[]
@@ -1217,6 +1218,18 @@ model Employee {
   exportJobs         ExportJob[]
 
   @@map("employees")
+}
+
+/// Password for the admin panel. Separate from User.passwordHash so that a
+/// customer password never opens the admin, and never part of Employee reads.
+model StaffCredential {
+  employeeId   String   @id @map("employee_id") @db.Uuid
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  employee     Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@map("staff_credentials")
 }
 
 model Role {

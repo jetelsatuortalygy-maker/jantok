@@ -12,6 +12,7 @@ import {
 import { plainToInstance } from 'class-transformer';
 import { IsUUID, validate } from 'class-validator';
 import type { Socket } from 'socket.io';
+import { STAFF_AUTH_METHOD } from '../auth/staff-access.js';
 import { PrismaService } from '../../database/prisma.service.js';
 import { SupportService } from './support.service.js';
 import { SendSupportMessageDto } from './support.dto.js';
@@ -126,13 +127,8 @@ export class SupportGateway
       select: { id: true, authMethod: true },
     });
     if (!session) throw new WsException('Session revoked');
-    const employee = await this.prisma.employee.findUnique({
-      where: { userId: auth.userId },
-      select: { id: true },
-    });
-    if (employee) {
-      if (session.authMethod !== 'PASSWORD_OTP')
-        throw new WsException('Staff MFA required');
+    // An employee signed in to the customer app is an ordinary customer there.
+    if (session.authMethod === STAFF_AUTH_METHOD) {
       const permitted = await this.support.assertStaffPermission(auth.userId);
       auth.employeeId = permitted.id;
     } else {

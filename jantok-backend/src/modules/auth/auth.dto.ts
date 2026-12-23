@@ -17,11 +17,6 @@ export class VerifyOtpDto extends RequestOtpDto {
   @IsOptional() @IsUUID() challengeId?: string;
   @IsString() @Length(4, 10) code!: string;
   @IsOptional() @IsString() @MinLength(8) @MaxLength(128) password?: string;
-  @IsOptional()
-  @IsString()
-  @MinLength(8)
-  @MaxLength(128)
-  staffPassword?: string;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) firstName?: string;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(100) lastName?: string;
   @IsOptional() @IsString() @MaxLength(160) deviceName?: string;

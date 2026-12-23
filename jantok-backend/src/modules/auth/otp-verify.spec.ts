@@ -1,9 +1,8 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service.js';
-import { hashPassword } from './password.js';
 
-describe('staff OTP verification', () => {
+describe('OTP verification', () => {
   async function fixture() {
     process.env.OTP_HASH_SECRET = 'unit-test-otp-secret-at-least-32-characters';
     const phone = '+77000000003';
@@ -20,17 +19,15 @@ describe('staff OTP verification', () => {
     const prisma = {
       otpChallenge: {
         findFirst: vi.fn().mockResolvedValue(challenge),
-        update: vi.fn().mockResolvedValue(challenge),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
       user: {
         findUnique: vi.fn().mockResolvedValue({
           id: 'staff-1',
           phone,
-          passwordHash: await hashPassword('CorrectPassword123!'),
+          referralCode: 'J1',
         }),
       },
-      employee: { findFirst: vi.fn().mockResolvedValue({ id: 'employee-1' }) },
       $transaction: vi.fn(),
     };
     const redis = {
@@ -45,27 +42,20 @@ describe('staff OTP verification', () => {
     return { service, prisma, code, phone };
   }
 
-  it('does not let an OTP alone enter an existing staff account', async () => {
+  it('gives an employee an ordinary customer session', async () => {
     const { service, prisma, phone, code } = await fixture();
-    await expect(
-      service.verify({ phone, code, deviceId: 'browser' }, '127.0.0.1'),
-    ).rejects.toMatchObject({ response: { code: 'STAFF_PASSWORD_REQUIRED' } });
-    expect(prisma.otpChallenge.updateMany).toHaveBeenCalledOnce();
-    expect(prisma.otpChallenge.update).toHaveBeenCalledOnce();
-    expect(prisma.$transaction).not.toHaveBeenCalled();
-  });
-
-  it('blocks SMS-only staff password reset', async () => {
-    const { service, prisma, phone, code } = await fixture();
-    await expect(
-      service.verify(
-        { phone, code, deviceId: 'browser', password: 'AttackerPassword123!' },
-        '127.0.0.1',
-      ),
-    ).rejects.toMatchObject({
-      response: { code: 'STAFF_PASSWORD_RESET_REQUIRES_REVIEW' },
-    });
-    expect(prisma.$transaction).not.toHaveBeenCalled();
+    const create = vi.fn().mockResolvedValue({ id: 'session-1' });
+    prisma.$transaction.mockImplementation((run: (tx: unknown) => unknown) =>
+      run({
+        otpChallenge: { updateMany: async () => ({ count: 1 }) },
+        user: { update: vi.fn() },
+        userSession: { updateMany: vi.fn(), create },
+      }),
+    );
+    process.env.JWT_ACCESS_SECRET = 'unit-test-access-secret-32-characters';
+    process.env.JWT_REFRESH_SECRET = 'unit-test-refresh-secret-32-characters';
+    await service.verify({ phone, code, deviceId: 'phone' }, '127.0.0.1');
+    expect(create.mock.calls[0][0].data.authMethod).toBe('OTP');
   });
 
   it('reserves the attempt atomically before comparing the code', async () => {
@@ -92,7 +82,6 @@ describe('staff OTP verification', () => {
       ),
     ).rejects.toMatchObject({ response: { code: 'OTP_INVALID_OR_EXPIRED' } });
     expect(prisma.otpChallenge.updateMany).toHaveBeenCalledOnce();
-    expect(prisma.otpChallenge.update).not.toHaveBeenCalled();
   });
 
   it('accepts only Kazakhstan phone numbers', async () => {

@@ -188,7 +188,7 @@ fresh_stack
 source "$repo_root/scripts/test-staff-login.sh"
 API_BASE_URL="http://localhost:$api_port/api/v1"
 INBOX_TOKEN="$inbox_token"
-access="$(test_staff_login '+77000000004' "stage10-load-$(date +%s)" Load)"
+access="$(COMPOSE_PROJECT_NAME="$project" test_staff_login '+77000000004' "stage10-load-$(date +%s)")"
 API_BASE_URL="http://localhost:$api_port/api/v1" ACCESS_TOKEN="$access" \
   node "$repo_root/scripts/stage10-load.mjs" | tee "$repo_root/output/stage10/load.json"
 

@@ -25,7 +25,7 @@ login() {
 
 CLIENT_ACCESS="$(login "$CLIENT_PHONE" "$run_id-client" Client)"
 FOREIGN_ACCESS="$(login "$FOREIGN_PHONE" "$run_id-foreign" Foreign)"
-STAFF_ACCESS="$(test_staff_login "$STAFF_PHONE" "$run_id-staff" Staff)"
+STAFF_ACCESS="$(test_staff_login "$STAFF_PHONE" "$run_id-staff")"
 client_auth=(-H "authorization: Bearer $CLIENT_ACCESS")
 foreign_auth=(-H "authorization: Bearer $FOREIGN_ACCESS")
 staff_auth=(-H "authorization: Bearer $STAFF_ACCESS")

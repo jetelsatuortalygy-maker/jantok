@@ -5,7 +5,7 @@ import {
   NutritionRuleStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service.js';
-import { hashPassword } from '../auth/password.js';
+import { setStaffPassword } from '../auth/staff-access.js';
 import { seedPresentationFood } from '../nutrition/demo-food-seed.js';
 
 const demoStaffPhones = [
@@ -221,29 +221,11 @@ export class BootstrapService implements OnApplicationBootstrap {
       }
       const demoStaffPassword = process.env.DEMO_STAFF_PASSWORD;
       if (demoStaffPassword) {
-        const passwordHash = await hashPassword(demoStaffPassword);
         for (const phone of [
           ...phones,
           ...fixtureEmployees.map((fixture) => fixture.phone),
-        ]) {
-          const user = await this.prisma.user.upsert({
-            where: { phone },
-            create: {
-              phone,
-              passwordHash,
-              firstName: 'Тестовый',
-              lastName: 'сотрудник',
-              locale: 'ru',
-              referralCode: `STAFF${phone.slice(-4)}`,
-              household: { create: { name: 'DEMO STAFF' } },
-            },
-            update: { passwordHash },
-          });
-          await this.prisma.employee.update({
-            where: { phone },
-            data: { userId: user.id, status: 'ACTIVE' },
-          });
-        }
+        ])
+          await setStaffPassword(this.prisma, phone, demoStaffPassword);
       }
       await this.seedReferenceData();
       await seedPresentationFood(this.prisma);

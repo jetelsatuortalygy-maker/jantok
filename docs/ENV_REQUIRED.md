@@ -38,8 +38,8 @@
 | `OTP_RATE_LIMIT_PER_PHONE` | Лимит request/resend на телефон | Security policy при изменении | Positive integer | `5` |
 | `OTP_RATE_LIMIT_PER_IP` | Лимит request/resend на IP | Security policy при изменении | Positive integer | `20` |
 | `OTP_RATE_LIMIT_PER_DEVICE` | Лимит request/resend на device ID | Security policy при изменении | Positive integer | `10` |
-| `STAFF_MFA_RATE_LIMIT_PER_PHONE` | Лимит проверки пароля сотрудника вместе с OTP по номеру | Security policy при изменении | Positive integer | `10` |
-| `STAFF_MFA_RATE_LIMIT_PER_IP` | Лимит проверки пароля сотрудника вместе с OTP по IP | Security policy при изменении | Positive integer | `30` |
+| `STAFF_LOGIN_RATE_LIMIT_PER_PHONE` | Попытки входа в админку на один номер за окно | Security policy при изменении | Positive integer | `60` |
+| `STAFF_LOGIN_RATE_LIMIT_PER_IP` | Попытки входа в админку с одного IP за окно; меньше лимита на номер | Security policy при изменении | Positive integer | `20` |
 | `PII_ENCRYPTION_KEY` | AES-256-GCM для push token ciphertext и версий анкет | Уникальный случайный ключ окружения | 64 hex chars (32 bytes) | Предсказуемый local-only hex key из `.env.example` |
 | `LOCAL_DEMO_ADMIN_PHONES` | Два local Super Admin для проверки RBAC | Только синтетические local номера | CSV из двух E.164 | `+77000000003,+77000000004` |
 | `DEMO_SEED_ENABLED` | Явное разрешение demo seed | Только `true` для отдельной local/test seed-команды; всегда `false` в обычном runtime | Boolean | `false` |

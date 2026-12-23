@@ -149,8 +149,8 @@ export function validateEnvironment(config: Record<string, unknown>) {
     ['OTP_RATE_LIMIT_PER_PHONE', 1, 100],
     ['OTP_RATE_LIMIT_PER_IP', 1, 1000],
     ['OTP_RATE_LIMIT_PER_DEVICE', 1, 100],
-    ['STAFF_MFA_RATE_LIMIT_PER_PHONE', 1, 100],
-    ['STAFF_MFA_RATE_LIMIT_PER_IP', 1, 1000],
+    ['STAFF_LOGIN_RATE_LIMIT_PER_PHONE', 1, 100],
+    ['STAFF_LOGIN_RATE_LIMIT_PER_IP', 1, 1000],
   ];
   for (const [name, minimum, maximum] of numericPolicies) {
     const value = Number(config[name]);

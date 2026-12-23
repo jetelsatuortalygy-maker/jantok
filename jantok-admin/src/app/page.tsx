@@ -33,13 +33,10 @@ const copy = {
   kk: {
     admin: "Басқару панелі",
     phone: "Телефон",
-    getOtp: "Код алу",
-    code: "Код",
-    password: "Қызметкер құпиясөзі",
-    enrollPassword: "Құпиясөзді алғаш рет орнату",
-    enrollmentDone: "Құпиясөз орнатылды. Кодты қайта сұрап, құпиясөзбен кіріңіз.",
-    firstName: "Аты",
-    lastName: "Тегі",
+    password: "Құпиясөз",
+    wrongCredentials: "Телефон немесе құпиясөз қате.",
+    tooManyAttempts: "Әрекет тым көп. Бір сағаттан кейін қайталаңыз.",
+    loginFailed: "Кіру мүмкін болмады. Байланысты тексеріңіз.",
     login: "Кіру",
     logout: "Шығу",
     loggingOut: "Шығу орындалуда…",
@@ -75,13 +72,10 @@ const copy = {
   ru: {
     admin: "Панель управления",
     phone: "Телефон",
-    getOtp: "Получить код",
-    code: "Код",
-    password: "Пароль сотрудника",
-    enrollPassword: "Первичная установка пароля",
-    enrollmentDone: "Пароль задан. Запросите новый код и войдите с паролем.",
-    firstName: "Имя",
-    lastName: "Фамилия",
+    password: "Пароль",
+    wrongCredentials: "Неверный телефон или пароль.",
+    tooManyAttempts: "Слишком много попыток. Попробуйте через час.",
+    loginFailed: "Не удалось войти. Проверьте соединение.",
     login: "Войти",
     logout: "Выйти",
     loggingOut: "Выходим…",
@@ -116,13 +110,10 @@ const copy = {
   en: {
     admin: "Admin panel",
     phone: "Phone",
-    getOtp: "Get code",
-    code: "Code",
-    password: "Staff password",
-    enrollPassword: "Set password for the first time",
-    enrollmentDone: "Password set. Request a new code and sign in with it.",
-    firstName: "First name",
-    lastName: "Last name",
+    password: "Password",
+    wrongCredentials: "Wrong phone or password.",
+    tooManyAttempts: "Too many attempts. Try again in an hour.",
+    loginFailed: "Could not sign in. Check your connection.",
     login: "Sign in",
     logout: "Sign out",
     loggingOut: "Signing out…",
@@ -678,11 +669,7 @@ export default function Home() {
   const [locale, setLocale] = useState<UiLocale>("ru");
   const [phone, setPhone] = useState("");
   const [today] = useState(() => new Date());
-  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const [enrollPassword, setEnrollPassword] = useState(false);
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
   const [accessToken, setAccessToken] = useState<string>();
   const [employee, setEmployee] = useState<Employee>();
   const [loggingOut, setLoggingOut] = useState(false);
@@ -913,10 +900,6 @@ export default function Home() {
       setEmployee(undefined);
       setPhone("");
       setPassword("");
-      setCode("");
-      setFirstName("");
-      setLastName("");
-      setEnrollPassword(false);
       setRows([]);
       setSummary(undefined);
       setSelected(undefined);
@@ -929,46 +912,36 @@ export default function Home() {
     }
   }
 
-  async function requestOtp() {
-    const response = await fetch(`${api}/auth/otp/request`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ phone, deviceId }),
-    });
-    setMessage(response.ok ? "Код отправлен" : "Не удалось запросить код");
-  }
   async function login(event: FormEvent) {
     event.preventDefault();
     try {
-      const response = await fetch(`${api}/auth/otp/verify`, {
+      const response = await fetch(`${api}/auth/staff/login`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          phone,
-          code,
-          ...(enrollPassword ? { password } : { staffPassword: password }),
-          ...(enrollPassword ? { firstName, lastName } : {}),
-          deviceId,
-          deviceName: "Admin browser",
-        }),
+        body: JSON.stringify({ phone, password, deviceId, deviceName: "Admin browser" }),
       });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error?.message ?? "Ошибка входа");
-      setPassword("");
-      if (enrollPassword) {
-        setCode("");
-        setEnrollPassword(false);
-        setMessage(c.enrollmentDone);
+      if (!response.ok) {
+        // 400 is a phone or password of the wrong shape, so it cannot match either.
+        setMessage(
+          response.status === 429
+            ? c.tooManyAttempts
+            : [400, 401].includes(response.status)
+              ? c.wrongCredentials
+              : c.loginFailed,
+        );
         return;
       }
+      const result = await response.json();
+      setPassword("");
       const token = result.accessToken as string;
       const staffResponse = await fetch(`${api}/staff/me`, {
         headers: { authorization: `Bearer ${token}` },
       });
       const staff = await staffResponse.json();
-      if (!staffResponse.ok)
-        throw new Error(staff.error?.message ?? "Нет доступа персонала");
+      if (!staffResponse.ok) {
+        setMessage(`${c.noAccess}. ${c.noAccessHint}`);
+        return;
+      }
       setAccessToken(token);
       setEmployee(staff);
       const granted = new Set<string>(
@@ -981,8 +954,8 @@ export default function Home() {
           "dashboard",
       );
       setMessage("");
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Ошибка входа");
+    } catch {
+      setMessage(c.loginFailed);
     }
   }
   async function saveSetting(event: FormEvent) {
@@ -1153,24 +1126,11 @@ export default function Home() {
           <label>
             {c.phone}
             <input
+              type="tel"
+              autoComplete="username"
+              placeholder="+7 701 123 45 67"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              required
-            />
-          </label>
-          <button
-            type="button"
-            className={styles.secondary}
-            onClick={requestOtp}
-          >
-            {c.getOtp}
-          </button>
-          <label>
-            {c.code}
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              inputMode="numeric"
               required
             />
           </label>
@@ -1181,32 +1141,11 @@ export default function Home() {
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              minLength={8}
               required
             />
           </label>
-          <label>
-            <input
-              type="checkbox"
-              checked={enrollPassword}
-              onChange={(e) => setEnrollPassword(e.target.checked)}
-            />
-            {c.enrollPassword}
-          </label>
-          {enrollPassword && (
-            <>
-              <label>
-                {c.firstName}
-                <input value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-              </label>
-              <label>
-                {c.lastName}
-                <input value={lastName} onChange={(e) => setLastName(e.target.value)} required />
-              </label>
-            </>
-          )}
           <button type="submit">{c.login}</button>
-          {message && <p className={styles.message}>{message}</p>}
+          {message && <p className={styles.message} role="alert">{message}</p>}
         </form>
       </main>
     );

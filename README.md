@@ -91,7 +91,7 @@ Verify the Stage 2 path (itemized quote/payment freeze, menu snapshots, 30-day a
 Stage 2 client/API entry points:
 
 - Mobile: after login, use the restaurant icon on “Моя семья” for the seven-day menu, quote and current subscription calendar.
-- Admin: after staff OTP login, the dashboard shows immutable pricing/cut-off versions.
+- Admin: after staff phone and password login, the dashboard shows immutable pricing/cut-off versions.
 - API: `/api/v1/menu`, `/api/v1/subscriptions/*`, and permission-protected `/api/v1/staff/subscriptions/*` operations are visible in OpenAPI.
 
 Stage 3 API entry points are `/api/v1/payments/checkout`, `/api/v1/payments/history`, `/api/v1/payments/methods`, `/api/v1/payments/refunds`, the authenticated provider webhook, and permission-protected `/api/v1/staff/payments/*`. Local receipts are deliberately labelled test/non-fiscal.

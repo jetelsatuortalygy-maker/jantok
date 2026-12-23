@@ -29,6 +29,7 @@ import type {
 } from './auth.dto.js';
 import { OTP_PROVIDER, type OtpProvider } from './otp-provider.js';
 import { hashPassword, verifyPassword } from './password.js';
+import { ABSENT_PASSWORD_HASH, STAFF_AUTH_METHOD } from './staff-access.js';
 
 @Injectable()
 export class AuthService {
@@ -236,48 +237,6 @@ export class AuthService {
       });
     }
     let user = await this.prisma.user.findUnique({ where: { phone } });
-    const staff = await this.prisma.employee.findFirst({
-      where: { phone, status: 'ACTIVE' },
-      select: { id: true },
-    });
-    if (staff && user?.passwordHash) {
-      await this.rateLimit(
-        'staff-password-phone',
-        phone,
-        this.number('STAFF_MFA_RATE_LIMIT_PER_PHONE', 10),
-      );
-      await this.rateLimit(
-        'staff-password-ip',
-        ip,
-        this.number('STAFF_MFA_RATE_LIMIT_PER_IP', 30),
-      );
-      if (dto.password)
-        throw new BadRequestException({
-          code: 'STAFF_PASSWORD_RESET_REQUIRES_REVIEW',
-          message: 'Staff password cannot be reset by SMS alone',
-        });
-      if (
-        !dto.staffPassword ||
-        !(await verifyPassword(dto.staffPassword, user.passwordHash))
-      ) {
-        await this.prisma.otpChallenge.update({
-          where: { id: challenge.id },
-          data: { attempts: { increment: 1 } },
-        });
-        throw new UnauthorizedException({
-          code: 'STAFF_PASSWORD_REQUIRED',
-          message: 'A valid staff password is required with the OTP',
-        });
-      }
-    } else if (staff && !dto.password) {
-      throw new BadRequestException({
-        code: 'STAFF_PASSWORD_ENROLLMENT_REQUIRED',
-        message: 'Set a staff password before privileged access',
-      });
-    }
-    if (!staff && dto.staffPassword)
-      throw new BadRequestException('Staff password is only valid for staff');
-    const staffPasswordVerified = Boolean(staff && user?.passwordHash);
     if (!user && (!dto.firstName?.trim() || !dto.lastName?.trim()))
       throw new BadRequestException({
         code: 'NAMES_REQUIRED',
@@ -338,16 +297,6 @@ export class AuthService {
             referralCodeSnapshot: referralCode!,
           },
         });
-      // Only an invitation is activated by the first login; a suspended
-      // employee is linked to the account but stays suspended.
-      await tx.employee.updateMany({
-        where: { phone, userId: null, status: 'INVITED' },
-        data: { userId: user.id, status: 'ACTIVE' },
-      });
-      await tx.employee.updateMany({
-        where: { phone, userId: null },
-        data: { userId: user.id },
-      });
       await tx.userSession.updateMany({
         where: {
           userId: user.id,
@@ -371,7 +320,7 @@ export class AuthService {
           deviceId: dto.deviceId,
           deviceName: dto.deviceName,
           refreshTokenHash: this.hash(refresh, process.env.JWT_REFRESH_SECRET),
-          authMethod: staffPasswordVerified ? 'PASSWORD_OTP' : 'OTP',
+          authMethod: 'OTP',
           userAgent,
           ipAddress: ip,
           expiresAt: new Date(
@@ -410,6 +359,59 @@ export class AuthService {
         code: 'USER_NOT_ACTIVE',
         message: 'User account is not active',
       });
+    return this.passwordSession(user, dto, 'PASSWORD', ip, userAgent);
+  }
+
+  /** Admin panel sign-in: phone and the password set for the employee, no SMS. */
+  async staffLogin(dto: PasswordLoginDto, ip: string, userAgent?: string) {
+    const phone = this.normalize(dto.phone);
+    // The address is checked first and has the lower limit, so one visitor
+    // cannot use up the attempts of an employee whose phone they know.
+    await this.rateLimit(
+      'staff-login-ip',
+      ip,
+      this.number('STAFF_LOGIN_RATE_LIMIT_PER_IP', 20),
+    );
+    await this.rateLimit(
+      'staff-login-phone',
+      phone,
+      this.number('STAFF_LOGIN_RATE_LIMIT_PER_PHONE', 60),
+    );
+    const employee = await this.prisma.employee.findUnique({
+      where: { phone },
+      include: { credential: true, user: true },
+    });
+    // The hash is always computed: the response time must not tell which
+    // phones belong to employees.
+    const matches = await verifyPassword(
+      dto.password,
+      employee?.credential?.passwordHash ?? ABSENT_PASSWORD_HASH,
+    );
+    if (
+      !matches ||
+      employee?.status !== 'ACTIVE' ||
+      employee.user?.status !== 'ACTIVE'
+    )
+      throw new UnauthorizedException({
+        code: 'INVALID_CREDENTIALS',
+        message: 'Phone or password is incorrect',
+      });
+    return this.passwordSession(
+      employee.user,
+      dto,
+      STAFF_AUTH_METHOD,
+      ip,
+      userAgent,
+    );
+  }
+
+  private async passwordSession(
+    user: { id: string; phone: string; firstName: string; lastName: string },
+    dto: PasswordLoginDto,
+    authMethod: string,
+    ip: string,
+    userAgent?: string,
+  ) {
     const refresh = this.newRefresh();
     const session = await this.prisma.$transaction(async (tx) => {
       await tx.userSession.updateMany({
@@ -422,7 +424,7 @@ export class AuthService {
           deviceId: dto.deviceId,
           deviceName: dto.deviceName,
           refreshTokenHash: this.hash(refresh, process.env.JWT_REFRESH_SECRET),
-          authMethod: 'PASSWORD',
+          authMethod,
           userAgent,
           ipAddress: ip,
           expiresAt: new Date(

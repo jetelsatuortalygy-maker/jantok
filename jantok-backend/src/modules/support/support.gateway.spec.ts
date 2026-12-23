@@ -6,14 +6,11 @@ async function fixture(staff = true) {
   const session = {
     value: {
       id: 'session',
-      authMethod: staff ? 'PASSWORD_OTP' : 'PASSWORD',
+      authMethod: staff ? 'STAFF_PASSWORD' : 'OTP',
     } as { id: string; authMethod: string } | null,
   };
   const prisma = {
     userSession: { findFirst: vi.fn(async () => session.value) },
-    employee: {
-      findUnique: vi.fn(async () => (staff ? { id: 'employee' } : null)),
-    },
   };
   const support = {
     assertStaffPermission: vi.fn(async () => ({ id: 'employee' })),
@@ -47,9 +44,10 @@ async function fixture(staff = true) {
 beforeEach(() => vi.stubEnv('JWT_ACCESS_SECRET', 'x'.repeat(32)));
 afterEach(() => vi.unstubAllEnvs());
 describe('support websocket authorization', () => {
-  it('checks staff MFA on send even without joining a room', async () => {
+  it('treats a customer session of an employee as a customer', async () => {
     const { gateway, client, session, support } = await fixture();
-    session.value!.authMethod = 'PASSWORD';
+    session.value!.authMethod = 'OTP';
+    support.assertCustomerThread.mockRejectedValueOnce(new Error('not owned'));
     await expect(
       gateway.send(client as never, {
         threadId,

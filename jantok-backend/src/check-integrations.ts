@@ -20,7 +20,9 @@ async function sms(phone = '') {
   const client = MobizonSmsClient.fromEnvironment();
   const { balance, currency } = await client.balance();
   say(`Mobizon: ключ принят, баланс ${balance} ${currency}`);
-  const sent = await client.send(phone, 'Zhantok: тестовое сообщение');
+  const sent = await client.send(phone, 'JanTok: тестовое сообщение');
+  if (sent.senderRejected)
+    say('Имя отправителя не одобрено, использовано общее имя Mobizon');
   say(
     sent.awaitingModeration
       ? `СМС принята, но ждёт модерации Mobizon (кампания ${sent.campaignId})`

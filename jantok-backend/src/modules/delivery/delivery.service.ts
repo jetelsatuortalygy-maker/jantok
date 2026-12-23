@@ -1156,7 +1156,7 @@ export class DeliveryService {
         intercom: address.intercom ?? undefined,
         instructions: address.deliveryInstructions ?? undefined,
       },
-      comment: `Zhantok, готовая еда, заказ ${orderNumber}`,
+      comment: `JanTok, готовая еда, заказ ${orderNumber}`,
     };
   }
 

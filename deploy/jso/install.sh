@@ -119,6 +119,8 @@ sed -i -e '/^DEMO_REGISTRATION_ENABLED=/d' -e '/^DEMO_STATIC_OTP_CODES=/d' \
   -e '/^DEMO_STAFF_PASSWORD=/d' -e '/^OTP_LOCAL_ALLOWED_PHONES=/d' \
   -e 's/^OTP_PROVIDER_MODE=local$/OTP_PROVIDER_MODE=unconfigured/' \
   -e 's/^DELIVERY_PROVIDER_MODE=local$/DELIVERY_PROVIDER_MODE=unconfigured/' .env
+# The brand is JanTok; the old sender name would make Mobizon refuse the SMS.
+sed -i -E "s/^MOBIZON_SENDER='?Zhantok'?\$/MOBIZON_SENDER=/" .env
 rm -f /root/jantok-admin-login.txt
 
 log "Building and starting containers (first run takes 5-15 minutes)"

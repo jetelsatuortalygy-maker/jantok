@@ -63,7 +63,7 @@ export class UnconfiguredOtpProvider implements OtpProvider {
 
 /** Fits one 70-character Cyrillic segment; "код" reads the same in Kazakh. */
 export function otpSmsText(code: string) {
-  return `Zhantok: код ${code}. Никому его не сообщайте.`;
+  return `JanTok: код ${code}. Никому его не сообщайте.`;
 }
 
 @Injectable()
@@ -76,6 +76,10 @@ export class MobizonOtpProvider implements OtpProvider {
         phone,
         otpSmsText(code),
       );
+      if (result.senderRejected)
+        this.logger.warn(
+          `SMS for challenge ${challengeId} used the shared sender: Mobizon refused MOBIZON_SENDER`,
+        );
       if (result.awaitingModeration)
         this.logger.warn(
           `SMS for challenge ${challengeId} waits for Mobizon moderation (campaign ${result.campaignId})`,

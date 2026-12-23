@@ -17,6 +17,8 @@ export type MobizonSendResult = {
   messageId?: string;
   /** The campaign waits for Mobizon moderation and is not delivered yet. */
   awaitingModeration: boolean;
+  /** Mobizon refused our sender name, so its shared one was used. */
+  senderRejected: boolean;
 };
 
 /**
@@ -42,18 +44,41 @@ export class MobizonSmsClient {
   }
 
   async send(phone: string, text: string): Promise<MobizonSendResult> {
-    const data = (await this.call('message/sendsmsmessage', {
+    const fields = {
       // Mobizon expects the international number as digits without "+".
       recipient: phone.replace(/\D/g, ''),
       text,
-      ...(this.options.sender ? { from: this.options.sender } : {}),
       // Shortest validity Mobizon accepts, minutes.
       'params[validity]': '60',
-    })) as { campaignId?: unknown; messageId?: unknown; status?: unknown };
+    };
+    const method = 'message/sendsmsmessage';
+    let senderRejected = false;
+    let response: unknown;
+    if (this.options.sender) {
+      try {
+        response = await this.call(method, {
+          ...fields,
+          from: this.options.sender,
+        });
+      } catch (error) {
+        // A sender still in moderation must not block sign-up.
+        if (!(error instanceof MobizonError && error.fields.includes('from')))
+          throw error;
+        senderRejected = true;
+      }
+    }
+    if (!this.options.sender || senderRejected)
+      response = await this.call(method, fields);
+    const data = response as {
+      campaignId?: unknown;
+      messageId?: unknown;
+      status?: unknown;
+    };
     return {
       campaignId: data?.campaignId ? String(data.campaignId) : undefined,
       messageId: data?.messageId ? String(data.messageId) : undefined,
       awaitingModeration: Number(data?.status) === 1,
+      senderRejected,
     };
   }
 

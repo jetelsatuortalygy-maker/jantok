@@ -106,7 +106,11 @@ PY
 fi
 
 # Payments are real or absent: the simulator never runs on the public server.
-sed -i 's/^PAYMENT_PROVIDER_MODE=.*/PAYMENT_PROVIDER_MODE=unconfigured/' .env
+sed -i 's/^PAYMENT_PROVIDER_MODE=local$/PAYMENT_PROVIDER_MODE=unconfigured/' .env
+grep -q '^PAYMENT_PROVIDER_MODE=' .env || echo 'PAYMENT_PROVIDER_MODE=unconfigured' >> .env
+# Test receipts are not fiscal documents; staff register the real ones.
+sed -i '/^FISCALIZATION_PROVIDER_MODE=/d' .env
+echo 'FISCALIZATION_PROVIDER_MODE=unconfigured' >> .env
 grep -q '^PAYMENT_LINK_URL=' .env || echo 'PAYMENT_LINK_URL=' >> .env
 # The WhatsApp button in the app uses the seller's number unless .env sets another one.
 if ! grep -Eq '^SUPPORT_WHATSAPP_PHONE=.*[0-9]' .env; then

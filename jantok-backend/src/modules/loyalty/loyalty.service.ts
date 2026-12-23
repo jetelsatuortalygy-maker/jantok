@@ -304,7 +304,7 @@ export class LoyaltyService {
     if (purchase.bonusKzt > 0) {
       if (
         !bonusReservation ||
-        bonusReservation.status !== 'RESERVED' ||
+        !['RESERVED', 'RELEASED'].includes(bonusReservation.status) ||
         bonusReservation.amountKzt !== purchase.bonusKzt
       )
         throw new UnprocessableEntityException({
@@ -315,6 +315,8 @@ export class LoyaltyService {
         where: { id: bonusReservation.id },
         data: { status: 'CONSUMED', purchaseId: purchase.id },
       });
+      // Money may arrive after the reservation timed out; its release is
+      // already in the ledger then, only the debit is left.
       await tx.bonusLedgerEntry.createMany({
         data: [
           {

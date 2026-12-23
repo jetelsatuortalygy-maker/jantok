@@ -418,21 +418,31 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
     }
   }
 
-  Future<void> checkout() async {
-    final result = await ref
-        .read(legacy.apiProvider)
-        .call(
-          'POST',
-          '/subscriptions/checkout',
-          body: {
-            'quoteId': quote!['id'],
-            'idempotencyKey': 'mobile-checkout-${quote!['id']}',
-            'autoRenew': false,
-          },
-        );
+  /// Repeating the call with the same quote asks the server for the state of
+  /// the same payment; it never creates a second one.
+  Future<Map<String, dynamic>> submitCheckout() => ref
+      .read(legacy.apiProvider)
+      .call(
+        'POST',
+        '/subscriptions/checkout',
+        body: {
+          'quoteId': quote!['id'],
+          'idempotencyKey': 'mobile-checkout-${quote!['id']}',
+          'autoRenew': false,
+        },
+      );
+
+  Future<void> checkout({bool retry = true}) async {
+    final result = await submitCheckout();
     if (!mounted) return;
     if (_isPaid(result)) {
       setState(() => paid = result);
+      return;
+    }
+    // The bank closed the previous attempt, so this one needs a new quote.
+    if (['CANCELLED', 'FAILED'].contains(result['status']) && retry) {
+      await calculate();
+      if (mounted && quote != null) await checkout(retry: false);
       return;
     }
     final url = '${result['checkoutUrl'] ?? ''}';
@@ -490,11 +500,9 @@ class _CheckoutState extends ConsumerState<SubscriptionCheckoutScreen> {
       error = null;
     });
     try {
-      final current = await ref
-          .read(legacy.apiProvider)
-          .callObject('GET', '/subscriptions/current');
+      final current = await submitCheckout();
       if (!mounted) return;
-      if (current is Map<String, dynamic> && current.isNotEmpty) {
+      if (_isPaid(current)) {
         setState(() => paid = current);
       } else {
         throw const UiText(

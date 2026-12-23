@@ -602,15 +602,37 @@ function PaymentDetail({ payment }: { payment: Record<string, unknown> }) {
   </div>;
 }
 
-function RefundDetail({ refund }: { refund: Record<string, unknown> }) {
+function RefundDetail({ refund, call, canConfirm, onSaved, onError }: { refund: Record<string, unknown>; call: (path: string, init?: RequestInit) => Promise<unknown>; canConfirm: boolean; onSaved: () => Promise<void>; onError: (message: string) => void }) {
+  const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
   const money = (value: unknown) => `${Number(value ?? 0).toLocaleString("ru-RU")} ₸`;
   const provider = refund.providerResponseSnapshot as Record<string, unknown> | undefined;
+  const awaitsStaff = Boolean(provider?.manual) && refund.status === "PENDING";
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await call(`/staff/payments/refunds/${String(refund.id)}/confirm`, { method: "POST", body: JSON.stringify({ reference: reference.trim() || undefined }) });
+      await onSaved();
+    } catch (error) {
+      onError(error instanceof Error ? error.message : "Не удалось подтвердить возврат");
+    } finally {
+      setBusy(false);
+    }
+  };
   return <div className={styles.paymentDetail}>
     <div className={styles.paymentIdentity}><StatusBadge value={refund.status} locale="ru" /><span>{staffFormat(refund.createdAt, { key: "createdAt", label: "Время", kind: "date" })} · {String(staffValue(refund, "customerName") ?? "—")}</span></div>
     <h3>Основание</h3><p>{String(refund.reason ?? "—")}</p>
     <div className={styles.refundAmounts}><div><small>На карту</small><strong>{money(refund.cashKzt)}</strong></div><div><small>Бонусами CLUB</small><strong>{money(refund.bonusKzt)}</strong></div></div>
     <div className={styles.paymentTotal}><span>Итого к возврату</span><strong>{money(staffValue(refund, "refundTotal"))}</strong></div>
     <p className={styles.paymentFootnote}>Возврат сохраняет историю прошлых доставок. Статус обновляется после ответа платёжного провайдера.</p>
+    {awaitsStaff && <div className={styles.recordAction}>
+      <h3>Верните деньги в кабинете Робокассы</h3>
+      <p>Счёт № {String(provider?.invoiceId ?? "—")}, сумма {money(refund.cashKzt)}. После возврата подтвердите его здесь.</p>
+      {canConfirm && <>
+        <input value={reference} onChange={(event) => setReference(event.target.value)} maxLength={120} placeholder="Номер возврата, если есть" aria-label="Номер возврата" />
+        <button disabled={busy} onClick={() => void confirm()}>Деньги возвращены</button>
+      </>}
+    </div>}
     {Boolean(provider?.message) && <div className={styles.refundProviderError}><strong>Ответ банка</strong><p>{String(provider?.message)}</p></div>}
   </div>;
 }
@@ -1482,7 +1504,7 @@ export default function Home() {
               {sectionId === "club" && permissions.has("loyalty.manage") && <ClubEditor key={String(selected.id)} tier={selected} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "addons" && permissions.has("menu.edit") && <AddonEditor key={String(selected.id)} addon={selected} categories={addonCategories} call={call} onSaved={load} onError={setMessage} />}
               {sectionId === "payments" && <PaymentDetail payment={selected} />}
-              {sectionId === "refunds" && <RefundDetail refund={selected} />}
+              {sectionId === "refunds" && <RefundDetail key={String(selected.id)} refund={selected} call={call} canConfirm={permissions.has("refund.manage")} onSaved={load} onError={setMessage} />}
             </aside>
           )}
           </div>

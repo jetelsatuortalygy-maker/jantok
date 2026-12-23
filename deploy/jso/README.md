@@ -40,7 +40,10 @@ bash /opt/jantok/deploy/jso/set-keys.sh
 | --- | --- |
 | `OTP_PROVIDER_MODE` | `mobizon`, когда ключ введён |
 | `MOBIZON_API_KEY` | ключ API из кабинета Mobizon |
-| `PAYMENT_LINK_URL` | ссылка на оплату Freedom (`https://…`): её открывает кнопка «Оплатить» в приложении. Подписку после такой оплаты включает сотрудник в админке. Пока ссылки нет, кнопка оставляет заявку в поддержку |
+| `PAYMENT_PROVIDER_MODE` | `robokassa`, когда введены пароли магазина; `unconfigured`: «Оплатить» оставляет заявку, подписку включает сотрудник |
+| `ROBOKASSA_MERCHANT_LOGIN` | идентификатор магазина |
+| `ROBOKASSA_PASSWORD_1`, `ROBOKASSA_PASSWORD_2` | пароли из технических настроек; в тестовом режиме тестовая пара |
+| `ROBOKASSA_TEST_MODE` | `true`: оплата без денег, подписка при этом включается; перед запуском вернуть `false` |
 | `MOBIZON_SENDER` | `JanTok` после модерации, до неё пусто |
 | `LOCAL_DEMO_ADMIN_PHONES` | телефоны владельцев админки через запятую |
 | `DELIVERY_PROVIDER_MODE` | `yandex`, когда токен введён |

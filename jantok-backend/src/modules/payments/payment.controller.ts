@@ -2,11 +2,16 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   Headers,
+  HttpCode,
   NotFoundException,
   Param,
+  ParseUUIDPipe,
   Post,
+  Query,
   Req,
+  UnprocessableEntityException,
   UseGuards,
   type RawBodyRequest,
 } from '@nestjs/common';
@@ -22,6 +27,7 @@ import {
 } from '../admin/permissions.guard.js';
 import {
   AdminRefundDto,
+  ConfirmRefundDto,
   PaymentCheckoutDto,
   RefundRequestDto,
   RegisterReceiptDto,
@@ -117,6 +123,46 @@ export class PaymentController {
     const rawBody = request.rawBody?.toString('utf8') ?? JSON.stringify(body);
     return this.payments.handleWebhook(rawBody, signature);
   }
+
+  /** Robokassa calls this ResultURL after a successful payment (GET or POST). */
+  @Public()
+  @Post('webhooks/robokassa')
+  @HttpCode(200)
+  @Header('content-type', 'text/plain; charset=utf-8')
+  robokassa(@Body() body: Record<string, unknown>) {
+    return this.robokassaResult(body);
+  }
+
+  @Public()
+  @Get('webhooks/robokassa')
+  @Header('content-type', 'text/plain; charset=utf-8')
+  robokassaGet(@Query() query: Record<string, unknown>) {
+    return this.robokassaResult(query);
+  }
+
+  private async robokassaResult(input: Record<string, unknown>) {
+    if (process.env.PAYMENT_PROVIDER_MODE !== 'robokassa')
+      throw new NotFoundException({
+        code: 'ROUTE_NOT_AVAILABLE',
+        message: 'Robokassa is not enabled',
+      });
+    const fields = Object.fromEntries(
+      Object.entries(input ?? {}).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string',
+      ),
+    );
+    const result = await this.payments.handleWebhook(
+      new URLSearchParams(fields).toString(),
+      fields.SignatureValue ?? '',
+    );
+    // Anything but OK<InvId> tells Robokassa that the shop missed the payment.
+    if ('rejected' in result)
+      throw new UnprocessableEntityException({
+        code: 'PAYMENT_NOT_MATCHED',
+        message: 'The payment does not match an invoice of this shop',
+      });
+    return `OK${fields.InvId}`;
+  }
 }
 
 @Controller('staff/payments')
@@ -128,6 +174,16 @@ export class StaffPaymentController {
   @RequirePermission('refund.manage')
   refund(@CurrentAuth() auth: AuthContext, @Body() dto: AdminRefundDto) {
     return this.payments.adminRefund(auth.userId, dto);
+  }
+
+  @Post('refunds/:refundId/confirm')
+  @RequirePermission('refund.manage')
+  confirmRefund(
+    @CurrentAuth() auth: AuthContext,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() dto: ConfirmRefundDto,
+  ) {
+    return this.payments.confirmManualRefund(auth.userId, refundId, dto);
   }
 
   @Post('receipts/register')

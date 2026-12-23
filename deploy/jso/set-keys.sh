@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the Mobizon and Yandex Delivery keys and the Freedom payment link into /opt/jantok/.env, restarts the
+# Puts the Mobizon and Yandex Delivery keys and the Robokassa shop passwords into /opt/jantok/.env, restarts the
 # API and checks both keys. Run on the server as root. Safe to run again:
 # Enter keeps the current value.
 set -euo pipefail
@@ -71,12 +71,23 @@ if yes_no "Настроить Яндекс Доставку?"; then
   NEW[DELIVERY_PROVIDER_MODE]=yandex
 fi
 
-if yes_no "Добавить ссылку на оплату Freedom?"; then
-  while true; do
-    ask PAYMENT_LINK_URL "Ссылка на оплату, начинается с https://"
-    [[ ${NEW[PAYMENT_LINK_URL]} == https://* ]] && break
-    echo "Нужна ссылка, которая начинается с https://."
-  done
+if yes_no "Настроить оплату через Робокассу?"; then
+  echo "В кабинете Робокассы: Технические настройки магазина. Укажите там:"
+  echo "  Result URL:  https://${DOMAIN:-jso.kz}/api/v1/payments/webhooks/robokassa   метод POST"
+  echo "  Success URL: https://${DOMAIN:-jso.kz}/app/   метод GET"
+  echo "  Fail URL:    https://${DOMAIN:-jso.kz}/app/   метод GET"
+  echo "  Алгоритм расчёта хеша: MD5"
+  ask ROBOKASSA_MERCHANT_LOGIN "Идентификатор магазина"
+  if yes_no "Это тестовые пароли (проверка без денег)?"; then
+    NEW[ROBOKASSA_TEST_MODE]=true
+    echo "Внимание: в тестовом режиме подписка включается без настоящей оплаты."
+  else
+    NEW[ROBOKASSA_TEST_MODE]=false
+  fi
+  ask ROBOKASSA_PASSWORD_1 "Пароль №1 (ввод не виден)" secret
+  ask ROBOKASSA_PASSWORD_2 "Пароль №2 (ввод не виден)" secret
+  NEW[ROBOKASSA_HASH_ALGORITHM]=md5
+  NEW[PAYMENT_PROVIDER_MODE]=robokassa
 fi
 
 ((${#NEW[@]})) || { echo "Ничего не изменено."; exit 0; }

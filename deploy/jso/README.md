@@ -67,6 +67,8 @@ docker compose exec backend node dist/check-integrations.js price
 docker compose exec backend node dist/check-integrations.js price 51.09 71.41 "Астана, проспект Мангилик Ел, 55"
 ```
 
+Проверить AutoCall, не меняя настройки сервера: `python3 /opt/jantok/deploy/jso/try-autocall.py`.
+
 Если коды по СМС не приходят, скрипт покажет причину (ключ и тексты СМС не выводятся):
 
 ```bash

@@ -3,14 +3,14 @@
     "short_name": "JanTok",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#FAF8F4",
+    "background_color": "#FAF7F0",
     "theme_color": "#0F3D2E",
     "description": "Готовые завтрак, обед и ужин под ваши цели и аллергии, с доставкой в Астане.",
     "prefer_related_applications": false,
     "icons": [
         {
-            "src": "jantok-mark.png",
-            "sizes": "1254x1254",
+            "src": "icon-512.png",
+            "sizes": "512x512",
             "type": "image/png"
         }
     ]

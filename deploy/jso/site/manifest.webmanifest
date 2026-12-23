@@ -1,8 +1,8 @@
 {
   "id": "/app/",
-  "name": "Jantok — еда для семьи",
-  "short_name": "Jantok",
-  "description": "Завтрак, обед и ужин для всей семьи с вечерней доставкой.",
+  "name": "JanTok — готовая еда на каждый день",
+  "short_name": "JanTok",
+  "description": "Завтрак, обед и ужин с вечерней доставкой по Астане.",
   "start_url": "/app/",
   "scope": "/",
   "display": "standalone",

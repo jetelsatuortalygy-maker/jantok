@@ -67,10 +67,12 @@ if yes_no "Настроить Яндекс Доставку?"; then
 fi
 
 if yes_no "Настроить оплату через Робокассу?"; then
+  SITE_URL="$(current PUBLIC_BASE_URL)"
+  SITE_URL="${SITE_URL:-https://jantok.kz}"
   echo "В кабинете Робокассы: Технические настройки магазина. Укажите там:"
-  echo "  Result URL:  https://${DOMAIN:-jso.kz}/api/v1/payments/webhooks/robokassa   метод POST"
-  echo "  Success URL: https://${DOMAIN:-jso.kz}/app/   метод GET"
-  echo "  Fail URL:    https://${DOMAIN:-jso.kz}/app/   метод GET"
+  echo "  Result URL:  $SITE_URL/api/v1/payments/webhooks/robokassa   метод POST"
+  echo "  Success URL: $SITE_URL/app/   метод GET"
+  echo "  Fail URL:    $SITE_URL/app/   метод GET"
   echo "  Алгоритм расчёта хеша: MD5"
   ask ROBOKASSA_MERCHANT_LOGIN "Идентификатор магазина"
   if yes_no "Это тестовые пароли (проверка без денег)?"; then

@@ -1,8 +1,8 @@
-# Демо-сервер jso.kz
+# Сервер jantok.kz
 
-- `https://jso.kz` — страница установки приложения (Android: кнопка установки PWA, iPhone: инструкция).
-- `https://jso.kz/app/` — веб-версия мобильного приложения.
-- `https://admin.jso.kz` — админка.
+- `https://jantok.kz` — страница установки приложения (Android: кнопка установки PWA, iPhone: инструкция).
+- `https://jantok.kz/app/` — веб-версия мобильного приложения.
+- `https://admin.jantok.kz` — админка.
 
 Демо-входа и имитации курьера нет: СМС идут через Mobizon, курьеры через Яндекс Доставку. Пока ключи не введены, регистрация и вход клиентов по коду недоступны.
 
@@ -16,7 +16,9 @@ curl -fsSL https://raw.githubusercontent.com/jetelsatuortalygy-maker/jantok/prod
 
 Повторный запуск обновляет код и веб-сборку, сохраняя `.env`, базу и сертификаты.
 
-DNS: A-записи `jso.kz` и `admin.jso.kz` (по желанию `www.jso.kz`) на IP сервера.
+DNS: A-записи `jantok.kz` и `admin.jantok.kz` (по желанию `www.jantok.kz`) на IP сервера. Без первых двух скрипт остановится до изменений.
+
+Домен задаёт `DOMAIN` (по умолчанию `jantok.kz`): адреса в `.env`, документах, админке и веб-сборке обновляются при каждом запуске. С прежнего домена `OLD_DOMAIN` (по умолчанию `jso.kz`) страницы переадресуются на новый, если его A-записи `jso.kz` и `admin.jso.kz` указывают на этот сервер. API и фото на нём продолжают отвечать для уже установленных приложений.
 
 ## Главная страница
 
@@ -69,7 +71,7 @@ python3 /opt/jantok/deploy/jso/check-sms.py
 
 ## Вход в админку
 
-Администраторы входят на `https://admin.jso.kz` по номеру и паролю, СМС не нужны. Задать или сменить их, на сервере от root:
+Администраторы входят на `https://admin.jantok.kz` по номеру и паролю, СМС не нужны. Задать или сменить их, на сервере от root:
 
 ```bash
 bash /opt/jantok/deploy/jso/set-admins.sh
@@ -89,8 +91,8 @@ bash /opt/jantok/deploy/jso/set-admins.sh
 
 | Страница | Русский | Казахский |
 |---|---|---|
-| Оферта | https://jso.kz/offer/ | https://jso.kz/kk/offer/ |
-| Политика конфиденциальности (ссылка для сторов) | https://jso.kz/privacy/ | https://jso.kz/kk/privacy/ |
-| Согласие на обработку данных | https://jso.kz/consent/ | https://jso.kz/kk/consent/ |
-| Контакты и реквизиты | https://jso.kz/contacts/ | https://jso.kz/kk/contacts/ |
-| Удаление аккаунта (ссылка для Google Play) | https://jso.kz/delete-account/ | https://jso.kz/kk/delete-account/ |
+| Оферта | https://jantok.kz/offer/ | https://jantok.kz/kk/offer/ |
+| Политика конфиденциальности (ссылка для сторов) | https://jantok.kz/privacy/ | https://jantok.kz/kk/privacy/ |
+| Согласие на обработку данных | https://jantok.kz/consent/ | https://jantok.kz/kk/consent/ |
+| Контакты и реквизиты | https://jantok.kz/contacts/ | https://jantok.kz/kk/contacts/ |
+| Удаление аккаунта (ссылка для Google Play) | https://jantok.kz/delete-account/ | https://jantok.kz/kk/delete-account/ |

@@ -10,13 +10,14 @@ are asked not to index them.
 """
 import html
 import json
+import os
 import re
 import sys
 import urllib.parse
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SITE = "jso.kz"
+SITE = os.environ.get("SITE_DOMAIN") or "jantok.kz"
 MARKER = re.compile(r"<!-- legal:start -->.*?<!-- legal:end -->", re.S)
 BILINGUAL = re.compile(r"\[\[(.*?)\|\|(.*?)\]\]", re.S)
 
@@ -234,6 +235,7 @@ def landing(template, meals, tokens, lang):
         source,
         {
             **groups,
+            "site": SITE,
             "lang": lang,
             "other_lang": "kk" if lang == "ru" else "ru",
             "home": "/" if lang == "ru" else "/kk/",

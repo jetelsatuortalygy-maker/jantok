@@ -5,7 +5,7 @@ import 'texts.dart';
 
 const _site = String.fromEnvironment(
   'SITE_URL',
-  defaultValue: 'https://jso.kz',
+  defaultValue: 'https://jantok.kz',
 );
 
 /// Page of the public site in Kazakh or, for the other languages, in Russian.

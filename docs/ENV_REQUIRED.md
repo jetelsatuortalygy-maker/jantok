@@ -31,7 +31,7 @@
 | `OTP_DEV_INBOX_TOKEN` | Доступ к local dev OTP inbox | Не используется в production; для shared dev — случайный secret | High-entropy string | `local-dev-inbox-token-change-before-sharing` |
 | `OTP_LOCAL_ALLOWED_PHONES` | Номера, которым разрешён local sink | Владелец может прислать отдельные тестовые номера; реальные личные номера не нужны | CSV E.164 | Синтетические валидные KZ `+77000000001`…`+77000000006`, SMS не отправляется |
 | `OTP_CODE_LENGTH` | Длина OTP | Security policy при изменении | Integer 6–8 | `6` |
-| `OTP_TTL_SECONDS` | Expiration OTP | Security policy при изменении | Positive integer seconds | `300` |
+| `OTP_TTL_SECONDS` | Expiration OTP | Security policy при изменении | Positive integer seconds | `1200` |
 | `OTP_RESEND_SECONDS` | Минимальный интервал resend | Security policy при изменении | Positive integer seconds | `60` |
 | `OTP_MAX_ATTEMPTS` | Попытки проверки challenge | Security policy при изменении | Positive integer | `5` |
 | `OTP_RATE_LIMIT_WINDOW_SECONDS` | Окно rate limit | Security policy при изменении | Positive integer seconds | `3600` |

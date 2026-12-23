@@ -4,7 +4,7 @@
   python3 /opt/jantok/deploy/jso/check-sms.py
 
 Asks for a phone, requests a real code through the API (one paid SMS) and
-follows it in Mobizon. Never prints the API key, SMS texts or full numbers.
+follows it in Mobizon (for AutoCall only the send is checked). Never prints the API key, SMS texts or full numbers.
 """
 import json
 import os
@@ -146,27 +146,76 @@ def server_log():
     return [line for line in log.splitlines() if "SMS for challenge" in line][-3:]
 
 
+def explain_autocall(details):
+    if "HTTP 401" in details or "HTTP 403" in details:
+        hint = "Ключ не принят. Скопируйте его заново в кабинете autocall.kz, раздел API, и проверьте список разрешённых IP."
+    elif "HTTP 402" in details or "insufficient" in details:
+        hint = "На балансе AutoCall нет денег."
+    else:
+        hint = "AutoCall не отправил СМС."
+    return f"{hint} Ответ AutoCall: {details}"
+
+
+def ask_phone():
+    with open("/dev/tty", "r+b", buffering=0) as terminal:
+        terminal.write("\nНа какой номер отправить код, вида +77011234567? (платная СМС, Enter: не отправлять) ".encode())
+        phone = terminal.readline().decode(errors="replace").strip()
+    if phone and not re.fullmatch(r"\+7\d{10}", phone):
+        finish("Номер нужен в виде +77011234567.")
+    return phone
+
+
+def send_code(phone, sender):
+    error = request_code(phone)
+    if error:
+        log = server_log()
+        for line in log:
+            say(f"  {line[line.index('SMS for challenge'):]}")
+        refusal = re.search(r"was not sent: code (\d+), (.*)$", log[-1]) if log else None
+        if error == "SMS_SEND_FAILED" and refusal:
+            number, details = int(refusal.group(1)), refusal.group(2)
+            if number == 1 and re.search(r"\bfrom\b", details):
+                finish(
+                    f"Mobizon не принял имя отправителя «{sender}». Запустите set-keys.sh sms и на вопрос об одобренном "
+                    "отправителе ответьте n: коды пойдут с общего имени Mobizon."
+                )
+            finish(explain(number, details.strip()))
+        if error == "SMS_SEND_FAILED" and log and "AutoCall" in log[-1]:
+            finish(explain_autocall(log[-1].partition("AutoCall")[2].strip()))
+        finish(API_ERRORS.get(error, f"Сервер не отправил код ({error})."))
+
+
 def main():
     global secret
     try:
         settings = saved_settings()
     except OSError:
         finish(f"Нет файла {APP_DIR}/.env. Сначала запустите install.sh от root.")
-    secret = settings.get("MOBIZON_API_KEY", "")
     mode = settings.get("OTP_PROVIDER_MODE", "")
+    autocall = mode == "autocall"
+    secret = settings.get("AUTOCALL_API_KEY" if autocall else "MOBIZON_API_KEY", "")
     sender = settings.get("MOBIZON_SENDER", "")
     say(f"Версия кода: {run('git', 'log', '-1', '--format=%h от %cd', '--date=short') or 'неизвестна'}")
     say(f"Режим СМС: {mode or 'не задан'}")
-    say(f"Ключ Mobizon: {'введён' if secret else 'НЕ введён'}")
-    say(f"Имя отправителя: {sender or 'общее имя Mobizon'}")
-    if mode != "mobizon" or not secret:
-        finish("Ключ Mobizon не введён на сервере. Запустите: bash /opt/jantok/deploy/jso/set-keys.sh sms")
+    say(f"Ключ: {'введён' if secret else 'НЕ введён'}")
+    if not autocall:
+        say(f"Имя отправителя: {sender or 'общее имя Mobizon'}")
+    if mode not in ("mobizon", "autocall") or not secret:
+        finish("Ключ СМС-сервиса не введён на сервере. Запустите: bash /opt/jantok/deploy/jso/set-keys.sh sms")
 
     running = run(*COMPOSE, "exec", "-T", "backend", "printenv", "OTP_PROVIDER_MODE")
     if not running:
         finish(f"Сервер приложения не запущен. Пришлите вывод: cd {APP_DIR} && docker compose ps")
-    if running != "mobizon":
+    if running != mode:
         finish("Сервер работает со старыми настройками. Запустите set-keys.sh sms ещё раз, Enter оставит введённый ключ.")
+
+    if autocall:
+        phone = ask_phone()
+        if phone:
+            send_code(phone, sender)
+            say("\nAutoCall принял код. Обычно СМС приходит в течение минуты.")
+            say("Если её нет, посмотрите статус в кабинете autocall.kz.")
+        return
 
     code, data, message = mobizon(settings, "user/getownbalance")
     if code != 0:
@@ -186,29 +235,10 @@ def main():
     if balance <= 0:
         finish("На балансе Mobizon нет денег. Пополните его, коды начнут уходить сразу.")
 
-    with open("/dev/tty", "r+b", buffering=0) as terminal:
-        terminal.write("\nНа какой номер отправить код, вида +77011234567? (платная СМС, Enter: не отправлять) ".encode())
-        phone = terminal.readline().decode(errors="replace").strip()
+    phone = ask_phone()
     if not phone:
         return
-    if not re.fullmatch(r"\+7\d{10}", phone):
-        finish("Номер нужен в виде +77011234567.")
-    error = request_code(phone)
-    if error:
-        log = server_log()
-        for line in log:
-            say(f"  {line[line.index('SMS for challenge'):]}")
-        refusal = re.search(r"was not sent: code (\d+), (.*)$", log[-1]) if log else None
-        if error == "SMS_SEND_FAILED" and refusal:
-            number, details = int(refusal.group(1)), refusal.group(2)
-            if number == 1 and re.search(r"\bfrom\b", details):
-                finish(
-                    f"Mobizon не принял имя отправителя «{sender}». Запустите set-keys.sh sms и на вопрос об одобренном "
-                    "отправителе ответьте n: коды пойдут с общего имени Mobizon."
-                )
-            finish(explain(number, details.strip()))
-        finish(API_ERRORS.get(error, f"Сервер не отправил код ({error})."))
-
+    send_code(phone, sender)
     say("Сервер отправил код в Mobizon, жду доставку...")
     known = {str(item.get("id")) for item in before}
     current = None

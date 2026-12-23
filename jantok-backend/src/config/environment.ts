@@ -182,16 +182,23 @@ export function validateEnvironment(config: Record<string, unknown>) {
       'DELIVERY_MAINTENANCE_INTERVAL_SECONDS must be an integer from 10 to 3600',
     );
   if (
-    !['local', 'mobizon', 'unconfigured'].includes(
+    !['local', 'mobizon', 'autocall', 'unconfigured'].includes(
       String(config.OTP_PROVIDER_MODE ?? 'local'),
     )
   )
-    throw new Error('OTP_PROVIDER_MODE must be local, mobizon or unconfigured');
+    throw new Error(
+      'OTP_PROVIDER_MODE must be local, mobizon, autocall or unconfigured',
+    );
   if (
     appEnv === 'production' &&
     (config.OTP_PROVIDER_MODE ?? 'local') === 'local'
   ) {
     throw new Error('OTP_PROVIDER_MODE=local is forbidden in production');
+  }
+  if (config.OTP_PROVIDER_MODE === 'autocall') {
+    requireConfigured(config, 'OTP_PROVIDER_MODE=autocall', [
+      'AUTOCALL_API_KEY',
+    ]);
   }
   if (config.OTP_PROVIDER_MODE === 'mobizon') {
     requireConfigured(config, 'OTP_PROVIDER_MODE=mobizon', ['MOBIZON_API_KEY']);

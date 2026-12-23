@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Puts the Mobizon and Yandex Delivery keys and the Robokassa shop passwords into /opt/jantok/.env, restarts the
+# Puts the SMS (AutoCall or Mobizon) and Yandex Delivery keys and the Robokassa shop passwords into /opt/jantok/.env, restarts the
 # API and checks both keys. Run on the server as root. Safe to run again:
-# Enter keeps the current value. "set-keys.sh sms" asks about Mobizon only.
+# Enter keeps the current value. "set-keys.sh sms" asks about SMS only.
 set -euo pipefail
 
 ONLY="${1:-}"
@@ -48,7 +48,17 @@ yes_no() {
 
 phone_ok() { [[ $1 =~ ^\+7[0-9]{10}$ ]]; }
 
-if [[ $ONLY == sms ]] || yes_no "Настроить СМС через Mobizon?"; then
+sms_service=""
+if [[ $ONLY == sms ]] || yes_no "Настроить СМС?"; then
+  while [[ $sms_service != [12] ]]; do
+    read -rp "Через какой сервис слать коды? 1: AutoCall, 2: Mobizon: " sms_service </dev/tty
+  done
+fi
+if [[ $sms_service == 1 ]]; then
+  echo "Ключ лежит в кабинете autocall.kz, раздел API. Перед этим пополните там баланс."
+  ask AUTOCALL_API_KEY "Ключ API AutoCall (ввод не виден)" secret
+  NEW[OTP_PROVIDER_MODE]=autocall
+elif [[ $sms_service == 2 ]]; then
   echo "Ключ лежит в кабинете mobizon.kz: Настройки API, включите доступ к API и скопируйте ключ."
   ask MOBIZON_API_KEY "Ключ API Mobizon (ввод не виден)" secret
   if yes_no "Отправитель JanTok уже одобрен модерацией Mobizon?"; then
@@ -57,7 +67,6 @@ if [[ $ONLY == sms ]] || yes_no "Настроить СМС через Mobizon?";
     NEW[MOBIZON_SENDER]=""
   fi
   NEW[OTP_PROVIDER_MODE]=mobizon
-  NEW[DEMO_STAFF_PASSWORD]=""
 fi
 
 if [[ -z $ONLY ]] && yes_no "Настроить Яндекс Доставку?"; then
